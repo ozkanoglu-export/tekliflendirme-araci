@@ -1301,6 +1301,17 @@ html[data-ozk-theme='night'] #ozk-theme-ui button.ozk-g6 { color: #fbbf24; backg
 #ozk-conflict button[data-mine] { background: #ea580c; color: #fff; }
 #ozk-conflict small { flex-basis: 100%; color: #9a3412; font-weight: 500; }
 #ozk-erp[data-s='çakışma'] { color: #fed7aa; border-color: rgba(251, 146, 60, 0.6); }
+.ozk-sale-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin: 6px 0 4px; }
+.ozk-sale-grid label { display: flex; flex-direction: column; gap: 3px; padding: 10px 12px; border-radius: 12px; border: 1px solid rgba(148, 163, 184, 0.35); background: rgba(148, 163, 184, 0.08); font-size: 11px; color: #64748b; }
+.ozk-sale-grid b { font-size: 15px; color: #0f172a; }
+html[data-ozk-theme="night"] .ozk-sale-grid b { color: #f1f5f9; }
+.ozk-sale-grid small { font-size: 11px; }
+.ozk-sale-grid select { margin-top: 2px; padding: 6px 8px; border-radius: 8px; border: 1px solid rgba(148, 163, 184, 0.5); font-weight: 700; }
+/* Çizimde başka biri var: salt bakış şeridi */
+#ozk-lock { position: fixed; top: 40px; left: 50%; transform: translateX(-50%); z-index: 9992; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; max-width: min(860px, calc(100vw - 24px)); padding: 10px 14px; border-radius: 14px; background: #eff6ff; color: #1e3a8a; border: 1px solid #60a5fa; box-shadow: 0 12px 30px rgba(0, 0, 0, 0.25); font: 600 12.5px/1.4 Inter, system-ui, sans-serif; }
+#ozk-lock span { font-weight: 500; }
+#ozk-lock button { border: 1px solid #2563eb; background: #2563eb; color: #fff; border-radius: 10px; padding: 5px 10px; font-weight: 800; cursor: pointer; }
+#ozk-lock button[data-force] { background: #fff; color: #1d4ed8; }
 
 @media print{html body .sm\:inline{display:inline}html body .sm\:grid-cols-2{grid-template-columns:repeat(2,minmax(0,1fr))}html body .sm\:grid-cols-3{grid-template-columns:repeat(3,minmax(0,1fr))}html body .sm\:grid-cols-4{grid-template-columns:repeat(4,minmax(0,1fr))}html body .sm\:grid-cols-6{grid-template-columns:repeat(6,minmax(0,1fr))}html body .sm\:grid-cols-\[185px_1fr\]{grid-template-columns:185px 1fr}html body .sm\:grid-cols-\[1fr_auto\]{grid-template-columns:1fr auto}html body .sm\:p-6{padding:1.5rem}html body .sm\:p-8{padding:2rem}html body .md\:col-span-2{grid-column:span 2 / span 2}html body .md\:inline{display:inline}html body .md\:grid-cols-2{grid-template-columns:repeat(2,minmax(0,1fr))}html body .md\:grid-cols-3{grid-template-columns:repeat(3,minmax(0,1fr))}html body .md\:grid-cols-\[1fr_150px\]{grid-template-columns:1fr 150px}html body .md\:grid-cols-\[1fr_260px\]{grid-template-columns:1fr 260px}html body .md\:grid-cols-\[235px_1fr\]{grid-template-columns:235px 1fr}html body .md\:grid-cols-\[290px_1fr\]{grid-template-columns:290px 1fr}html body .md\:border-b-0{border-bottom-width:0px}html body .md\:border-e{border-inline-end-width:1px}html body .lg\:grid-cols-2{grid-template-columns:repeat(2,minmax(0,1fr))}html body .lg\:grid-cols-4{grid-template-columns:repeat(4,minmax(0,1fr))}html body .lg\:grid-cols-5{grid-template-columns:repeat(5,minmax(0,1fr))}html body .lg\:grid-cols-7{grid-template-columns:repeat(7,minmax(0,1fr))}html body .lg\:grid-cols-\[360px_1fr\]{grid-template-columns:360px 1fr}html body .lg\:grid-cols-\[440px_1fr\]{grid-template-columns:440px 1fr}html body .lg\:overflow-hidden{overflow:hidden}html body .lg\:overflow-y-auto{overflow-y:auto}html body .lg\:border-b-0{border-bottom-width:0px}html body .lg\:border-r{border-right-width:1px}}
 
@@ -7120,7 +7131,9 @@ new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
         // @page arka planı her basılı sayfada tekrar eder; konum içerik alanına göre (kenar boşluğu kadar geri)
         st.textContent =
           '@page{size:A4 portrait;margin:31mm 12mm 53mm 12mm !important;background:url(' + ASSETS.antet + ') -12mm -31mm/210mm 297mm no-repeat}' +
-          'html,body,#root,#root *:has(.print-sheet),.print-sheet{background:transparent!important}.print-sheet:not(.print-only){zoom:.9}'
+          'html,body,#root,#root *:has(.print-sheet),.print-sheet{background:transparent!important}.print-sheet:not(.print-only){zoom:.9}' +
+          // renkli alanlar arka plan ayarından bağımsız basılsın (antetin kendisi için "Arka plan grafikleri" açık olmalı)
+          'html,body,.print-sheet,.print-sheet *{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}'
       }
       // en sona taşı: uygulamanın kendi @page kuralından sonra gelmeli
       if (st && document.body && st.parentNode !== document.body) document.body.appendChild(st)
@@ -9045,7 +9058,7 @@ new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
         var cur = PJ.project
         var positions = (cur.positions || []).map(function (p) {
           if (!okS(p.series)) return p
-          var q = Object.assign({}, p, { series: ns })
+          var q = Object.assign({}, p, { series: ns, title: retitle(PJ.catalog || {}, p.title, p.series, ns) })
           if (p.series !== ns) changed++
           var ng = fitGlass(p.glass)
           if (ng !== p.glass) glassChanged++
@@ -9124,6 +9137,31 @@ new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
       scheduleSave(true)
       return
     }
+    if (d.type === 'oie:presence') return onPresence(d)
+    if (d.type === 'oie:takeover-req') return onTakeoverReq(d)
+    if (d.type === 'oie:takeover-rep') return onTakeoverRep(d)
+    if (d.type === 'oie:open' && d.localId) {
+      // ERP → Teklifler → Düzenle: o projeyi çizimde aç (açık proje önce kaydedilir)
+      saveNow()
+      erpCall('pcd:load', { localId: d.localId })
+        .then(function (pj) {
+          if (!pj) return toast('Proje ERP\'de bulunamadı')
+          ensurePJ().then(function () {
+            ERP.conflict = null
+            hideConflict()
+            ERP.adoptAt = Date.now()
+            PJ.load(pj)
+            setTimeout(function () {
+              clickNav(/^Çizim/)
+            }, 200)
+            toast('Teklif açıldı — düzenlemeye devam edebilirsin')
+          })
+        })
+        .catch(function (e) {
+          toast('Açılamadı: ' + e.message)
+        })
+      return
+    }
     if (d.reqId && ERP.pending[d.reqId]) {
       var p = ERP.pending[d.reqId]
       delete ERP.pending[d.reqId]
@@ -9135,7 +9173,11 @@ new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
     var c = pr.commercial || {}
     var total = 0
     try {
-      if (OZKV.calcTotals && APP) total = OZKV.calcTotals(pr.positions, APP.getCatalog(), c, APP.getSettings(), pr.priceOverrides || {}).grand
+      if (OZKV.calcTotals && APP) {
+        // hesap EUR tabanlıdır; teklifte görünen tutar = genel toplam × teklif para birimi kuru
+        var cat0 = APP.getCatalog()
+        total = OZKV.calcTotals(pr.positions, cat0, c, APP.getSettings(), pr.priceOverrides || {}).grand * (((cat0 && cat0.exchangeRates) || {})[c.currency || 'EUR'] || 1)
+      }
     } catch (e) {}
     return {
       title: pr.projectName || '',
@@ -9158,7 +9200,7 @@ new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
         ERP.saveT = 0
         saveNow()
       },
-      now ? 300 : 4000,
+      now ? 300 : 1000,
     )
   }
   function curSig(pr, status) {
@@ -9167,6 +9209,7 @@ new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
   function saveNow(status, force) {
     if (!ERP.on || !APP) return Promise.resolve()
     if (ERP.conflict && !force) return Promise.resolve() // başkasının değişikliği bekliyor: kullanıcı karar verene kadar yazma
+    if (ERP.ro) return Promise.resolve() // çizimde başkası var: salt bakış, kayıt yok
     var pr
     try {
       pr = APP.getProject()
@@ -9183,6 +9226,12 @@ new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
       return Promise.resolve()
     }
     if (sig === ERP.lastSig && !force) return Promise.resolve()
+    // kayıtlar sırayla gider: eski veri yenisinin üstüne yazılmasın
+    if (ERP.inFlight && !force) {
+      ERP.again = true
+      return Promise.resolve()
+    }
+    ERP.inFlight = true
     ERP.lastSig = sig
     ERP.status = 'kaydediliyor'
     erpBadge()
@@ -9205,6 +9254,13 @@ new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
         ERP.lastSig = ''
         ERP.status = 'hata'
         erpBadge(e.message)
+      })
+      .then(function () {
+        ERP.inFlight = false
+        if (ERP.again) {
+          ERP.again = false
+          saveNow()
+        }
       })
   }
   // ERP'deki en son hâli aç (başkasının değişikliği)
@@ -9263,7 +9319,8 @@ new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
     erpCall('pcd:check', { localId: pr.id })
       .then(function (r) {
         if (!r || !r.changed) return
-        var clean = curSig(APP.getProject()) === ERP.lastSig
+        var clean = ERP.ro || curSig(APP.getProject()) === ERP.lastSig
+        if (ERP.ro) return loadLatest()
         if (clean) loadLatest(r.by + ' projeyi güncelledi (' + r.at + ') — en son hâl yüklendi')
         else showConflict(r)
       })
@@ -9271,8 +9328,8 @@ new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
   }, 20000)
   // her 5 sn: değişiklik varsa kaydet (uygulama her değişiklikte bize haber vermediği için)
   setInterval(function () {
-    if (ERP.on && APP && !document.hidden) saveNow()
-  }, 5000)
+    if (ERP.on && APP) saveNow()
+  }, 1500)
   document.addEventListener('visibilitychange', function () {
     if (document.hidden) saveNow()
   })
@@ -9323,9 +9380,77 @@ new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
       return { code: e.code, name: e.name, color: e.color, unit: 'boy', qty: Math.ceil((e.mm * 1.05) / 6000), total_mm: Math.round(e.mm), pieces: e.pieces, kind: e.kind }
     })
   }
+  function money(v, cur) {
+    try {
+      return new Intl.NumberFormat('tr-TR', { style: 'currency', currency: cur || 'EUR', maximumFractionDigits: 2 }).format(+v || 0)
+    } catch (e) {
+      return (+v || 0).toFixed(2) + ' ' + (cur || '')
+    }
+  }
+  // Satış oldu: önce ERP'ye satış (müşteri kartı + satışı yapanın hanesi + satış efekti), sonra depo / satın alma
   function soldFlow() {
     if (!ERP.on) return toast('Satış bildirimi yalnız OIE ERP içinde çalışır')
     var pr = APP.getProject()
+    var sm = projectSummary(pr),
+      cu = pr.customer || {}
+    var m0 = aiModal('<div class="ozk-ai-h"><b>🏭 Satış oldu</b><button data-x>✕</button></div><p class="ozk-ai-p">Satış ekibi bilgisi alınıyor…</p>')
+    m0.querySelector('[data-x]').onclick = aiClose
+    erpCall('pcd:team', { localId: pr.id })
+      .then(function (t) {
+        var okCur = ['USD', 'EUR', 'TRY'].indexOf(sm.currency) >= 0
+        var team = (t && t.team) || []
+        var opts = team
+          .map(function (u) {
+            return '<option value="' + esc(u.id) + '"' + (u.id === t.me.id ? ' selected' : '') + '>' + esc(u.name) + '</option>'
+          })
+          .join('')
+        var html =
+          '<div class="ozk-ai-h"><b>🏭 Satış oldu — ERP\'ye kaydet</b><button data-x>✕</button></div>' +
+          (t && t.saleId
+            ? '<p class="ozk-ai-p">Bu proje ERP\'de zaten satış olarak kayıtlı (' + esc(t.saleId) + '). Yalnız depo kontrolü yenilenecek.</p>'
+            : '<p class="ozk-ai-p">Satış ERP\'deki İhracat satışlarına yazılır, müşteri kartı yoksa açılır, satış efekti herkeste çalar. Tutar teklifte görünen genel toplamdır.</p>') +
+          '<div class="ozk-sale-grid">' +
+          '<label>Müşteri<b>' + esc(cu.company || cu.name || '—') + '</b><small>' + esc([cu.name && cu.company ? cu.name : '', cu.country].filter(Boolean).join(' · ')) + '</small></label>' +
+          '<label>Tutar<b>' + esc(money(sm.total, sm.currency)) + '</b><small>#' + esc(pr.quoteNo || '') + ' · ' + esc(sm.positions) + ' poz</small></label>' +
+          '<label>Satışı yapan<select data-seller' + (t.admin ? '' : ' disabled') + '>' + opts + '</select><small>' + (t.admin ? 'Satış seçilen kişinin hanesine yazılır' : 'Satış senin hanene yazılır') + '</small></label>' +
+          '</div>' +
+          (!okCur && !(t && t.saleId) ? '<p class="ozk-ai-p" style="color:#b45309">ERP satışları yalnız USD / EUR / TRY ile kaydedilir. Teklif para birimi ' + esc(sm.currency) + ' — ERP\'ye satış yazılmadan yalnız depo kontrolü yapılır.</p>' : '') +
+          (!(cu.company || cu.name) ? '<p class="ozk-ai-p" style="color:#b45309">Müşteri adı boş — önce müşteri bilgilerini gir.</p>' : '') +
+          '<div class="ozk-ai-f"><span></span><button class="ozk-ai-go" data-go' + (!(cu.company || cu.name) ? ' disabled' : '') + '>' + (t && t.saleId ? 'Depo kontrolünü yenile' : '✔ Satışı kaydet ve depoya bildir') + '</button></div>'
+        var m1 = aiModal(html)
+        m1.querySelector('[data-x]').onclick = aiClose
+        m1.querySelector('[data-go]').onclick = function () {
+          var sel = m1.querySelector('[data-seller]'),
+            u =
+              team.filter(function (x) {
+                return sel && x.id === sel.value
+              })[0] || t.me
+          var sale =
+            okCur && !(t && t.saleId)
+              ? {
+                  amount: sm.total,
+                  currency: sm.currency,
+                  customer: cu.company || cu.name,
+                  country: cu.country || '',
+                  customer_address: cu.address || '',
+                  contact_name: cu.company ? cu.name || '' : '',
+                  contact_email: cu.email || '',
+                  contact_phone: cu.phone || '',
+                  project_name: ['Vinesso CAD', pr.quoteNo ? '#' + pr.quoteNo : '', pr.projectName || ''].filter(Boolean).join(' '),
+                  notes: 'Vinesso CAD projesi · ' + sm.positions + ' poz',
+                  seller_id: u.id,
+                  seller_name: u.name,
+                  seller_email: u.email,
+                }
+              : null
+          soldRun(pr, sale)
+        }
+      })
+      .catch(function (e) {
+        m0.querySelector('.ozk-ai-p').textContent = 'Hata: ' + e.message
+      })
+  }
+  function soldRun(pr, sale) {
     var needs
     try {
       needs = materialNeeds(pr)
@@ -9336,16 +9461,17 @@ new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
     m.querySelector('[data-x]').onclick = aiClose
     saveNow('quoted')
       .then(function () {
-        return erpCall('pcd:sold', { localId: pr.id, needs: needs })
+        return erpCall('pcd:sold', { localId: pr.id, needs: needs, sale: sale })
       })
-      .then(function (rows) {
-        rows = rows || []
+      .then(function (res) {
+        var rows = Array.isArray(res) ? res : (res && res.rows) || []
+        var saleLine = res && res.saleId ? (res.created ? '✔ ERP\'ye satış kaydedildi (' + esc(res.saleId) + '), müşteri kartı bağlandı. ' : 'ERP\'deki satış: ' + esc(res.saleId) + '. ') : res && res.saleError ? '<b style="color:#b91c1c">ERP satışı yazılamadı: ' + esc(res.saleError) + '</b> ' : ''
         var short = rows.filter(function (r) {
           return r.shortage > 0
         })
         var html =
           '<div class="ozk-ai-h"><b>✔ Satış kaydedildi — depo durumu</b><button data-x>✕</button></div>' +
-          '<p class="ozk-ai-p">Satın Alma & Depo ekibine bildirim gitti. Boy sayısı: kesim uzunluğu + %5 fire, 6 m boy üzerinden tahminidir.</p>' +
+          '<p class="ozk-ai-p">' + saleLine + 'Satın Alma & Depo ekibine bildirim gitti. Boy sayısı: kesim uzunluğu + %5 fire, 6 m boy üzerinden tahminidir.</p>' +
           '<div class="ozk-ai-tw"><table class="ozk-ai-t"><thead><tr><th>Stok kodu</th><th>Profil</th><th>Renk</th><th>Gereken</th><th>Depoda</th><th>Eksik</th></tr></thead><tbody>' +
           rows
             .map(function (r) {
@@ -9472,7 +9598,7 @@ new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
                     className: 'flex shrink-0 items-center gap-1.5',
                     children: [
                       n.jsx('span', { className: 'ozk-erp-st st-' + x.status, children: SL[x.status] || x.status }),
-                      x.total ? n.jsx('span', { className: 'font-mono text-[12px] font-bold text-gold-400', children: OZKV.fmt ? OZKV.fmt(x.total / ((APP.getCatalog().exchangeRates || {})[x.currency] || 1), x.currency, APP.getCatalog()) : x.total }) : null,
+                      x.total ? n.jsx('span', { className: 'font-mono text-[12px] font-bold text-gold-400', children: money(x.total, x.currency) }) : null,
                       n.jsx('button', {
                         type: 'button',
                         onClick: function () {
@@ -9577,12 +9703,157 @@ new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
       return ''
     }
   }
+  /* ============================================= ÇİZİMDE KİM VAR / DEVRALMA
+     Aynı çizimi ikinci açan salt bakar (kaydetmez, çizimdekinin son hâlini görür) ve devralma isteği gönderebilir.
+     Çizimdeki kişi onaylarsa onun çizimi kaydedilir, çizim isteyene geçer. */
+  ERP.ro = false
+  ERP.openId = ''
+  ERP.holder = null
+  setInterval(function () {
+    if (!ERP.on || !APP) return
+    var pr
+    try {
+      pr = APP.getProject()
+    } catch (e) {
+      return
+    }
+    if (!pr || !pr.id || pr.id === ERP.openId) return
+    ERP.openId = pr.id
+    ERP.myAt = Date.now()
+    erpCall('pcd:opened', { localId: pr.id, title: pr.projectName || '' })
+      .then(function (r) {
+        var ed = (r && r.editors) || []
+        if (ed.length) enterRO(ed[0])
+        else if (ERP.ro) exitRO()
+      })
+      .catch(function () {})
+  }, 2000)
+  function onPresence(d) {
+    if (!d || d.localId !== ERP.openId) return
+    var eds = (d.others || []).filter(function (x) {
+      return !x.ro
+    })
+    if (!ERP.ro) {
+      // aynı anda açıldıysa önce açan çizer
+      var first = eds.filter(function (x) {
+        return x.at && x.at < (d.at || ERP.myAt || Date.now())
+      })[0]
+      if (first) enterRO(first)
+    } else if (!eds.length && !ERP.waiting) {
+      exitRO()
+      loadLatest((ERP.holder ? ERP.holder.name : 'Diğer kişi') + ' çizimden çıktı — artık sen düzenleyebilirsin')
+    } else if (eds.length) {
+      ERP.holder = eds[0]
+      lockBar()
+    }
+  }
+  function enterRO(h) {
+    ERP.ro = true
+    ERP.holder = h
+    hideConflict()
+    erpCall('pcd:ro', { ro: true }).catch(function () {})
+    lockBar()
+    loadLatest()
+  }
+  function exitRO() {
+    ERP.ro = false
+    ERP.waiting = false
+    clearTimeout(ERP.waitT)
+    erpCall('pcd:ro', { ro: false }).catch(function () {})
+    var b = document.getElementById('ozk-lock')
+    if (b) b.remove()
+  }
+  function lockBar(msg) {
+    var b = document.getElementById('ozk-lock')
+    if (!b) {
+      b = document.createElement('div')
+      b.id = 'ozk-lock'
+      b.className = 'ozk-no-print'
+      document.body.appendChild(b)
+    }
+    var name = (ERP.holder && ERP.holder.name) || 'Başka biri'
+    b.innerHTML =
+      '<b>🔒 ' + esc(name) + ' şu an bu çizimde.</b><span>' + esc(msg || 'Sen salt bakıyorsun; değişikliklerin kaydedilmez, çizimin son hâli kendiliğinden gelir.') + '</span>' +
+      (ERP.waiting ? '' : '<button data-ask>Devralma isteği gönder</button>') +
+      (ERP.noAnswer ? '<button data-force>Yine de düzenle</button>' : '')
+    var a = b.querySelector('[data-ask]')
+    if (a)
+      a.onclick = function () {
+        if (!ERP.holder) return
+        ERP.waiting = true
+        ERP.noAnswer = false
+        lockBar(name + '\'ya devralma isteği gönderildi, yanıt bekleniyor…')
+        erpCall('pcd:request', { localId: ERP.openId, to: ERP.holder.uid }).catch(function (e) {
+          ERP.waiting = false
+          lockBar('İstek gönderilemedi: ' + e.message)
+        })
+        clearTimeout(ERP.waitT)
+        ERP.waitT = setTimeout(function () {
+          if (!ERP.waiting) return
+          ERP.waiting = false
+          ERP.noAnswer = true
+          lockBar(name + ' yanıt vermedi. İstersen yine de düzenleyebilirsin (aynı anda kaydederseniz program sorar, hiçbir hâl kaybolmaz).')
+        }, 45000)
+      }
+    var f = b.querySelector('[data-force]')
+    if (f)
+      f.onclick = function () {
+        ERP.noAnswer = false
+        exitRO()
+        toast('Düzenleme açıldı')
+      }
+  }
+  // Çizimdeki kişiye gelen istek
+  function onTakeoverReq(d) {
+    var pr = APP && APP.getProject()
+    if (!pr || pr.id !== d.localId || ERP.ro) {
+      erpCall('pcd:reply', { to: d.from, localId: d.localId, approved: true }).catch(function () {}) // zaten çizimde değilim
+      return
+    }
+    var m = aiModal(
+      '<div class="ozk-ai-h"><b>🔁 Devralma isteği</b><button data-x>✕</button></div>' +
+        '<p class="ozk-ai-p"><b>' + esc(d.fromName || 'Bir çalışma arkadaşın') + '</b> şu an açık olan bu çizimi (' + esc(pr.projectName || pr.quoteNo || '') + ') devralmak istiyor. Devredersen çizimin hemen kaydedilir ve sen salt bakışa geçersin.</p>' +
+        '<div class="ozk-ai-f"><span></span><button class="ozk-ai-go ghost" data-no>Reddet</button><button class="ozk-ai-go" data-yes>Kaydet ve devret</button></div>',
+    )
+    var answered = false
+    function answer(ok) {
+      if (answered) return
+      answered = true
+      aiClose()
+      if (!ok) return erpCall('pcd:reply', { to: d.from, localId: d.localId, approved: false }).catch(function () {})
+      saveNow(null, true).then(function () {
+        enterRO({ uid: d.from, name: d.fromName })
+        erpCall('pcd:reply', { to: d.from, localId: d.localId, approved: true }).catch(function () {})
+        toast('Çizim kaydedildi ve ' + (d.fromName || '') + '\'ya devredildi')
+      })
+    }
+    m.querySelector('[data-x]').onclick = function () {
+      answer(false)
+    }
+    m.querySelector('[data-no]').onclick = function () {
+      answer(false)
+    }
+    m.querySelector('[data-yes]').onclick = function () {
+      answer(true)
+    }
+  }
+  // İsteyene gelen yanıt
+  function onTakeoverRep(d) {
+    if (d.localId !== ERP.openId) return
+    ERP.waiting = false
+    clearTimeout(ERP.waitT)
+    if (d.approved) {
+      exitRO()
+      loadLatest((d.fromName || '') + ' çizimi kaydedip sana devretti — düzenleyebilirsin')
+    } else lockBar((d.fromName || '') + ' şu an devretmedi.')
+  }
+
   function erpState() {
     var pr = null
     try {
       pr = APP && APP.getProject()
     } catch (e) {}
-    return { on: ERP.on, app: !!APP, status: ERP.status, savedAt: ERP.savedAt, user: ERP_USER && ERP_USER.name, pid: pr && pr.id }
+    return { on: ERP.on, app: !!APP, status: ERP.status, savedAt: ERP.savedAt, user: ERP_USER && ERP_USER.name, pid: pr && pr.id, ro: !!ERP.ro, holder: ERP.holder && ERP.holder.name }
   }
   function erpPanel(n, R) {
     if (!ERP.on) return null
@@ -9648,6 +9919,19 @@ new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
     return m
   }
   // seri değiştir (tek poz); mode: 'fit' | 'basic' | glassKey
+  // Poz adındaki seri adı da değişsin: "Tek Kanat Pencere (ATLANTİK 750)" → "(PASİFİK 888)"
+  function retitle(cat, title, from, to) {
+    var a = cat.series && cat.series[from],
+      b = cat.series && cat.series[to]
+    if (!title || !a || !b || from === to) return title
+    var t = String(title)
+    ;[a.shortName, a.name, from].forEach(function (k) {
+      if (!k) return
+      var re = new RegExp(String(k).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi')
+      if (re.test(t)) t = t.replace(re, b.shortName || b.name || to)
+    })
+    return t
+  }
   function convertPos(cat, p, ns, mode) {
     var nsr = cat.series[ns]
     if (!nsr || !swappableS(cat, p.series)) return p
@@ -9669,7 +9953,7 @@ new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
         })
       return r
     }
-    var q = Object.assign({}, p, { series: ns, glass: fg(p.glass), root: walk(p.root) })
+    var q = Object.assign({}, p, { series: ns, glass: fg(p.glass), root: walk(p.root), title: retitle(cat, p.title, p.series, ns) })
     if (Array.isArray(p.coupledUnits))
       q.coupledUnits = p.coupledUnits.map(function (u) {
         if (u.series && !swappableS(cat, u.series)) return u
@@ -9684,7 +9968,7 @@ new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
     return (positions || []).map(function (p) {
       var m = item.map && item.map[p.id]
       if (m && cat.series[m.series]) {
-        var q = Object.assign({}, p, { series: m.series, glass: m.glass || p.glass })
+        var q = Object.assign({}, p, { series: m.series, glass: m.glass || p.glass, title: retitle(cat, p.title, p.series, m.series) })
         if (Array.isArray(p.coupledUnits) && m.units)
           q.coupledUnits = p.coupledUnits.map(function (u, i) {
             var mu = m.units[i]
