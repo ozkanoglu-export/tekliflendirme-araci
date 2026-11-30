@@ -308,6 +308,9 @@ sub(E(_mlb.group(0)),
      f'{_n}.jsx("button",{{type:"button",onClick:()=>{_we}({{panelModel:{_T}.panelModel||"T-1355"}}),className:`{_cls}`,children:"PVC Panel (450€/m²)"}}),'
      f'{OZ}?OZKV.lambriBtn({_n},{_T},{_we},{_P}):null').replace('\\', '\\\\'), 'dolgu: Lambri seçeneği')
 
+# ------------------------------------------------------------ iskonto kutusu: 0 iken boş görünür (yazınca başa "0" eklenmesin)
+sub(rf'value:({ID})\.discountPercent,onChange:', rf'value:{OZ}&&!\1.discountPercent?"":\1.discountPercent,placeholder:"0",onChange:', 'iskonto: 0 iken boş kutu')
+
 # ------------------------------------------------------------ varyant fiyatları: toplam hesap ve para biçimi katmana açılır
 mn1 = find1(rf'function ({ID})\(({ID}),({ID}),({ID}),({ID}),({ID})\)\{{const ({ID})=\2\.map\(\(?({ID})\)?=>({ID})\(\8,\3,\4,\5,\6\)\);', 'toplam hesap fonksiyonu')
 sub(E(mn1.group(0)), (f'window.OZKV&&(OZKV.calcTotals=function(a,b,c,d,f){{return {mn1.group(1)}(a,b,c,d,f)}});' + mn1.group(0)).replace('\\', '\\\\'), 'toplam hesap katmana açıldı')

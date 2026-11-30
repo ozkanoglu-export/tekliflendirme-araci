@@ -4193,6 +4193,24 @@
       })
     })
   }
+  // Üst uyarı şeritleri (çizimde biri var / başkası değiştirdi) ekranı kaplamasın: 6 sn sonra küçük hapa döner
+  function autoMini(el) {
+    if (!el) return
+    clearTimeout(el.__miniT)
+    el.classList.remove('mini')
+    el.__miniT = setTimeout(function () {
+      el.classList.add('mini')
+    }, 6000)
+    if (!el.__miniBound) {
+      el.__miniBound = true
+      el.addEventListener('click', function (e) {
+        if (el.classList.contains('mini')) {
+          e.stopPropagation()
+          autoMini(el)
+        }
+      })
+    }
+  }
   function showConflict(c) {
     ERP.conflict = c
     var b = document.getElementById('ozk-conflict')
@@ -4211,6 +4229,7 @@
     b.querySelector('[data-mine]').onclick = function () {
       saveNow(null, true)
     }
+    autoMini(b)
   }
   function hideConflict() {
     var b = document.getElementById('ozk-conflict')
@@ -4268,6 +4287,15 @@
             : '☁ ERP'
     b.textContent = t
     b.setAttribute('data-s', ERP.status || '')
+    // sürekli görünmesin: "kaydediliyor" hiç gösterilmez, "kaydedildi" 1,8 sn görünüp kaybolur; hata / çakışma kalır
+    clearTimeout(ERP.badgeT)
+    var stay = ERP.status === 'hata' || ERP.status === 'çakışma'
+    if (ERP.status === 'kaydediliyor' && !b.classList.contains('show')) return
+    b.classList.add('show')
+    if (!stay)
+      ERP.badgeT = setTimeout(function () {
+        b.classList.remove('show')
+      }, 1800)
   }
   // Malzeme ihtiyacı: kesim parçaları (profil + çelik) → stok kodu + renk bazında boy sayısı
   function materialNeeds(pr) {
@@ -4712,6 +4740,7 @@
         exitRO()
         toast('Düzenleme açıldı')
       }
+    autoMini(b)
   }
   // Çizimdeki kişiye gelen istek
   function onTakeoverReq(d) {
@@ -4757,6 +4786,129 @@
       loadLatest((d.fromName || '') + ' çizimi kaydedip sana devretti — düzenleyebilirsin')
     } else lockBar((d.fromName || '') + ' şu an devretmedi.')
   }
+
+  /* ============================================= TELEFON / TABLET DÜZENİ (≤ 820 px)
+     Furkan'ın masaüstü düzeni (sol panel + çizim + sağ panel) telefonda yan yana sığmaz: paneller tek tek, tam ekran
+     gösterilir; altta sekme çubuğu ile geçilir. Hesap / veri koduna dokunmaz, yalnız yerleşim. */
+  var MQ = window.matchMedia ? window.matchMedia('(max-width: 820px)') : { matches: false }
+  var MPANE = {}
+  function paneLabel(row, el, i, n) {
+    var t = (el.innerText || '').slice(0, 200)
+    if (row.__kind === 'studio') return i === 0 ? ['☰', 'Pozlar'] : i === n - 1 ? ['⚙', 'Özellikler'] : ['✎', 'Çizim']
+    if (row.__kind === 'quote') return el.tagName === 'ASIDE' ? ['⚙', 'Ayarlar'] : ['📄', 'Önizleme']
+    return el.tagName === 'ASIDE' ? ['⚙', i === 0 ? 'Panel' : 'Panel ' + (i + 1)] : ['▣', 'İçerik']
+  }
+  function mobileTick() {
+    var on = !!MQ.matches
+    var root = document.documentElement
+    if (on) root.setAttribute('data-ozk-m', '1')
+    else root.removeAttribute('data-ozk-m')
+    var bar = document.getElementById('ozk-mbar')
+    if (!on) {
+      if (bar) bar.remove()
+      document.querySelectorAll('.ozk-mrow').forEach(function (r) {
+        r.classList.remove('ozk-mrow')
+        Array.prototype.forEach.call(r.children, function (c) {
+          c.removeAttribute('data-ozk-show')
+        })
+      })
+      return
+    }
+    // teklif önizlemesi ekrana sığsın
+    root.style.setProperty('--ozk-mz', String(Math.min(1, Math.max(0.3, (window.innerWidth - 20) / 800))))
+    var rows = Array.prototype.filter.call(document.querySelectorAll('#root div'), function (d) {
+      if (d.children.length < 2 || d.offsetParent === null) return false
+      var a = 0
+      Array.prototype.forEach.call(d.children, function (c) {
+        if (c.tagName === 'ASIDE') a++
+      })
+      return a > 0
+    })
+    var row = rows[0]
+    document.querySelectorAll('.ozk-mrow').forEach(function (r) {
+      if (r !== row) r.classList.remove('ozk-mrow')
+    })
+    if (!row) {
+      if (bar) bar.style.display = 'none'
+      return
+    }
+    row.classList.add('ozk-mrow')
+    row.__kind = row.querySelector('.print-sheet') ? 'quote' : /POZLAR/i.test((row.firstElementChild && row.firstElementChild.innerText) || '') ? 'studio' : 'other'
+    var kids = Array.prototype.filter.call(row.children, function (c) {
+      return c.tagName === 'ASIDE' || /flex-1/.test(String(c.className))
+    })
+    var key = row.__kind
+    if (MPANE[key] == null || MPANE[key] >= kids.length) {
+      // varsayılan: çizim / önizleme (aside olmayan)
+      var def = 0
+      kids.forEach(function (c, i) {
+        if (c.tagName !== 'ASIDE') def = i
+      })
+      MPANE[key] = def
+    }
+    Array.prototype.forEach.call(row.children, function (c) {
+      if (kids.indexOf(c) === MPANE[key]) c.setAttribute('data-ozk-show', '1')
+      else c.removeAttribute('data-ozk-show')
+    })
+    if (!bar) {
+      bar = document.createElement('nav')
+      bar.id = 'ozk-mbar'
+      bar.className = 'ozk-no-print'
+      bar.addEventListener('click', function (e) {
+        var b = e.target.closest('button[data-i]')
+        if (!b) return
+        MPANE[bar.getAttribute('data-k')] = +b.getAttribute('data-i')
+        mobileTick()
+        refit()
+      })
+      document.body.appendChild(bar)
+    }
+    bar.style.display = ''
+    var sig = key + kids.length + ':' + MPANE[key]
+    if (bar.getAttribute('data-sig') !== sig) {
+      bar.setAttribute('data-sig', sig)
+      bar.setAttribute('data-k', key)
+      bar.innerHTML = kids
+        .map(function (c, i) {
+          var l = paneLabel(row, c, i, kids.length)
+          return '<button type="button" data-i="' + i + '"' + (i === MPANE[key] ? ' class="on"' : '') + '><b>' + l[0] + '</b><span>' + l[1] + '</span></button>'
+        })
+        .join('')
+    }
+  }
+  // panel değişince çizim / 3D yeni boyuta otursun
+  function refit() {
+    setTimeout(function () {
+      window.dispatchEvent(new Event('resize'))
+    }, 60)
+  }
+  setInterval(mobileTick, 600)
+  window.addEventListener('resize', mobileTick)
+  // telefonda poz listesinde bir poza dokununca çizime geç
+  document.addEventListener(
+    'click',
+    function (e) {
+      if (!document.documentElement.hasAttribute('data-ozk-m')) return
+      var card = e.target.closest && e.target.closest('aside div.group.cursor-pointer')
+      if (!card || e.target.closest('button,input,select')) return
+      setTimeout(function () {
+        MPANE.studio = 1
+        mobileTick()
+        refit()
+      }, 120)
+    },
+    true,
+  )
+  // Sayı kutularına girince içerik seçilsin: "0" silinmeden başa eklenmesin (iskonto, KDV, ölçü…)
+  document.addEventListener('focusin', function (e) {
+    var t = e.target
+    if (t && t.tagName === 'INPUT' && (t.type === 'number' || /^\s*0([.,]0+)?\s*$/.test(t.value || '')) && t.select)
+      setTimeout(function () {
+        try {
+          t.select()
+        } catch (er) {}
+      }, 0)
+  })
 
   function erpState() {
     var pr = null
@@ -5622,6 +5774,7 @@
     d.id = 'ozk-theme-ui'
     d.className = 'ozk-no-print'
     d.innerHTML =
+      '<button data-fab title="Araçlar: tema, göz koruma, AI ölçü, profil değiştir, toplu işlemler" aria-label="Araçlar">☰</button>' +
       '<button data-cycle title="Tema: tıkla → Gündüz / Gece / Oto (07–19 gündüz)"></button>' +
       '<button data-eye title="Göz koruma — mavi ışığı azaltan sıcak filtre">◉<span>Göz koruma</span></button>' +
       '<i></i><button data-user title="Çizen / teklif veren kişi">👤<span class="ozk-keep">' + esc(userName()) + '</span></button>' +
@@ -5633,6 +5786,7 @@
     d.addEventListener('click', function (ev) {
       var b = ev.target.closest('button')
       if (!b) return
+      if (b.hasAttribute('data-fab')) return d.classList.toggle('open')
       if (b.hasAttribute('data-var')) return switchVariant(+b.getAttribute('data-var'))
       if (b.hasAttribute('data-tools')) return toolsPop()
       if (b.hasAttribute('data-g6')) return g6Open()
@@ -5652,7 +5806,12 @@
     document.addEventListener('mousedown', function (e) {
       var p = document.getElementById('ozk-pop')
       if (p && !p.contains(e.target) && !d.contains(e.target)) closePop()
+      if (!d.contains(e.target) && !(p && p.contains(e.target))) d.classList.remove('open')
     })
+    document.addEventListener('touchstart', function (e) {
+      var p = document.getElementById('ozk-pop')
+      if (!d.contains(e.target) && !(p && p.contains(e.target))) d.classList.remove('open')
+    }, { passive: true })
     document.body.appendChild(d)
     var f = document.createElement('div')
     f.id = 'ozk-eye-filter'
