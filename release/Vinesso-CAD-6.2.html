@@ -1346,7 +1346,7 @@ html[data-ozk-theme="night"] .ozk-sale-grid b { color: #f1f5f9; }
 @media screen and (max-width: 820px) {
   html[data-ozk-m] #root { height: calc(100dvh - 58px) !important; overflow: hidden; }
   html[data-ozk-m] #root > div { height: 100% !important; }
-  html[data-ozk-m] .ozk-mrow > *:not([data-ozk-show]) { display: none !important; }
+  html[data-ozk-m] .ozk-mrow > [data-ozk-pane]:not([data-ozk-show]) { display: none !important; }
   html[data-ozk-m] .ozk-mrow > [data-ozk-show] { width: 100% !important; max-width: 100% !important; flex: 1 1 auto !important; min-width: 0 !important; border: 0 !important; }
   html[data-ozk-m] .print-sheet:not(.print-only) { zoom: var(--ozk-mz, .48); }
   html[data-ozk-m] #root div:has(> table) { overflow-x: auto; -webkit-overflow-scrolling: touch; }
@@ -1388,6 +1388,8 @@ html[data-ozk-theme='day'] #ozk-mbar button.on { color: #1f1d19; background: rgb
   html[data-ozk-m] header .leading-tight > button,
   html[data-ozk-m] header .leading-tight .rounded.border.font-mono { display: none !important; }
   html[data-ozk-m] header { gap: 6px !important; padding-left: 8px !important; padding-right: 8px !important; }
+  html[data-ozk-m] header > div:first-child { flex-shrink: 0 !important; min-width: 0; }
+  html[data-ozk-m] header .leading-tight { display: none !important; }
   html[data-ozk-m] header > div:last-child { overflow-x: auto; scrollbar-width: none; min-width: 0; flex-shrink: 1; }
   html[data-ozk-m] header > div:last-child > * { flex-shrink: 0; }
   /* araç menüsü: alt sekme çubuğundaki "Araçlar" düğmesiyle açılır */
@@ -1395,6 +1397,7 @@ html[data-ozk-theme='day'] #ozk-mbar button.on { color: #1f1d19; background: rgb
   html[data-ozk-m] #ozk-theme-ui.open { right: 8px !important; bottom: 66px !important; }
   html[data-ozk-m] #ozk-theme-ui.open [data-fab] { display: none !important; }
 }
+@media screen and (max-width: 820px) { html.ozk-modal-open #ozk-mbar { display: none !important; } html.ozk-modal-open[data-ozk-m] #root { height: 100dvh !important; } }
 
 @media print{html body .sm\:inline{display:inline}html body .sm\:grid-cols-2{grid-template-columns:repeat(2,minmax(0,1fr))}html body .sm\:grid-cols-3{grid-template-columns:repeat(3,minmax(0,1fr))}html body .sm\:grid-cols-4{grid-template-columns:repeat(4,minmax(0,1fr))}html body .sm\:grid-cols-6{grid-template-columns:repeat(6,minmax(0,1fr))}html body .sm\:grid-cols-\[185px_1fr\]{grid-template-columns:185px 1fr}html body .sm\:grid-cols-\[1fr_auto\]{grid-template-columns:1fr auto}html body .sm\:p-6{padding:1.5rem}html body .sm\:p-8{padding:2rem}html body .md\:col-span-2{grid-column:span 2 / span 2}html body .md\:inline{display:inline}html body .md\:grid-cols-2{grid-template-columns:repeat(2,minmax(0,1fr))}html body .md\:grid-cols-3{grid-template-columns:repeat(3,minmax(0,1fr))}html body .md\:grid-cols-\[1fr_150px\]{grid-template-columns:1fr 150px}html body .md\:grid-cols-\[1fr_260px\]{grid-template-columns:1fr 260px}html body .md\:grid-cols-\[235px_1fr\]{grid-template-columns:235px 1fr}html body .md\:grid-cols-\[290px_1fr\]{grid-template-columns:290px 1fr}html body .md\:border-b-0{border-bottom-width:0px}html body .md\:border-e{border-inline-end-width:1px}html body .lg\:grid-cols-2{grid-template-columns:repeat(2,minmax(0,1fr))}html body .lg\:grid-cols-4{grid-template-columns:repeat(4,minmax(0,1fr))}html body .lg\:grid-cols-5{grid-template-columns:repeat(5,minmax(0,1fr))}html body .lg\:grid-cols-7{grid-template-columns:repeat(7,minmax(0,1fr))}html body .lg\:grid-cols-\[360px_1fr\]{grid-template-columns:360px 1fr}html body .lg\:grid-cols-\[440px_1fr\]{grid-template-columns:440px 1fr}html body .lg\:overflow-hidden{overflow:hidden}html body .lg\:overflow-y-auto{overflow-y:auto}html body .lg\:border-b-0{border-bottom-width:0px}html body .lg\:border-r{border-right-width:1px}}
 
@@ -10524,6 +10527,7 @@ new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
         r.classList.remove('ozk-mrow')
         Array.prototype.forEach.call(r.children, function (c) {
           c.removeAttribute('data-ozk-show')
+          c.removeAttribute('data-ozk-pane')
         })
       })
       return
@@ -10547,6 +10551,11 @@ new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
       return
     }
     row.classList.add('ozk-mrow')
+    // açılır pencere varken alt sekme çubuğu gizlenir (pencerenin düğmelerini kapatmasın)
+    var modalOpen = Array.prototype.some.call(document.querySelectorAll('#root .fixed.inset-0'), function (m) {
+      return getComputedStyle(m).display !== 'none' && m.getBoundingClientRect().height > 0
+    })
+    root.classList.toggle('ozk-modal-open', modalOpen)
     row.__kind = row.querySelector('.print-sheet') ? 'quote' : /POZLAR/i.test((row.firstElementChild && row.firstElementChild.innerText) || '') ? 'studio' : 'other'
     var kids = Array.prototype.filter.call(row.children, function (c) {
       return c.tagName === 'ASIDE' || /flex-1/.test(String(c.className))
@@ -10560,8 +10569,16 @@ new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
       })
       MPANE[key] = def
     }
+    // yalnız paneller (aside / flex-1) gizlenir; satıra eklenen açılır pencereler (ör. "Ekle" → Marka & Profil Seçimi) dokunulmaz
     Array.prototype.forEach.call(row.children, function (c) {
-      if (kids.indexOf(c) === MPANE[key]) c.setAttribute('data-ozk-show', '1')
+      var k = kids.indexOf(c)
+      if (k < 0) {
+        c.removeAttribute('data-ozk-pane')
+        c.removeAttribute('data-ozk-show')
+        return
+      }
+      c.setAttribute('data-ozk-pane', '1')
+      if (k === MPANE[key]) c.setAttribute('data-ozk-show', '1')
       else c.removeAttribute('data-ozk-show')
     })
     if (!bar) {

@@ -4869,6 +4869,7 @@
         r.classList.remove('ozk-mrow')
         Array.prototype.forEach.call(r.children, function (c) {
           c.removeAttribute('data-ozk-show')
+          c.removeAttribute('data-ozk-pane')
         })
       })
       return
@@ -4892,6 +4893,11 @@
       return
     }
     row.classList.add('ozk-mrow')
+    // açılır pencere varken alt sekme çubuğu gizlenir (pencerenin düğmelerini kapatmasın)
+    var modalOpen = Array.prototype.some.call(document.querySelectorAll('#root .fixed.inset-0'), function (m) {
+      return getComputedStyle(m).display !== 'none' && m.getBoundingClientRect().height > 0
+    })
+    root.classList.toggle('ozk-modal-open', modalOpen)
     row.__kind = row.querySelector('.print-sheet') ? 'quote' : /POZLAR/i.test((row.firstElementChild && row.firstElementChild.innerText) || '') ? 'studio' : 'other'
     var kids = Array.prototype.filter.call(row.children, function (c) {
       return c.tagName === 'ASIDE' || /flex-1/.test(String(c.className))
@@ -4905,8 +4911,16 @@
       })
       MPANE[key] = def
     }
+    // yalnız paneller (aside / flex-1) gizlenir; satıra eklenen açılır pencereler (ör. "Ekle" → Marka & Profil Seçimi) dokunulmaz
     Array.prototype.forEach.call(row.children, function (c) {
-      if (kids.indexOf(c) === MPANE[key]) c.setAttribute('data-ozk-show', '1')
+      var k = kids.indexOf(c)
+      if (k < 0) {
+        c.removeAttribute('data-ozk-pane')
+        c.removeAttribute('data-ozk-show')
+        return
+      }
+      c.setAttribute('data-ozk-pane', '1')
+      if (k === MPANE[key]) c.setAttribute('data-ozk-show', '1')
       else c.removeAttribute('data-ozk-show')
     })
     if (!bar) {
