@@ -4127,6 +4127,11 @@
       return Promise.resolve()
     }
     if (!pr || !pr.id) return Promise.resolve()
+    // proje yeni açıldıysa önce ERP'deki hâliyle karşılaştırılsın (2 sn içinde), sonra kaydedilsin
+    if (pr.id !== ERP.openId && !force && !status) {
+      checkOpened()
+      return Promise.resolve()
+    }
     var json = JSON.stringify(pr)
     var sig = (status || '') + '|' + json // tam karşılaştırma: tek rakam değişse de kaydedilir
     if (ERP.adoptAt && Date.now() - ERP.adoptAt < 1500) {
@@ -4289,7 +4294,7 @@
     b.setAttribute('data-s', ERP.status || '')
     // sürekli görünmesin: "kaydediliyor" hiç gösterilmez, "kaydedildi" 1,8 sn görünüp kaybolur; hata / çakışma kalır
     clearTimeout(ERP.badgeT)
-    var stay = ERP.status === 'hata' || ERP.status === 'çakışma'
+    var stay = false // hiçbiri ekranda kalmaz; çakışmada sağ üstteki küçük uyarı hapı yeter
     if (ERP.status === 'kaydediliyor' && !b.classList.contains('show')) return
     b.classList.add('show')
     if (!stay)
@@ -4647,7 +4652,8 @@
   ERP.ro = false
   ERP.openId = ''
   ERP.holder = null
-  setInterval(function () {
+  setInterval(checkOpened, 1000)
+  function checkOpened() {
     if (!ERP.on || !APP) return
     var pr
     try {
@@ -4655,17 +4661,27 @@
     } catch (e) {
       return
     }
-    if (!pr || !pr.id || pr.id === ERP.openId) return
-    ERP.openId = pr.id
+    if (!pr || !pr.id || pr.id === ERP.openId || ERP.opening === pr.id) return
+    ERP.opening = pr.id
     ERP.myAt = Date.now()
     erpCall('pcd:opened', { localId: pr.id, title: pr.projectName || '' })
       .then(function (r) {
+        ERP.openId = pr.id
+        ERP.opening = ''
         var ed = (r && r.editors) || []
         if (ed.length) enterRO(ed[0])
-        else if (ERP.ro) exitRO()
+        else {
+          if (ERP.ro) exitRO()
+          // bu bilgisayardaki kopya eski kalmış olabilir: ERP'de en son başkası kaydettiyse onu yükle (yanlış "başkası değiştirdi" uyarısı çıkmasın)
+          if (r && r.newerBy) loadLatest(r.newerBy + '\'nin kaydettiği en son hâl yüklendi')
+          else saveNow()
+        }
       })
-      .catch(function () {})
-  }, 2000)
+      .catch(function () {
+        ERP.openId = pr.id
+        ERP.opening = ''
+      })
+  }
   function onPresence(d) {
     if (!d || d.localId !== ERP.openId) return
     var eds = (d.others || []).filter(function (x) {

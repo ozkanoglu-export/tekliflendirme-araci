@@ -1269,7 +1269,7 @@ html[data-ozk-theme="night"] .ozk-sale-grid b { color: #f1f5f9; }
 /* ============ Kaydedildi rozeti: kısa görünüp kaybolur ============ */
 #ozk-erp { opacity: 0; transform: translate(-50%, -6px); transition: opacity .35s, transform .35s; }
 #ozk-erp.show { opacity: 1; transform: translate(-50%, 0); }
-#ozk-erp[data-s='hata'], #ozk-erp[data-s='çakışma'] { opacity: 1; transform: translate(-50%, 0); }
+
 
 /* ============ Üst uyarı şeritleri: 6 sn sonra küçük hap ============ */
 #ozk-lock, #ozk-conflict { transition: max-width .35s, padding .35s, top .35s, left .35s, transform .35s, border-radius .35s; }
