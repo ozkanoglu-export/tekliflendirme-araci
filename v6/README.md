@@ -21,7 +21,7 @@ python3 v6/build.py
 | Verilen teklifler | Müşteri Teklifi → "✔ Teklif Verildi — Kayda Al" düğmesi var. Birim fiyatı olmayan poz varsa kayıt alınmaz. Projeler'de ayrı panelde arama, detay (birim fiyatlar) ve "Aç" yapılabilir, JSON olarak indirilebilir. Kayıtlar `ozk.issuedQuotes` anahtarında, Furkan'ın arşivinden ayrı tutulur. |
 | Favoriler | Renk, cam, profil serisi, donanım, panjur ve sineklik renk seçimlerinin yanında ★ var. Hızlı renk düğmelerinde minik ★ bulunur. Favoriler listenin en üstüne çıkar. 🎨 ile eklenen renkler "Çok Kullanılan"da görünür. |
 | 3D | Camlar katman katman: her cam levhası, aradaki boşluk, warm-edge ara çıta ve lamine PVB ayrı görünür. Kollar gerçekçi (rozet, boyun, kavrama). HOK'ta pasif kanatta levye var. Açılış sırası: aktif kanadın kolu döner, kanat açılır, levye kalkar, pasif kanat açılır. Çift açılımlı kanatlar için "Vasistas" kaydırma çubuğu eklendi. |
-| Müşteri 3D teklifi | Müşteri Teklifi → "📱 Müşteri 3D Teklifi İndir". Telefonda veya bilgisayarda açılan tek bir HTML dosyası üretir: 3D döndürme, kanat açma, vasistas, panjur indirme, sineklik açma, "Hepsini aç", çizim ve profil detayları. **Birim fiyat, maliyet ve katalog içermez.** İnternetsiz de açılır. |
+| Müşteri 3D teklifi | Müşteri Teklifi → "📱 Müşteri 3D Teklifi İndir". Telefonda veya bilgisayarda açılan tek bir HTML dosyası üretir: açılış ekranı, küçük çizimli poz kartları, pozlar arası yumuşak kamera geçişi (eski poz solar, yenisi kayarak gelir), ‹ › ve ok tuşları, zemin gölgesi, boşta yavaş tur; 3D döndürme, kanat açma, vasistas, panjur indirme, sineklik açma, "Hepsini aç", çizim ve profil detayları. **Birim fiyat, maliyet ve katalog içermez.** İnternetsiz de açılır. |
 | AI ölçü okuma | ✨ düğmesi: PDF, çizim fotoğrafı veya e-posta metni yüklenir. Claude (claude-opus-5-5) pozları çıkarır ve iki bağımsız okuma karşılaştırılır. Uyuşmayan ya da emin olunmayan ölçü, "kontrol ettim" işaretlenmeden projeye girmez. Profil, renk, cam, panjur ve sineklik onay ekranında düzenlenir. Sonra "Yeni proje olarak aç" (eski proje arşive kaydedilir) ya da "Mevcut projeye ekle" seçilir. |
 
 | Alüminyum eşik | 20 mm alüminyum düşük eşik pencerelere de atılabilir (sürmeler hariç). Pencerelerde ancak kullanıcı seçince devreye girer; eski kayıtlar etkilenmez (`ozkWinThr`). Çizimde ve teklifte metal profil ve "ALU EŞİK 20 mm" etiketiyle görünür. |
@@ -43,7 +43,7 @@ AI okuma üç yolla çalışır. **Google Gemini (ücretsiz, varsayılan):** ais
 
 - Kaydederken dosya adı hazır gelir: `TEKLİF-MÜŞTERİ-ÜLKE-SERİ` (ör. `TEKLİF-AHMET-MAHMUT-ALMANYA-ADOPEN888`), Maliyet sekmesinden `BİRİM-FİYAT-…`. İlk kelime teklif diline göre: QUOTE, ANGEBOT, OFFERTE, DEVIS, OFFERTA, ПРЕДЛОЖЕНИЕ, عرض-سعر.
 - Tarayıcının tarih / sayfa başlığı / adres satırları basılmaz (Chrome 131+, sayfa kenar kutuları).
-- Antet sayfa arka planı olarak basılır: yazdırma ekranında **Daha fazla ayar → Arka plan grafikleri** işaretli olmalı (Chrome bir kez işaretleyince hatırlar).
+- Antet her sayfaya gerçek resim olarak basılır ("Arka plan grafikleri" kapalı olsa da çıkar): sayfa kenarı 0, antet sabit konumlu tam sayfa resim, içerik boşluğu her sayfada tekrar eden iç boşlukla bırakılır.
 - Poz kartları ekrandaki gibi art arda akar (kart sayfaya sığmazsa bütün hâlde sonraki sayfaya atlamaz; çizim ve tablo satırları bölünmez).
 - Dosya adının hazır gelmesi için yazdırma ekranında hedef **"PDF olarak kaydet"** seçilmeli. "Microsoft Print to PDF" Windows'un kendi penceresini açar, adı programdan almaz.
 
