@@ -1693,8 +1693,38 @@
     })
   }
   var titleBeforePrint = null
+  // Teklif PDF'i alınınca ERP Teklifler'e işlenir (proje başına tek kayıt, her PDF'te güncellenir).
+  // Sonuç yazdırma penceresi kapanınca gösterilir (bildirim PDF'e girmesin).
+  var printing = false,
+    printMsg = null
+  function pdfToErp(name) {
+    if (!ERP.on || !APP) return
+    var pr
+    try {
+      pr = APP.getProject()
+    } catch (e) {}
+    if (!pr || !pr.id) return
+    var snap = JSON.parse(JSON.stringify(pr))
+    saveNow()
+      .then(function () {
+        return erpCall('pcd:quote', { localId: pr.id, project: snap, summary: projectSummary(snap), pdf: name })
+      })
+      .then(
+        function (r) {
+          return r && r.ok ? '✔ Teklif ERP\'ye işlendi' + (r.customer ? ' · ' + r.customer : '') + ' — ERP > Teklifler' : '⚠ ' + ((r && r.reason) || 'Teklif ERP\'ye işlenemedi')
+        },
+        function (e) {
+          return '⚠ Teklif ERP\'ye işlenemedi: ' + e.message
+        },
+      )
+      .then(function (msg) {
+        if (printing) printMsg = msg
+        else toast(msg)
+      })
+  }
   window.addEventListener('beforeprint', function () {
     applyAntet(true)
+    printing = true
     try {
       var kind = quoteVisible() ? 'quote' : unitPricesVisible() ? 'unit' : ''
       var nm = kind ? pdfName(kind) : ''
@@ -1702,9 +1732,18 @@
         titleBeforePrint = document.title
         document.title = nm
       }
+      if (kind === 'quote') pdfToErp(nm)
     } catch (e) {}
   })
   window.addEventListener('afterprint', function () {
+    printing = false
+    if (printMsg) {
+      var pm = printMsg
+      printMsg = null
+      setTimeout(function () {
+        toast(pm)
+      }, 300)
+    }
     applyAntet()
     if (titleBeforePrint !== null) {
       document.title = titleBeforePrint
@@ -4020,12 +4059,16 @@
       return false
     }
   }
+  // Çerçeve blob: ya da srcdoc ile açılabilir (Android); srcdoc'ta location.origin 'null' olur → belgenin kökeni
+  function ERP_ORIGIN() {
+    return window.origin && window.origin !== 'null' ? window.origin : location.origin
+  }
   function erpCall(type, payload) {
     return new Promise(function (res, rej) {
       if (!ERP.on) return rej(new Error('ERP bağlantısı yok'))
       var id = ++ERP.seq
       ERP.pending[id] = { res: res, rej: rej }
-      window.parent.postMessage(Object.assign({ type: type, reqId: id }, payload || {}), location.origin)
+      window.parent.postMessage(Object.assign({ type: type, reqId: id }, payload || {}), ERP_ORIGIN())
       setTimeout(function () {
         if (ERP.pending[id]) {
           delete ERP.pending[id]
@@ -4035,7 +4078,7 @@
     })
   }
   window.addEventListener('message', function (ev) {
-    if (ev.origin !== location.origin || ev.source !== window.parent) return
+    if (ev.origin !== ERP_ORIGIN() || ev.source !== window.parent) return
     var d = ev.data || {}
     if (d.type === 'oie:init') {
       ERP.on = true
@@ -4871,6 +4914,12 @@
       bar.id = 'ozk-mbar'
       bar.className = 'ozk-no-print'
       bar.addEventListener('click', function (e) {
+        if (e.target.closest('button[data-tools]')) {
+          var ui = document.getElementById('ozk-theme-ui')
+          if (ui) ui.classList.toggle('open')
+          e.stopPropagation()
+          return
+        }
         var b = e.target.closest('button[data-i]')
         if (!b) return
         MPANE[bar.getAttribute('data-k')] = +b.getAttribute('data-i')
@@ -4889,7 +4938,7 @@
           var l = paneLabel(row, c, i, kids.length)
           return '<button type="button" data-i="' + i + '"' + (i === MPANE[key] ? ' class="on"' : '') + '><b>' + l[0] + '</b><span>' + l[1] + '</span></button>'
         })
-        .join('')
+        .join('') + '<button type="button" data-tools><b>☰</b><span>Araçlar</span></button>'
     }
   }
   // panel değişince çizim / 3D yeni boyuta otursun
@@ -4898,6 +4947,386 @@
       window.dispatchEvent(new Event('resize'))
     }, 60)
   }
+  // ===== Teklif metni: dil değişince katalogdan gelen Türkçe adlar da çevrilir =====
+  // Yalnız teklif sayfasındaki (.print-sheet) yazı değişir; fiyat, ölçü, rakam ve kayıtlı veri değişmez.
+  // Sütunlar: TR | EN | DE | FR | NL | IT | RU | AR. Marka / model adları (Sinerji, Konfor, ACCADO…) çevrilmez.
+  var I18N_COLS = { EN: 1, DE: 2, FR: 3, NL: 4, IT: 5, RU: 6, AR: 7 }
+  var I18N_TERMS = [
+    // --- profiller ---
+    ['Kasa Profili', 'Frame Profile', 'Blendrahmenprofil', 'Profilé dormant', 'Kozijnprofiel', 'Profilo telaio', 'Профиль рамы', 'بروفيل الإطار'],
+    ['Pervazlı Kasa', 'Renovation Frame', 'Renovierungsrahmen', 'Dormant rénovation', 'Renovatiekozijn', 'Telaio da ristrutturazione', 'Рама с наличником', 'إطار ترميم'],
+    ['Pencere Kanat Profili', 'Window Sash Profile', 'Fensterflügelprofil', 'Profilé ouvrant fenêtre', 'Raamvleugelprofiel', 'Profilo anta finestra', 'Профиль створки окна', 'بروفيل ضلفة النافذة'],
+    ['Pencere Kanat', 'Window Sash', 'Fensterflügel', 'Ouvrant fenêtre', 'Raamvleugel', 'Anta finestra', 'Створка окна', 'ضلفة النافذة'],
+    ['Kapı Kanat Profili', 'Door Sash Profile', 'Türflügelprofil', 'Profilé ouvrant porte', 'Deurvleugelprofiel', 'Profilo anta porta', 'Профиль створки двери', 'بروفيل ضلفة الباب'],
+    ['Kanat Profili', 'Sash Profile', 'Flügelprofil', 'Profilé ouvrant', 'Vleugelprofiel', 'Profilo anta', 'Профиль створки', 'بروفيل الضلفة'],
+    ['Ortakayıt Profili', 'Mullion Profile', 'Pfostenprofil', 'Profilé meneau', 'Tussenstijlprofiel', 'Profilo montante', 'Профиль импоста', 'بروفيل القائم الأوسط'],
+    ['Ortakayıt', 'Mullion', 'Pfosten', 'Meneau', 'Tussenstijl', 'Montante', 'Импост', 'قائم أوسط'],
+    ['Orta Kayıt', 'Mullion', 'Pfosten', 'Meneau', 'Tussenstijl', 'Montante', 'Импост', 'قائم أوسط'],
+    ['Çift Kanat Ara Profili', 'Double Sash Meeting Profile', 'Stulpprofil', 'Profilé de battement', 'Middenstijlprofiel', 'Profilo di battuta', 'Штульповый профиль', 'بروفيل التقاء الضلفتين'],
+    ['Fugalı / Damlalıklı', 'Grooved / Drip', 'Mit Fuge / Tropfkante', 'Rainuré / à larmier', 'Gegroefd / met druiplijst', 'Scanalato / gocciolatoio', 'С пазом / отливом', 'بمجرى / مقطر'],
+    ['Profil Sistemi', 'Profile System', 'Profilsystem', 'Système de profilés', 'Profielsysteem', 'Sistema di profili', 'Профильная система', 'نظام البروفيل'],
+    ['Profile System', 'Profile System', 'Profilsystem', 'Système de profilés', 'Profielsysteem', 'Sistema di profili', 'Профильная система', 'نظام البروفيل'],
+    ['Profili', 'Profile', 'Profil', 'Profilé', 'Profiel', 'Profilo', 'Профиль', 'بروفيل'],
+    ['Profil', 'Profile', 'Profil', 'Profilé', 'Profiel', 'Profilo', 'Профиль', 'بروفيل'],
+    ['Odacık', 'Chambers', 'Kammern', 'Chambres', 'Kamers', 'Camere', 'камер', 'حجرات'],
+    ['Kasa', 'Frame', 'Rahmen', 'Dormant', 'Kozijn', 'Telaio', 'Рама', 'إطار'],
+    ['Kanadı', 'Sash', 'Flügel', 'Ouvrant', 'Vleugel', 'Anta', 'Створка', 'ضلفة'],
+    ['Kanat', 'Sash', 'Flügel', 'Ouvrant', 'Vleugel', 'Anta', 'Створка', 'ضلفة'],
+    ['Pervaz', 'Cover Strip', 'Abdeckleiste', 'Couvre-joint', 'Afdeklijst', 'Coprifilo', 'Наличник', 'حلية تغطية'],
+    ['Çıtasız', 'Without Bead', 'Ohne Glasleiste', 'Sans parclose', 'Zonder glaslat', 'Senza fermavetro', 'Без штапика', 'بدون حلية'],
+    ['Çıtalar', 'Glazing Beads', 'Glasleisten', 'Parcloses', 'Glaslatten', 'Fermavetri', 'Штапики', 'حليات الزجاج'],
+    ['Çıta', 'Glazing Bead', 'Glasleiste', 'Parclose', 'Glaslat', 'Fermavetro', 'Штапик', 'حلية الزجاج'],
+    ['Conta', 'Gasket', 'Dichtung', 'Joint', 'Dichting', 'Guarnizione', 'Уплотнитель', 'جوان'],
+    ['Takviye', 'Reinforcement', 'Verstärkung', 'Renfort', 'Versterking', 'Rinforzo', 'Армирование', 'تقوية'],
+    ['Çelik Galvanizli Sac', 'Galvanised Steel', 'Verzinkter Stahl', 'Acier galvanisé', 'Verzinkt staal', 'Acciaio zincato', 'Оцинкованная сталь', 'صاج فولاذ مجلفن'],
+    ['Standart', 'Standard', 'Standard', 'Standard', 'Standaard', 'Standard', 'Стандарт', 'قياسي'],
+    ['Ağır', 'Heavy', 'Schwer', 'Renforcé', 'Zwaar', 'Pesante', 'Усиленное', 'ثقيل'],
+    // --- açılım / doğrama ---
+    ['Tek Kanat Çift Açılım', 'Single Sash Tilt & Turn', 'Einflügelig Dreh-Kipp', 'Oscillo-battant un vantail', 'Enkele vleugel draai-kiep', 'Anta singola anta-ribalta', 'Одностворчатое поворотно-откидное', 'ضلفة واحدة فتح مزدوج'],
+    ['Tek Kanat Kapı', 'Single Leaf Door', 'Einflügelige Tür', 'Porte un vantail', 'Enkele deur', 'Porta ad anta singola', 'Одностворчатая дверь', 'باب ضلفة واحدة'],
+    ['Çift Kanat', 'Double Sash', 'Zweiflügelig', 'Deux vantaux', 'Dubbele vleugel', 'Doppia anta', 'Двустворчатое', 'ضلفتان'],
+    ['Tek Kanat', 'Single Sash', 'Einflügelig', 'Un vantail', 'Enkele vleugel', 'Anta singola', 'Одностворчатое', 'ضلفة واحدة'],
+    ['Çift Açılım', 'Tilt & Turn', 'Dreh-Kipp', 'Oscillo-battant', 'Draai-kiep', 'Anta-ribalta', 'Поворотно-откидное', 'فتح مزدوج'],
+    ['Tek Açılım', 'Side Hung', 'Dreh', 'Battant', 'Draai', 'Battente', 'Поворотное', 'فتح جانبي'],
+    ['İçe Açılır', 'Inward Opening', 'Nach innen öffnend', 'Ouverture intérieure', 'Naar binnen draaiend', 'Apertura interna', 'Открывание внутрь', 'يفتح للداخل'],
+    ['Dışa Açılır', 'Outward Opening', 'Nach außen öffnend', 'Ouverture extérieure', 'Naar buiten draaiend', 'Apertura esterna', 'Открывание наружу', 'يفتح للخارج'],
+    ['İçe Açılım', 'Inward Opening', 'Nach innen öffnend', 'Ouverture intérieure', 'Naar binnen draaiend', 'Apertura interna', 'Открывание внутрь', 'فتح للداخل'],
+    ['Dışa Açılım', 'Outward Opening', 'Nach außen öffnend', 'Ouverture extérieure', 'Naar buiten draaiend', 'Apertura esterna', 'Открывание наружу', 'فتح للخارج'],
+    ['Vasistas', 'Bottom Hung', 'Kipp', 'Soufflet', 'Kiepraam', 'Vasistas', 'Откидное', 'فتح علوي'],
+    ['Kaldır Sür', 'Lift & Slide', 'Hebe-Schiebe', 'Levant-coulissant', 'Hef-schuif', 'Alzante scorrevole', 'Подъёмно-раздвижная', 'رفع وسحب'],
+    ['Kaldırma', 'Lift', 'Hebe', 'Levage', 'Hef', 'Alzante', 'Подъём', 'رفع'],
+    ['Sürme', 'Sliding', 'Schiebe', 'Coulissant', 'Schuif', 'Scorrevole', 'Раздвижная', 'سحاب'],
+    ['Sabit', 'Fixed', 'Festverglasung', 'Fixe', 'Vast', 'Fisso', 'Глухое', 'ثابت'],
+    ['Birleşik Doğrama', 'Coupled Unit', 'Kopplung', 'Ensemble couplé', 'Gekoppeld element', 'Composizione accoppiata', 'Соединённая конструкция', 'وحدة مركبة'],
+    ['Kompozit Doğrama', 'Composite Unit', 'Kombi-Element', 'Ensemble composé', 'Samengesteld element', 'Composizione', 'Комбинированная конструкция', 'وحدة مركبة'],
+    ['Birleşik Poz', 'Coupled Position', 'Gekoppelte Position', 'Position couplée', 'Gekoppelde positie', 'Posizione accoppiata', 'Соединённая позиция', 'بند مركب'],
+    ['Birleştirme', 'Coupling', 'Kopplung', 'Couplage', 'Koppeling', 'Accoppiamento', 'Соединение', 'وصلة'],
+    ['Doğrama', 'Joinery', 'Element', 'Menuiserie', 'Kozijn', 'Serramento', 'Конструкция', 'نجارة'],
+    ['Birimli', 'Unit', 'Element', 'éléments', 'Delig', 'Elementi', 'Элементная', 'وحدات'],
+    ['Birim', 'Units', 'Elemente', 'éléments', 'Elementen', 'Elementi', 'элемента', 'وحدات'],
+    ['Bölmeli', 'Section', 'Teilig', 'Sections', 'Vaks', 'Sezioni', 'Секционное', 'أقسام'],
+    ['Pencere', 'Window', 'Fenster', 'Fenêtre', 'Raam', 'Finestra', 'Окно', 'نافذة'],
+    ['Kapısı', 'Door', 'Tür', 'Porte', 'Deur', 'Porta', 'Дверь', 'باب'],
+    ['Kapı', 'Door', 'Tür', 'Porte', 'Deur', 'Porta', 'Дверь', 'باب'],
+    ['Balkon', 'Balcony', 'Balkon', 'Balcon', 'Balkon', 'Balcone', 'Балконная', 'شرفة'],
+    ['Bitişik', 'Adjacent', 'Angrenzendes', 'Adjacente', 'Aangrenzend', 'Adiacente', 'Смежное', 'مجاور'],
+    ['Salon', 'Living Room', 'Wohnzimmer', 'Salon', 'Woonkamer', 'Soggiorno', 'Гостиная', 'صالة'],
+    ['Mutfak', 'Kitchen', 'Küche', 'Cuisine', 'Keuken', 'Cucina', 'Кухня', 'مطبخ'],
+    ['Banyo', 'Bathroom', 'Bad', 'Salle de bain', 'Badkamer', 'Bagno', 'Ванная', 'حمام'],
+    ['Yatak Odası', 'Bedroom', 'Schlafzimmer', 'Chambre', 'Slaapkamer', 'Camera da letto', 'Спальня', 'غرفة نوم'],
+    ['Oda', 'Room', 'Zimmer', 'Pièce', 'Kamer', 'Stanza', 'Комната', 'غرفة'],
+    ['Giriş', 'Entrance', 'Eingang', 'Entrée', 'Ingang', 'Ingresso', 'Вход', 'مدخل'],
+    ['Merdiven', 'Staircase', 'Treppenhaus', 'Escalier', 'Trap', 'Scala', 'Лестница', 'درج'],
+    ['Köşe', 'Corner', 'Eck', 'Angle', 'Hoek', 'Angolo', 'Угловое', 'زاوية'],
+    ['Erker', 'Bay', 'Erker', 'Oriel', 'Erker', 'Bovindo', 'Эркер', 'شرفة بارزة'],
+    // --- eşik / ek profiller ---
+    ['Eşik Altı Özel Yükseltme', 'Special Sub-Sill Extension', 'Spezial-Sockelaufstockung', 'Rehausse spéciale sous seuil', 'Speciale onderdorpelverhoging', 'Rialzo speciale sotto soglia', 'Специальный подставочный профиль порога', 'رفع خاص أسفل العتبة'],
+    ['Eşik Altı Yükseltme', 'Sub-Sill Extension', 'Sockelaufstockung', 'Rehausse sous seuil', 'Onderdorpelverhoging', 'Rialzo sotto soglia', 'Подставочный профиль порога', 'رفع أسفل العتبة'],
+    ['Düşük Eşik', 'Low Threshold', 'Niedrige Schwelle', 'Seuil bas', 'Lage drempel', 'Soglia ribassata', 'Низкий порог', 'عتبة منخفضة'],
+    ['Eşik', 'Threshold', 'Schwelle', 'Seuil', 'Drempel', 'Soglia', 'Порог', 'عتبة'],
+    ['Yükseltme', 'Extension', 'Aufstockung', 'Rehausse', 'Verhoging', 'Rialzo', 'Расширитель', 'رفع'],
+    ['Denizlik', 'Window Sill', 'Fensterbank', 'Appui de fenêtre', 'Vensterbank', 'Davanzale', 'Отлив', 'عتبة نافذة'],
+    ['Genleşme', 'Expansion', 'Dehnungs', 'Dilatation', 'Uitzetting', 'Dilatazione', 'Компенсационный', 'تمدد'],
+    ['Bağlantı', 'Connection', 'Verbindung', 'Raccord', 'Verbinding', 'Collegamento', 'Соединение', 'وصلة'],
+    ['Statik', 'Static', 'Statik', 'Statique', 'Statisch', 'Statico', 'Статический', 'إنشائي'],
+    ['Alüminyum', 'Aluminium', 'Aluminium', 'Aluminium', 'Aluminium', 'Alluminio', 'Алюминий', 'ألومنيوم'],
+    // --- panjur / sineklik ---
+    ['Monoblok Kutu', 'Monoblock Box', 'Aufsatzkasten', 'Coffre monobloc', 'Opzetkast', 'Cassonetto monoblocco', 'Моноблочный короб', 'صندوق مونوبلوك'],
+    ['Monoblok Panjur', 'Monoblock Roller Shutter', 'Aufsatzrollladen', 'Volet roulant monobloc', 'Opzetrolluik', 'Avvolgibile monoblocco', 'Моноблочная рольставня', 'شتر مونوبلوك'],
+    ['Monoblok', 'Monoblock', 'Aufsatz', 'Monobloc', 'Opzet', 'Monoblocco', 'Моноблок', 'مونوبلوك'],
+    ['EPS Köpük Yalıtımlı', 'EPS Foam Insulated', 'EPS-schaumgedämmt', 'Isolé mousse EPS', 'EPS-schuim geïsoleerd', 'Isolato in schiuma EPS', 'С утеплением ППС', 'معزول برغوة EPS'],
+    ['Yalıtımlı', 'Insulated', 'Gedämmt', 'Isolé', 'Geïsoleerd', 'Isolato', 'Утеплённый', 'معزول'],
+    ['Panjur', 'Roller Shutter', 'Rollladen', 'Volet roulant', 'Rolluik', 'Avvolgibile', 'Рольставня', 'شتر'],
+    ['Lento', 'Lintel', 'Sturz', 'Linteau', 'Latei', 'Architrave', 'Перемычка', 'عتبة علوية'],
+    ['Kutu', 'Box', 'Kasten', 'Coffre', 'Kast', 'Cassonetto', 'Короб', 'صندوق'],
+    ['Lamel', 'Slat', 'Lamelle', 'Lame', 'Lamel', 'Stecca', 'Ламель', 'شريحة'],
+    ['Dikme', 'Guide Rail', 'Führungsschiene', 'Coulisse', 'Geleider', 'Guida', 'Направляющая', 'مجرى'],
+    ['Motorlu', 'Motorised', 'Motorisiert', 'Motorisé', 'Gemotoriseerd', 'Motorizzato', 'С электроприводом', 'بمحرك'],
+    ['Manuel', 'Manual', 'Manuell', 'Manuel', 'Handmatig', 'Manuale', 'Ручной', 'يدوي'],
+    ['Jaluzili', 'Louvred', 'Mit Lamellen', 'À lames', 'Met lamellen', 'A lamelle', 'Жалюзийный', 'بشرائح'],
+    ['Jaluzi', 'Venetian Blind', 'Jalousie', 'Store vénitien', 'Jaloezie', 'Veneziana', 'Жалюзи', 'ستارة شرائح'],
+    ['Plise Sürme Sineklik', 'Pleated Sliding Insect Screen', 'Plissee-Schiebe-Insektenschutz', 'Moustiquaire plissée coulissante', 'Plissé schuifhor', 'Zanzariera plissettata scorrevole', 'Плиссе-москитная сетка (раздвижная)', 'شبك ناموس بليسيه منزلق'],
+    ['Pileli Sineklik', 'Pleated Insect Screen', 'Plissee-Insektenschutz', 'Moustiquaire plissée', 'Plissé hor', 'Zanzariera plissettata', 'Плиссе-москитная сетка', 'شبك ناموس بليسيه'],
+    ['Sineklik', 'Insect Screen', 'Insektenschutz', 'Moustiquaire', 'Hor', 'Zanzariera', 'Москитная сетка', 'شبك ناموس'],
+    ['Plise', 'Pleated', 'Plissee', 'Plissé', 'Plissé', 'Plissettato', 'Плиссе', 'بليسيه'],
+    ['İmalat Ölçüsü', 'Manufacturing Size', 'Fertigungsmaß', 'Cote de fabrication', 'Productiemaat', 'Misura di produzione', 'Производственный размер', 'مقاس التصنيع'],
+    ['Net Tül', 'Net Mesh', 'Netto-Gewebe', 'Toile nette', 'Netto gaas', 'Rete netta', 'Сетка нетто', 'الشبك الصافي'],
+    ['Tül', 'Mesh', 'Gewebe', 'Toile', 'Gaas', 'Rete', 'Сетка', 'شبك'],
+    ['Fırça', 'Brush', 'Bürste', 'Brosse', 'Borstel', 'Spazzolino', 'Щётка', 'فرشاة'],
+    // --- cam ---
+    ['Sıcak Kenar', 'Warm Edge', 'Warme Kante', 'Intercalaire chaud', 'Warme rand', 'Canalina calda', 'Тёплая рамка', 'حافة دافئة'],
+    ['Karolaj', 'Georgian Bars', 'Sprossen', 'Petits-bois', 'Roedes', 'Inglesine', 'Раскладка', 'تقسيمات زخرفية'],
+    ['Isıcam', 'Insulating Glass', 'Isolierglas', 'Double vitrage', 'Isolatieglas', 'Vetrocamera', 'Стеклопакет', 'زجاج عازل'],
+    ['Düzcam', 'Clear Float', 'Floatglas', 'Verre clair', 'Floatglas', 'Vetro float', 'Флоат-стекло', 'زجاج شفاف'],
+    ['Buzlu', 'Frosted', 'Satiniert', 'Dépoli', 'Gezandstraald', 'Satinato', 'Матовое', 'مصنفر'],
+    ['Lamine', 'Laminated', 'Verbund', 'Feuilleté', 'Gelaagd', 'Stratificato', 'Триплекс', 'مصفح'],
+    ['Temperli', 'Tempered', 'Gehärtet', 'Trempé', 'Gehard', 'Temperato', 'Закалённое', 'مقسى'],
+    ['Temper', 'Tempered', 'Gehärtet', 'Trempé', 'Gehard', 'Temperato', 'Закалённое', 'مقسى'],
+    ['Reflekte', 'Reflective', 'Reflektierend', 'Réfléchissant', 'Reflecterend', 'Riflettente', 'Отражающее', 'عاكس'],
+    ['Akustik', 'Acoustic', 'Schallschutz', 'Acoustique', 'Akoestisch', 'Acustico', 'Шумозащитное', 'عازل للصوت'],
+    ['Güvenlikli', 'Safety', 'Sicherheits', 'De sécurité', 'Veiligheids', 'Di sicurezza', 'Безопасное', 'أمان'],
+    ['Güvenlik', 'Security', 'Sicherheit', 'Sécurité', 'Veiligheid', 'Sicurezza', 'Безопасность', 'أمان'],
+    ['Üçlü', 'Triple', 'Dreifach', 'Triple', 'Drievoudig', 'Triplo', 'Тройной', 'ثلاثي'],
+    ['İkili', 'Double', 'Zweifach', 'Double', 'Dubbel', 'Doppio', 'Двойной', 'مزدوج'],
+    ['Camlar', 'Glazing', 'Verglasung', 'Vitrages', 'Beglazing', 'Vetri', 'Стёкла', 'الزجاج'],
+    ['Cam', 'Glass', 'Glas', 'Verre', 'Glas', 'Vetro', 'Стекло', 'زجاج'],
+    ['Dolgu', 'Infill', 'Füllung', 'Remplissage', 'Vulling', 'Tamponamento', 'Заполнение', 'حشوة'],
+    ['Sandviç Panel', 'Sandwich Panel', 'Sandwichpaneel', 'Panneau sandwich', 'Sandwichpaneel', 'Pannello sandwich', 'Сэндвич-панель', 'لوح ساندويتش'],
+    ['PVC Lambri', 'PVC Cladding', 'PVC-Paneel', 'Lambris PVC', 'PVC-lambrisering', 'Perlinato PVC', 'ПВХ-вагонка', 'تكسية PVC'],
+    ['Lambri', 'Cladding', 'Paneel', 'Lambris', 'Lambrisering', 'Perlinato', 'Вагонка', 'تكسية'],
+    ['Paneli', 'Panel', 'Paneel', 'Panneau', 'Paneel', 'Pannello', 'Панель', 'لوح'],
+    ['Renkli', 'Tinted', 'Getönt', 'Teinté', 'Getint', 'Colorato', 'Тонированное', 'ملون'],
+    // --- donanım ---
+    ['Kol Yüksekliği (Alttan)', 'Handle Height (from bottom)', 'Griffhöhe (von unten)', 'Hauteur poignée (depuis le bas)', 'Greephoogte (vanaf onder)', 'Altezza maniglia (dal basso)', 'Высота ручки (снизу)', 'ارتفاع المقبض (من الأسفل)'],
+    ['Basma Kol', 'Lever Handle', 'Drückergarnitur', 'Béquille', 'Deurkruk', 'Maniglia a leva', 'Нажимная ручка', 'مقبض ضغط'],
+    ['Kollu', 'with Handle', 'mit Griff', 'avec poignée', 'met kruk', 'con maniglia', 'с ручкой', 'بمقبض'],
+    ['Kol', 'Handle', 'Griff', 'Poignée', 'Kruk', 'Maniglia', 'Ручка', 'مقبض'],
+    ['Menteşeli', 'Hinged', 'Mit Bändern', 'À paumelles', 'Met scharnieren', 'Con cerniere', 'На петлях', 'بمفصلات'],
+    ['Menteşe', 'Hinge', 'Band', 'Paumelle', 'Scharnier', 'Cerniera', 'Петля', 'مفصلة'],
+    ['Kilitli', 'Lockable', 'Abschließbar', 'Verrouillable', 'Afsluitbaar', 'Con serratura', 'С замком', 'بقفل'],
+    ['Kilitsiz', 'Without Lock', 'Ohne Schloss', 'Sans serrure', 'Zonder slot', 'Senza serratura', 'Без замка', 'بدون قفل'],
+    ['Kilidi', 'Lock', 'Schloss', 'Serrure', 'Slot', 'Serratura', 'Замок', 'قفل'],
+    ['Kilit', 'Lock', 'Schloss', 'Serrure', 'Slot', 'Serratura', 'Замок', 'قفل'],
+    ['Kilitleme', 'Locking', 'Verriegelung', 'Verrouillage', 'Vergrendeling', 'Chiusura', 'Запирание', 'إقفال'],
+    ['Levyeli', 'with Lever Bolt', 'mit Kantriegel', 'à crémone', 'met kantschuif', 'con leva', 'с шпингалетом', 'بمزلاج'],
+    ['Levye', 'Lever Bolt', 'Kantriegel', 'Crémone', 'Kantschuif', 'Leva', 'Шпингалет', 'مزلاج'],
+    ['İspanyoletli', 'Espagnolette', 'Mit Treibstange', 'À crémone', 'Met espagnolet', 'Con cremonese', 'С кремоном', 'بقفل إسبانيوليت'],
+    ['Aksesuarı', 'Accessory', 'Zubehör', 'Accessoire', 'Accessoire', 'Accessorio', 'Аксессуар', 'إكسسوار'],
+    ['Aksesuar', 'Accessories', 'Zubehör', 'Accessoires', 'Accessoires', 'Accessori', 'Аксессуары', 'إكسسوارات'],
+    ['Donanım', 'Hardware', 'Beschlag', 'Quincaillerie', 'Beslag', 'Ferramenta', 'Фурнитура', 'إكسسوارات'],
+    ['Seti', 'Set', 'Set', 'Kit', 'Set', 'Kit', 'Комплект', 'طقم'],
+    ['Takım', 'Set', 'Satz', 'Ensemble', 'Set', 'Set', 'Комплект', 'طقم'],
+    ['Yerli', 'Domestic', 'Inländisch', 'Local', 'Binnenlands', 'Nazionale', 'Местная', 'محلي'],
+    ['İthal', 'Imported', 'Importiert', 'Importé', 'Geïmporteerd', 'Importato', 'Импортная', 'مستورد'],
+    ['Basit', 'Basic', 'Einfach', 'Simple', 'Eenvoudig', 'Semplice', 'Простой', 'بسيط'],
+    ['Otomatik', 'Automatic', 'Automatisch', 'Automatique', 'Automatisch', 'Automatico', 'Автоматический', 'أوتوماتيكي'],
+    ['Pistonlu', 'with Damper', 'Mit Dämpfer', 'Avec amortisseur', 'Met demper', 'Con ammortizzatore', 'С доводчиком', 'بمكبس'],
+    ['Gizli', 'Concealed', 'Verdeckt', 'Invisible', 'Verdekt', 'A scomparsa', 'Скрытый', 'مخفي'],
+    ['Mikro Havalandırma', 'Micro-ventilation', 'Spaltlüftung', 'Micro-ventilation', 'Microventilatie', 'Microventilazione', 'Микропроветривание', 'تهوية دقيقة'],
+    ['Havalandırmalı', 'Ventilated', 'Belüftet', 'Ventilé', 'Geventileerd', 'Ventilato', 'С вентиляцией', 'مهوى'],
+    ['Dekoratif', 'Decorative', 'Dekorativ', 'Décoratif', 'Decoratief', 'Decorativo', 'Декоративный', 'زخرفي'],
+    ['Sistemi', 'System', 'System', 'Système', 'Systeem', 'Sistema', 'Система', 'نظام'],
+    ['Sistem', 'System', 'System', 'Système', 'Systeem', 'Sistema', 'Система', 'نظام'],
+    ['Özel', 'Special', 'Spezial', 'Spécial', 'Speciaal', 'Speciale', 'Специальный', 'خاص'],
+    ['Opsiyonu', 'Option', 'Option', 'Option', 'Optie', 'Opzione', 'Опция', 'خيار'],
+    ['Toplam', 'Total', 'Gesamt', 'Total', 'Totaal', 'Totale', 'Итого', 'الإجمالي'],
+    ['Renk', 'Colour', 'Farbe', 'Couleur', 'Kleur', 'Colore', 'Цвет', 'اللون'],
+    ['Sağ', 'Right', 'Rechts', 'Droite', 'Rechts', 'Destra', 'Правое', 'يمين'],
+    ['Sol', 'Left', 'Links', 'Gauche', 'Links', 'Sinistra', 'Левое', 'يسار'],
+    ['Üst', 'Top', 'Oben', 'Haut', 'Boven', 'Sopra', 'Верх', 'أعلى'],
+    ['Alt', 'Bottom', 'Unten', 'Bas', 'Onder', 'Sotto', 'Низ', 'أسفل'],
+    ['Yatay', 'Horizontal', 'Horizontal', 'Horizontal', 'Horizontaal', 'Orizzontale', 'Горизонтальный', 'أفقي'],
+    ['Dikey', 'Vertical', 'Vertikal', 'Vertical', 'Verticaal', 'Verticale', 'Вертикальный', 'عمودي'],
+    ['İç', 'Inside', 'Innen', 'Int.', 'Binnen', 'Interno', 'Внутр.', 'داخلي'],
+    ['Dış', 'Outside', 'Außen', 'Ext.', 'Buiten', 'Esterno', 'Наруж.', 'خارجي'],
+    ['Ve', 'and', 'und', 'et', 'en', 'e', 'и', 'و'],
+    ['ve', 'and', 'und', 'et', 'en', 'e', 'и', 'و'],
+    ['ile', 'with', 'mit', 'avec', 'met', 'con', 'с', 'مع'],
+    // --- renkler ---
+    ['Hareli Antrasit', 'Textured Anthracite', 'Anthrazit strukturiert', 'Anthracite texturé', 'Antraciet structuur', 'Antracite goffrato', 'Антрацит структурный', 'أنثراسايت محبب'],
+    ['Hareli', 'Textured', 'Strukturiert', 'Texturé', 'Structuur', 'Goffrato', 'Структурный', 'محبب'],
+    ['Antrasit', 'Anthracite', 'Anthrazit', 'Anthracite', 'Antraciet', 'Antracite', 'Антрацит', 'أنثراسايت'],
+    ['Altın Meşe', 'Golden Oak', 'Golden Oak', 'Chêne doré', 'Golden Oak', 'Rovere dorato', 'Золотой дуб', 'بلوط ذهبي'],
+    ['Koyu Kahve', 'Dark Brown', 'Dunkelbraun', 'Brun foncé', 'Donkerbruin', 'Marrone scuro', 'Тёмно-коричневый', 'بني غامق'],
+    ['Gümüş Gri', 'Silver Grey', 'Silbergrau', 'Gris argent', 'Zilvergrijs', 'Grigio argento', 'Серебристо-серый', 'رمادي فضي'],
+    ['Beyaz', 'White', 'Weiß', 'Blanc', 'Wit', 'Bianco', 'Белый', 'أبيض'],
+    ['Siyah', 'Black', 'Schwarz', 'Noir', 'Zwart', 'Nero', 'Чёрный', 'أسود'],
+    ['Grisi', 'Grey', 'Grau', 'Gris', 'Grijs', 'Grigio', 'Серый', 'رمادي'],
+    ['Gri', 'Grey', 'Grau', 'Gris', 'Grijs', 'Grigio', 'Серый', 'رمادي'],
+    ['Kahve', 'Brown', 'Braun', 'Brun', 'Bruin', 'Marrone', 'Коричневый', 'بني'],
+    ['Krem', 'Cream', 'Creme', 'Crème', 'Crème', 'Crema', 'Кремовый', 'كريمي'],
+    ['Yeşil', 'Green', 'Grün', 'Vert', 'Groen', 'Verde', 'Зелёный', 'أخضر'],
+    ['Kırmızı', 'Red', 'Rot', 'Rouge', 'Rood', 'Rosso', 'Красный', 'أحمر'],
+    ['Mavi', 'Blue', 'Blau', 'Bleu', 'Blauw', 'Blu', 'Синий', 'أزرق'],
+    ['Meşesi', 'Oak', 'Eiche', 'Chêne', 'Eiken', 'Rovere', 'Дуб', 'بلوط'],
+    ['Meşe', 'Oak', 'Eiche', 'Chêne', 'Eiken', 'Rovere', 'Дуб', 'بلوط'],
+    ['Ceviz', 'Walnut', 'Nussbaum', 'Noyer', 'Noten', 'Noce', 'Орех', 'جوز'],
+    ['Maun', 'Mahogany', 'Mahagoni', 'Acajou', 'Mahonie', 'Mogano', 'Красное дерево', 'ماهوجني'],
+    ['Fındık', 'Hazelnut', 'Haselnuss', 'Noisette', 'Hazelnoot', 'Nocciola', 'Лесной орех', 'بندقي'],
+    ['Kiraz', 'Cherry', 'Kirsche', 'Merisier', 'Kers', 'Ciliegio', 'Вишня', 'كرزي'],
+    ['Dişbudak', 'Ash', 'Esche', 'Frêne', 'Essen', 'Frassino', 'Ясень', 'دردار'],
+    ['Zencefil', 'Ginger', 'Ingwer', 'Gingembre', 'Gember', 'Zenzero', 'Имбирь', 'زنجبيلي'],
+    ['Bazalt', 'Basalt', 'Basalt', 'Basalte', 'Basalt', 'Basalto', 'Базальт', 'بازلتي'],
+    ['Kuvars', 'Quartz', 'Quarz', 'Quartz', 'Kwarts', 'Quarzo', 'Кварц', 'كوارتز'],
+    ['Bakır', 'Copper', 'Kupfer', 'Cuivre', 'Koper', 'Rame', 'Медь', 'نحاسي'],
+    ['Platin', 'Platinum', 'Platin', 'Platine', 'Platina', 'Platino', 'Платина', 'بلاتيني'],
+    ['Vizon', 'Mink', 'Nerz', 'Vison', 'Nerts', 'Visone', 'Норка', 'منك'],
+    ['Arduvaz', 'Slate', 'Schiefer', 'Ardoise', 'Leisteen', 'Ardesia', 'Сланец', 'أردوازي'],
+    ['Kristal', 'Crystal', 'Kristall', 'Cristal', 'Kristal', 'Cristallo', 'Кристалл', 'كريستال'],
+    ['Metalik', 'Metallic', 'Metallic', 'Métallisé', 'Metallic', 'Metallizzato', 'Металлик', 'معدني'],
+    ['Parlak', 'Gloss', 'Glänzend', 'Brillant', 'Glanzend', 'Lucido', 'Глянцевый', 'لامع'],
+    ['Mat', 'Matt', 'Matt', 'Mat', 'Mat', 'Opaco', 'Матовый', 'مطفي'],
+    ['Ahşap', 'Wood', 'Holz', 'Bois', 'Hout', 'Legno', 'Дерево', 'خشب'],
+    ['Doğal', 'Natural', 'Natur', 'Naturel', 'Naturel', 'Naturale', 'Натуральный', 'طبيعي'],
+    ['Rustik', 'Rustic', 'Rustikal', 'Rustique', 'Rustiek', 'Rustico', 'Рустик', 'ريفي'],
+    ['Antik', 'Antique', 'Antik', 'Antique', 'Antiek', 'Antico', 'Антик', 'عتيق'],
+    ['Eskitilmiş', 'Aged', 'Gealtert', 'Vieilli', 'Verouderd', 'Invecchiato', 'Состаренный', 'معتق'],
+    ['Yanmış', 'Burnt', 'Gebrannt', 'Brûlé', 'Gebrand', 'Bruciato', 'Обожжённый', 'محروق'],
+    ['Akdeniz', 'Mediterranean', 'Mediterran', 'Méditerranéen', 'Mediterraan', 'Mediterraneo', 'Средиземноморский', 'متوسطي'],
+    ['Koyu', 'Dark', 'Dunkel', 'Foncé', 'Donker', 'Scuro', 'Тёмный', 'غامق'],
+    ['Açık', 'Light', 'Hell', 'Clair', 'Licht', 'Chiaro', 'Светлый', 'فاتح'],
+    // --- ülkeler ---
+    ['Belçika', 'Belgium', 'Belgien', 'Belgique', 'België', 'Belgio', 'Бельгия', 'بلجيكا'],
+    ['Almanya', 'Germany', 'Deutschland', 'Allemagne', 'Duitsland', 'Germania', 'Германия', 'ألمانيا'],
+    ['Hollanda', 'Netherlands', 'Niederlande', 'Pays-Bas', 'Nederland', 'Paesi Bassi', 'Нидерланды', 'هولندا'],
+    ['Fransa', 'France', 'Frankreich', 'France', 'Frankrijk', 'Francia', 'Франция', 'فرنسا'],
+    ['İtalya', 'Italy', 'Italien', 'Italie', 'Italië', 'Italia', 'Италия', 'إيطاليا'],
+    ['İspanya', 'Spain', 'Spanien', 'Espagne', 'Spanje', 'Spagna', 'Испания', 'إسبانيا'],
+    ['İngiltere', 'United Kingdom', 'Vereinigtes Königreich', 'Royaume-Uni', 'Verenigd Koninkrijk', 'Regno Unito', 'Великобритания', 'المملكة المتحدة'],
+    ['İrlanda', 'Ireland', 'Irland', 'Irlande', 'Ierland', 'Irlanda', 'Ирландия', 'أيرلندا'],
+    ['Avusturya', 'Austria', 'Österreich', 'Autriche', 'Oostenrijk', 'Austria', 'Австрия', 'النمسا'],
+    ['İsviçre', 'Switzerland', 'Schweiz', 'Suisse', 'Zwitserland', 'Svizzera', 'Швейцария', 'سويسرا'],
+    ['Lüksemburg', 'Luxembourg', 'Luxemburg', 'Luxembourg', 'Luxemburg', 'Lussemburgo', 'Люксембург', 'لوكسمبورغ'],
+    ['Danimarka', 'Denmark', 'Dänemark', 'Danemark', 'Denemarken', 'Danimarca', 'Дания', 'الدنمارك'],
+    ['İsveç', 'Sweden', 'Schweden', 'Suède', 'Zweden', 'Svezia', 'Швеция', 'السويد'],
+    ['Norveç', 'Norway', 'Norwegen', 'Norvège', 'Noorwegen', 'Norvegia', 'Норвегия', 'النرويج'],
+    ['Polonya', 'Poland', 'Polen', 'Pologne', 'Polen', 'Polonia', 'Польша', 'بولندا'],
+    ['Romanya', 'Romania', 'Rumänien', 'Roumanie', 'Roemenië', 'Romania', 'Румыния', 'رومانيا'],
+    ['Bulgaristan', 'Bulgaria', 'Bulgarien', 'Bulgarie', 'Bulgarije', 'Bulgaria', 'Болгария', 'بلغاريا'],
+    ['Yunanistan', 'Greece', 'Griechenland', 'Grèce', 'Griekenland', 'Grecia', 'Греция', 'اليونان'],
+    ['Gürcistan', 'Georgia', 'Georgien', 'Géorgie', 'Georgië', 'Georgia', 'Грузия', 'جورجيا'],
+    ['Azerbaycan', 'Azerbaijan', 'Aserbaidschan', 'Azerbaïdjan', 'Azerbeidzjan', 'Azerbaigian', 'Азербайджан', 'أذربيجان'],
+    ['Rusya', 'Russia', 'Russland', 'Russie', 'Rusland', 'Russia', 'Россия', 'روسيا'],
+    ['Ukrayna', 'Ukraine', 'Ukraine', 'Ukraine', 'Oekraïne', 'Ucraina', 'Украина', 'أوكرانيا'],
+    ['Kazakistan', 'Kazakhstan', 'Kasachstan', 'Kazakhstan', 'Kazachstan', 'Kazakistan', 'Казахстан', 'كازاخستان'],
+    ['Irak', 'Iraq', 'Irak', 'Irak', 'Irak', 'Iraq', 'Ирак', 'العراق'],
+    ['Kuveyt', 'Kuwait', 'Kuwait', 'Koweït', 'Koeweit', 'Kuwait', 'Кувейт', 'الكويت'],
+    ['Katar', 'Qatar', 'Katar', 'Qatar', 'Qatar', 'Qatar', 'Катар', 'قطر'],
+    ['Suudi Arabistan', 'Saudi Arabia', 'Saudi-Arabien', 'Arabie saoudite', 'Saoedi-Arabië', 'Arabia Saudita', 'Саудовская Аравия', 'السعودية'],
+    ['Birleşik Arap Emirlikleri', 'United Arab Emirates', 'Vereinigte Arabische Emirate', 'Émirats arabes unis', 'Verenigde Arabische Emiraten', 'Emirati Arabi Uniti', 'ОАЭ', 'الإمارات'],
+    ['Lübnan', 'Lebanon', 'Libanon', 'Liban', 'Libanon', 'Libano', 'Ливан', 'لبنان'],
+    ['Ürdün', 'Jordan', 'Jordanien', 'Jordanie', 'Jordanië', 'Giordania', 'Иордания', 'الأردن'],
+    ['Kıbrıs', 'Cyprus', 'Zypern', 'Chypre', 'Cyprus', 'Cipro', 'Кипр', 'قبرص'],
+    ['Amerika', 'USA', 'USA', 'États-Unis', 'VS', 'USA', 'США', 'أمريكا'],
+    ['Kanada', 'Canada', 'Kanada', 'Canada', 'Canada', 'Canada', 'Канада', 'كندا'],
+  ]
+  var I18N_RX = {} // dil → { rx, map }
+  function i18nPrep(lang) {
+    if (I18N_RX[lang]) return I18N_RX[lang]
+    var col = I18N_COLS[lang]
+    if (!col) return null
+    var loc = lang.toLowerCase()
+    var map = {}
+    I18N_TERMS.forEach(function (t) {
+      var v = t[col]
+      if (!v) return
+      if (!(t[0] in map)) map[t[0]] = v
+      var up = t[0].toLocaleUpperCase('tr-TR')
+      if (!(up in map)) map[up] = v.toLocaleUpperCase(loc)
+    })
+    var keys = Object.keys(map).sort(function (a, b) {
+      return b.length - a.length
+    })
+    var esc = function (s) {
+      return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    }
+    var rx
+    try {
+      rx = new RegExp('(^|[^\\p{L}])(' + keys.map(esc).join('|') + ')(?=[^\\p{L}]|$)', 'gu')
+    } catch (e) {
+      return null
+    }
+    var pcs = { EN: 'pcs', DE: 'Stk.', FR: 'pcs', NL: 'st.', IT: 'pz', RU: 'шт.', AR: 'قطعة' }[lang]
+    I18N_RX[lang] = { rx: rx, map: map, pcs: pcs }
+    return I18N_RX[lang]
+  }
+  function i18nText(s, P) {
+    if (!/[A-Za-zÇĞİÖŞÜçğıöşü]/.test(s)) return s
+    var o = s.replace(P.rx, function (m, pre, w) {
+      return pre + P.map[w]
+    })
+    o = o.replace(/(\d) ad(?=[^\p{L}]|$)/gu, '$1 ' + P.pcs)
+    // "Altın Meşe (Golden Oak)" → çeviri sonrası "Golden Oak (Golden Oak)" olmasın
+    o = o.replace(/([^()·|—]+?) \(\s*\1\s*\)/g, '$1')
+    return o
+  }
+  function quoteLang() {
+    try {
+      var pr = APP && APP.getProject()
+      return String((pr && pr.commercial && pr.commercial.language) || 'TR').toUpperCase()
+    } catch (e) {
+      return 'TR'
+    }
+  }
+  // Firma unvanı, adres, banka ve müşterinin kendi firma adı çevrilmez (resmî adlar)
+  var I18N_SKIP = /ÖZKANOĞLU|ÖzkanoĞlu|Özkanoğlu|Mah\.|Sok\.|Şubesi|BANKASI|Bankası|IBAN|A\.Ş\.|LTD/
+  var i18nBusy = false
+  var I18N_ORIG = typeof WeakMap === 'function' ? new WeakMap() : { get: function () {}, set: function () {}, delete: function () {} }
+  function i18nApply() {
+    if (i18nBusy) return
+    var lang = quoteLang()
+    var sheets = document.querySelectorAll('.print-sheet')
+    if (!sheets.length) return
+    i18nBusy = true
+    try {
+      for (var i = 0; i < sheets.length; i++) {
+        var sh = sheets[i]
+        var want = lang.toLowerCase()
+        if (sh.getAttribute('lang') !== want) sh.setAttribute('lang', want) // büyük harf başlıklar dile göre (PROFILE, İ değil)
+        var P = lang === 'TR' ? null : i18nPrep(lang)
+        var cust = ''
+        try {
+          var cu = APP.getProject().customer || {}
+          cust = String(cu.company || '').trim()
+        } catch (e) {}
+        var w = document.createTreeWalker(sh, NodeFilter.SHOW_TEXT, null)
+        var nd
+        while ((nd = w.nextNode())) {
+          // aslı saklanır: dil geri değişince (ör. TR) çevrilmiş yazı kalmasın
+          var rec = I18N_ORIG.get(nd)
+          var s = rec && nd.nodeValue === rec.out ? rec.orig : nd.nodeValue
+          if (!P) {
+            if (rec && nd.nodeValue !== s) nd.nodeValue = s
+            if (rec) I18N_ORIG.delete(nd)
+            continue
+          }
+          if (!s || s.length < 2 || I18N_SKIP.test(s)) continue
+          var t
+          if (cust && s.indexOf(cust) >= 0) {
+            // müşteri firma adı aynen kalır, gerisi (ülke vb.) çevrilir
+            t = s
+              .split(cust)
+              .map(function (part) {
+                return i18nText(part, P)
+              })
+              .join(cust)
+          } else t = i18nText(s, P)
+          if (t !== s) {
+            I18N_ORIG.set(nd, { orig: s, out: t })
+            if (nd.nodeValue !== t) nd.nodeValue = t
+          } else if (rec) {
+            I18N_ORIG.delete(nd)
+            if (nd.nodeValue !== s) nd.nodeValue = s
+          }
+        }
+      }
+    } finally {
+      i18nBusy = false
+    }
+  }
+  var i18nQ = 0
+  function i18nSchedule() {
+    if (i18nQ) return
+    i18nQ = requestAnimationFrame(function () {
+      i18nQ = 0
+      i18nApply()
+    })
+  }
+  function i18nStart() {
+    if (!window.MutationObserver) return
+    new MutationObserver(function (ms) {
+      if (i18nBusy) return
+      for (var i = 0; i < ms.length; i++) {
+        var t = ms[i].target
+        var el = t.nodeType === 1 ? t : t.parentElement
+        if (el && (el.closest('.print-sheet') || el.querySelector('.print-sheet'))) return i18nSchedule()
+      }
+    }).observe(document.body, { subtree: true, childList: true, characterData: true })
+    window.addEventListener('beforeprint', i18nApply)
+    i18nSchedule()
+  }
+  if (document.body) i18nStart()
+  else document.addEventListener('DOMContentLoaded', i18nStart)
   setInterval(mobileTick, 600)
   window.addEventListener('resize', mobileTick)
   // telefonda poz listesinde bir poza dokununca çizime geç
@@ -5822,11 +6251,11 @@
     document.addEventListener('mousedown', function (e) {
       var p = document.getElementById('ozk-pop')
       if (p && !p.contains(e.target) && !d.contains(e.target)) closePop()
-      if (!d.contains(e.target) && !(p && p.contains(e.target))) d.classList.remove('open')
+      if (!d.contains(e.target) && !(p && p.contains(e.target)) && !(e.target.closest && e.target.closest('#ozk-mbar [data-tools]'))) d.classList.remove('open')
     })
     document.addEventListener('touchstart', function (e) {
       var p = document.getElementById('ozk-pop')
-      if (!d.contains(e.target) && !(p && p.contains(e.target))) d.classList.remove('open')
+      if (!d.contains(e.target) && !(p && p.contains(e.target)) && !(e.target.closest && e.target.closest('#ozk-mbar [data-tools]'))) d.classList.remove('open')
     }, { passive: true })
     document.body.appendChild(d)
     var f = document.createElement('div')
@@ -5840,7 +6269,7 @@
   applyAntet()
   if (inErp())
     try {
-      window.parent.postMessage({ type: 'pcd:ready' }, location.origin)
+      window.parent.postMessage({ type: 'pcd:ready' }, ERP_ORIGIN())
     } catch (e) {}
   if (document.readyState === 'loading')
     document.addEventListener('DOMContentLoaded', function () {
