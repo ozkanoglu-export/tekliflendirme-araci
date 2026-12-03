@@ -808,6 +808,19 @@ button:hover > .ozk-star-mini {
 .ozk-ai-tw {
   overflow-x: auto;
 }
+.ozk-ho {
+  margin: 10px 0 4px;
+  padding: 10px 12px;
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  border-radius: 10px;
+  background: rgba(56, 189, 248, 0.07);
+  font-size: 13px;
+}
+.ozk-ho ul { margin: 6px 0 8px 18px; padding: 0; }
+.ozk-ho .ozk-ai-tw { max-height: 240px; overflow: auto; }
+.ozk-ho-sign { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
+.ozk-ho-sign small { flex-basis: 100%; color: #94a3b8; }
+.ozk-ho-up { cursor: pointer; display: inline-block; }
 .ozk-ai-t {
   width: 100%;
   border-collapse: collapse;

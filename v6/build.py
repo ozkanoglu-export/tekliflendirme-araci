@@ -122,6 +122,9 @@ for pat, name in [
 # ------------------------------------------------------------ teklif: kişi, adres, Vinesso
 sub(r'"ABT CAD"', f'({OZ}?OZKV.userName():"Özkanoğlu")', 'ABT CAD varsayılanı → giriş yapan kişi', expected=3)
 sub(rf'({ID})\.drawnBy\|\|"Özkanoğlu CAD"', rf'({OZ}?OZKV.fixDrawn(\1.drawnBy):(\1.drawnBy||"Özkanoğlu CAD"))', 'proje formu: çizen kişi', expected=2)
+# yeni çizim penceresi: "Çizen" açık olan (başkasının) projeden değil, GİRİŞ YAPAN kişiden gelir (kullanıcı: "herkesin kendi adı yazsın")
+_nd = find1(rf'const ({ID})=({ID})==="new"\|\|\2==="welcome".{{0,900}}?useState\(\({E(OZ)}\?OZKV\.fixDrawn\(({ID})\.drawnBy\)', 'yeni çizim: çizen alanı')
+sub(E(f'useState(({OZ}?OZKV.fixDrawn({_nd.group(3)}.drawnBy)'), f'useState(({OZ}?({_nd.group(1)}?OZKV.userName():OZKV.fixDrawn({_nd.group(3)}.drawnBy))', 'yeni çizim: çizen = giriş yapan kişi')
 sub(rf'({ID})\.trim\(\)\|\|"Özkanoğlu CAD"', rf'\1.trim()||({OZ}?OZKV.userName():"Özkanoğlu CAD")', 'yeni proje: çizen kişi')
 sub(r'address:"Yapraklı Bulvarı Şht\. A\.Kadir Acar Sok\. No: 8 / ÇANKIRI — TÜRKİYE"',
     'address:"Fatih Mah. Şht. A.Kadir Acar Sok. No: 8/A Merkez / ÇANKIRI — TÜRKİYE"', 'firma adresi güncellendi')
@@ -448,6 +451,14 @@ sub(rf'value:({ID})\.discountPercent,onChange:', rf'value:{OZ}&&!\1.discountPerc
 # ------------------------------------------------------------ varyant fiyatları: toplam hesap ve para biçimi katmana açılır
 mn1 = find1(rf'function ({ID})\(({ID}),({ID}),({ID}),({ID}),({ID})\)\{{const ({ID})=\2\.map\(\(?({ID})\)?=>({ID})\(\8,\3,\4,\5,\6\)\);', 'toplam hesap fonksiyonu')
 sub(E(mn1.group(0)), (f'window.OZKV&&(OZKV.calcTotals=function(a,b,c,d,f){{return {mn1.group(1)}(a,b,c,d,f)}});' + mn1.group(0)).replace('\\', '\\\\'), 'toplam hesap katmana açıldı')
+# ------------------------------------------------------------ satış paketi (OIE v13.65): sipariş verisi (aksesuar / kesim / cam), poz adı, birimler, aksesuar rengi katmana açılır — yalnız OKUR
+_hw = find1(rf'function ({ID})\(({ID}),({ID})\)\{{const ({ID})=new Map,({ID})=new Map,({ID})=\[\],({ID})=\[\];\2\.lines\.forEach', 'sipariş: aksesuar listesi').group(1)
+_cut = find1(rf'function ({ID})\(({ID}),({ID}),({ID})\)\{{const ({ID})=({ID})\(\2\.lines,\3,\4\.cut,"all"\)', 'sipariş: kesim listesi').group(1)
+_gl = find1(rf'function ({ID})\(({ID}),({ID})\)\{{const ({ID})=\[\],({ID})=\[\];let ({ID})=1;\2\.lines\.forEach', 'sipariş: cam listesi').group(1)
+_pl = find1(rf'function ({ID})\(({ID}),({ID})\)\{{const ({ID})=\2\.pozCode\?\.trim\(\);return \4\|\|`POZ ', 'poz adı').group(1)
+_un = find1(rf'function ({ID})\(({ID}),({ID})\)\{{const ({ID})=({ID})\(\2,\3\),({ID})=\2\.coupledUnits\?\?\[\]', 'birimler').group(1)
+_hc = find1(rf'function ({ID})\(({ID}),({ID})\)\{{return \2\.hardwareColorAuto\?', 'aksesuar rengi').group(1)
+sub(E(mn1.group(0)), (f'window.OZKV&&(OZKV.orderData=function(t,c,s){{return{{hw:{_hw}(t,c),cut:{_cut}(t,c,s),glass:{_gl}(t,c)}}}},OZKV.pozLabel=function(p,i){{return {_pl}(p,i)}},OZKV.units=function(p,c){{return {_un}(p,c)}},OZKV.hwColor=function(t,c){{return {_hc}(t,c)}});' + mn1.group(0)).replace('\\', '\\\\'), 'satış paketi verisi katmana açıldı')
 mfs = find1(rf'function ({ID})\(({ID}),({ID}),({ID}),({ID})=2\)\{{const ({ID})=\4\.exchangeRates\[\3\]\?\?1', 'para biçimi fonksiyonu')
 sub(E(mfs.group(0)), (f'window.OZKV&&(OZKV.fmt=function(a,b,c){{return {mfs.group(1)}(a,b,c)}});' + mfs.group(0)).replace('\\', '\\\\'), 'para biçimi katmana açıldı')
 

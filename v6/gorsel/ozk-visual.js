@@ -1708,6 +1708,21 @@
     return activeUser().name
   }
   var PLACEHOLDER_DRAWN = /^(abt cad|özkanoğlu cad|ozkanoglu cad|abt)?$/i
+  // ERP girişi pencere açıldıktan sonra geldiyse: "Yeni çizim" penceresindeki Çizen kutusu yerel varsayılanı (Tarık/Furkan/Volkan) gösteriyorsa giriş yapan kişiye çevrilir.
+  // Başka birinin gerçek projesindeki ad (ör. "Furkan KOCA") yerel listede olmadığı için dokunulmaz.
+  function fixOpenDrawn(pre) {
+    try {
+      document.querySelectorAll('label').forEach(function (lb) {
+        if (!/^\s*Çizen/.test(lb.textContent || '')) return
+        var inp = lb.parentElement && lb.parentElement.querySelector('input')
+        if (!inp || inp.value === ERP_USER.name) return
+        var v = inp.value.trim()
+        if (v && !PLACEHOLDER_DRAWN.test(v) && pre.indexOf(v) < 0) return
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(inp, ERP_USER.name)
+        inp.dispatchEvent(new Event('input', { bubbles: true }))
+      })
+    } catch (e) {}
+  }
   function fixDrawn(v) {
     v = String(v || '').trim()
     return PLACEHOLDER_DRAWN.test(v) ? userName() : v
@@ -4449,7 +4464,7 @@
   function ERP_ORIGIN() {
     return window.origin && window.origin !== 'null' ? window.origin : location.origin
   }
-  function erpCall(type, payload) {
+  function erpCall(type, payload, ms) {
     return new Promise(function (res, rej) {
       if (!ERP.on) return rej(new Error('ERP bağlantısı yok'))
       var id = ++ERP.seq
@@ -4460,7 +4475,7 @@
           delete ERP.pending[id]
           rej(new Error('ERP yanıt vermedi'))
         }
-      }, 20000)
+      }, ms || 20000)
     })
   }
   window.addEventListener('message', function (ev) {
@@ -4468,7 +4483,11 @@
     var d = ev.data || {}
     if (d.type === 'oie:init') {
       ERP.on = true
+      var pre = users().map(function (u) {
+        return u.name
+      })
       if (d.user && d.user.name) ERP_USER = { id: 'erp_' + (d.user.id || ''), name: d.user.name, phone: d.user.phone || '', email: d.user.email || '', erp: true }
+      if (ERP_USER) fixOpenDrawn(pre)
       document.documentElement.setAttribute('data-ozk-erp', '1')
       var ub = document.querySelector('#ozk-theme-ui [data-user]')
       if (ub) ub.style.display = 'none'
@@ -4809,7 +4828,9 @@
           '</div>' +
           (!okCur && !(t && t.saleId) ? '<p class="ozk-ai-p" style="color:#b45309">ERP satışları yalnız USD / EUR / TRY ile kaydedilir. Teklif para birimi ' + esc(sm.currency) + ' — ERP\'ye satış yazılmadan yalnız depo kontrolü yapılır.</p>' : '') +
           (!(cu.company || cu.name) ? '<p class="ozk-ai-p" style="color:#b45309">Müşteri adı boş — önce müşteri bilgilerini gir.</p>' : '') +
-          '<div class="ozk-ai-f"><span></span><button class="ozk-ai-go" data-go' + (!(cu.company || cu.name) ? ' disabled' : '') + '>' + (t && t.saleId ? 'Depo kontrolünü yenile' : '✔ Satışı kaydet ve depoya bildir') + '</button></div>'
+          '<p class="ozk-ai-p">📦 Satışla birlikte <b>satış paketi</b> gider: depoya aksesuar / kol / menteşe ve tahliye kapakları / panjur / sineklik paketleme listesi, üretime kesim paketi (ölçüler, gereklilikler, optimizasyon). Üretim, müşteri imzalı çizim yüklenince kesime başlar.</p>' +
+          (t && t.saleId ? '<label class="ozk-ai-p" style="display:flex;gap:8px;align-items:center"><input type="checkbox" data-keep> Müşteri imzası geçerli kalsın (ölçüler / gereklilikler değişmediyse)</label>' : '') +
+          '<div class="ozk-ai-f"><span></span><button class="ozk-ai-go" data-go' + (!(cu.company || cu.name) ? ' disabled' : '') + '>' + (t && t.saleId ? 'Depo kontrolü + satış paketini yenile' : '✔ Satışı kaydet, depoya ve üretime gönder') + '</button></div>'
         var m1 = aiModal(html)
         m1.querySelector('[data-x]').onclick = aiClose
         m1.querySelector('[data-go]').onclick = function () {
@@ -4836,14 +4857,15 @@
                   seller_email: u.email,
                 }
               : null
-          soldRun(pr, sale)
+          var kp = m1.querySelector('[data-keep]')
+          soldRun(pr, sale, !!(kp && kp.checked))
         }
       })
       .catch(function (e) {
         m0.querySelector('.ozk-ai-p').textContent = 'Hata: ' + e.message
       })
   }
-  function soldRun(pr, sale) {
+  function soldRun(pr, sale, keepSign) {
     var needs
     try {
       needs = materialNeeds(pr)
@@ -4872,12 +4894,14 @@
             })
             .join('') +
           '</tbody></table></div>' +
+          '<div class="ozk-ho" data-ho><b>📦 Satış paketi</b> hazırlanıyor… (çizimler, aksesuar listesi, kesim optimizasyonu)</div>' +
           '<div class="ozk-ai-f"><span data-msg>' + (short.length ? short.length + ' kalem eksik' : 'Tüm malzeme depoda var') + '</span>' +
           (short.length ? '<button class="ozk-ai-go" data-pr>Eksikler için Satın Alma talebi aç</button>' : '') +
           '</div>'
         var m2 = aiModal(html)
         m2.querySelector('.ozk-ai-box').classList.add('wide')
         m2.querySelector('[data-x]').onclick = aiClose
+        handoffRun(pr, keepSign, m2.querySelector('[data-ho]'))
         var b = m2.querySelector('[data-pr]')
         if (b)
           b.onclick = function () {
@@ -4894,6 +4918,301 @@
       })
       .catch(function (e) {
         m.querySelector('.ozk-ai-p').textContent = 'Hata: ' + e.message
+      })
+  }
+  /* ---- Satış paketi (v13.65): depo paketleme listesi + üretim kesim paketi + müşteri imzalı çizim ----
+     "net imzalı çizim: müşteri ölçüleri, fiyatı, gereklilikleri teyit ediyor; satın alma da üretim de o çizime göre devam ediyor" */
+  var OPEN_TR = { turn: 'Açılır', tiltturn: 'Açılır-Vasistas', tilt: 'Vasistas', slide: 'Sürme', liftslide: 'Kaldır-Sür', fold: 'Katlanır', fixed: 'Sabit' }
+  function hoNum(v, d) {
+    var n = +v
+    return isFinite(n) ? Math.round(n * (d || 1)) / (d || 1) : 0
+  }
+  function hoName(map, k) {
+    var o = map && map[k]
+    return o ? o.name || o.label || k : k || ''
+  }
+  // Teklif sayfasındaki poz çizimleri (fiyat yok; yalnız çizim). Sayfa açık değilse bir anlığına açılır.
+  async function hoSvgs() {
+    function grab() {
+      var sheet = document.querySelector('.print-sheet:not(.print-only)'),
+        out = []
+      if (!sheet) return null
+      var list = Array.prototype.slice.call(sheet.children).filter(function (d) {
+        return d.classList.contains('space-y-4')
+      })[0]
+      if (!list) return null
+      Array.prototype.slice.call(list.children).forEach(function (card) {
+        var sv = card.querySelector('svg'),
+          h = sv ? sv.outerHTML : ''
+        if (h && h.indexOf('xmlns=') < 0) h = h.replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg"')
+        out.push(h.length > 400000 ? '' : h)
+      })
+      return out
+    }
+    var r = grab()
+    if (r) return r
+    try {
+      if (clickNav(/^(Müşteri )?Teklif/)) {
+        await sleep(1200)
+        r = grab()
+      }
+    } catch (e) {}
+    return r || []
+  }
+  var DRAIN_TR = [
+    [DRAIN.white, 'Beyaz'],
+    [DRAIN.anthracite, 'Antrasit'],
+    [DRAIN.brown, 'Koyu Kahve'],
+    [DRAIN.black, 'Siyah'],
+  ]
+  function drainName(col) {
+    var d = drainColor(col && col.fill, col && /wood|ahşap|meşe|oak|ceviz|walnut/i.test((col.key || '') + ' ' + (col.name || '') + ' ' + (col.category || '')))
+    for (var i = 0; i < DRAIN_TR.length; i++) if (DRAIN_TR[i][0] === d) return DRAIN_TR[i][1]
+    return 'Beyaz'
+  }
+  function slimGroup(g) {
+    return {
+      cat: g.category || '',
+      code: g.code || '',
+      name: g.name || '',
+      color: g.colorName || '',
+      barLength: g.barLength || 6000,
+      bars: (g.bars || []).slice(0, 400).map(function (b) {
+        return {
+          u: hoNum(b.used),
+          w: hoNum(b.waste),
+          c: (b.cuts || []).slice(0, 80).map(function (c) {
+            return [hoNum(c.length), String(c.label || '').slice(0, 80), String(c.angle || ''), c.posIndex == null ? null : c.posIndex]
+          }),
+        }
+      }),
+      net: hoNum(g.netMeters, 100),
+      gross: hoNum(g.grossMeters, 100),
+      eff: hoNum(g.efficiencyPercent, 10),
+      offcuts: (g.reusableOffcuts || []).slice(0, 50),
+    }
+  }
+  async function handoffPayload(pr) {
+    var cat = APP.getCatalog(),
+      st = APP.getSettings()
+    var t = OZKV.calcTotals(pr.positions, cat, pr.commercial || {}, st, pr.priceOverrides || {})
+    var od = OZKV.orderData(t, cat, st)
+    var svgs = await hoSvgs()
+    var caps = {},
+      drains = {},
+      units = 0,
+      cIn = {},
+      cOut = {},
+      ser = {},
+      gl = {},
+      positions = [],
+      picks = []
+    function addTo(map, color, n, note) {
+      var e = map[color] || (map[color] = { qty: 0, notes: {} })
+      e.qty += n
+      e.notes[note] = (e.notes[note] || 0) + n
+    }
+    ;(t.lines || []).forEach(function (l, i) {
+      var p = l.pos || {},
+        q = Math.max(1, Math.round(p.qty) || 1),
+        lab = OZKV.pozLabel(p, i)
+      units += q
+      var opens = {},
+        unitInfo = []
+      try {
+        OZKV.units(p, cat).units.forEach(function (u) {
+          var up = u.unitPos || p,
+            g = u.geo || {}
+          ;(g.sashes || []).forEach(function (sh) {
+            if (!sh.active) return
+            var o = (sh.door ? 'Kapı ' : '') + (OPEN_TR[sh.opening] || sh.opening || '') + (sh.hinge === 'left' ? ' (sol)' : sh.hinge === 'right' ? ' (sağ)' : '')
+            opens[o] = (opens[o] || 0) + 1
+            if (sh.opening === 'turn' || sh.opening === 'tiltturn') addTo(caps, OZKV.hwColor(up.techSpecs || p.techSpecs, up.color || p.color) || 'Beyaz', (sh.door ? 3 : 2) * q, lab)
+          })
+          if (up.threshold !== 'alu20' && g.W > 300) addTo(drains, drainName(cat.colors[up.colorOutside || up.color]), Math.max(2, Math.round(g.W / 650)) * q, lab)
+          if (u.label && u.label !== 'Ana Birim') unitInfo.push(u.label + ' ' + Math.round(g.W_total || g.W || 0) + '×' + Math.round(g.H_total || g.H || 0))
+        })
+      } catch (e) {}
+      var ci = hoName(cat.colors, p.color),
+        co = hoName(cat.colors, p.colorOutside || p.color),
+        sn = hoName(cat.series, p.series),
+        gn = hoName(cat.glasses, p.glass)
+      cIn[ci] = 1
+      cOut[co] = 1
+      ser[sn] = 1
+      gl[gn] = 1
+      var extra = []
+      if (p.shutter && p.shutter.enabled) extra.push('panjur')
+      if (p.flyscreen && p.flyscreen.type && p.flyscreen.type !== 'NONE') extra.push('sineklik')
+      if (p.threshold === 'alu20') extra.push('alüminyum düşük eşik')
+      if (unitInfo.length) extra.push('birleşik: ' + unitInfo.join(', '))
+      positions.push({
+        poz: lab,
+        qty: q,
+        width: hoNum(p.width),
+        height: hoNum(p.height),
+        product: String(p.title || '').slice(0, 80),
+        series: sn,
+        color: ci === co ? ci : 'İç ' + ci + ' / Dış ' + co,
+        colorIn: ci,
+        colorOut: co,
+        glass: gn,
+        opening:
+          Object.keys(opens)
+            .map(function (k) {
+              return (opens[k] > 1 ? opens[k] + '× ' : '') + k
+            })
+            .join(', ') || 'Sabit',
+        description: [p.title, extra.join(' · '), p.note].filter(Boolean).join(' — ').slice(0, 500),
+        svg: svgs[i] || '',
+      })
+    })
+    // depo: aksesuar (kol / set), menteşe kapağı, tahliye kapağı, panjur, sineklik — renk, marka, sol/sağ, pozlar
+    ;(od.hw.hardwareRows || []).forEach(function (r) {
+      var h = cat.hardware[r.code] || {}
+      picks.push({
+        kind: 'aksesuar',
+        code: h.code || r.code,
+        name: r.name,
+        brand: r.brand || '',
+        color: r.colorLabel || '',
+        qty: r.qty,
+        detail: [r.leftCount ? 'Sol ' + r.leftCount : '', r.rightCount ? 'Sağ ' + r.rightCount : '', r.positionsNote].filter(Boolean).join(' · '),
+      })
+    })
+    function capRows(map, kind, name) {
+      Object.keys(map).forEach(function (c) {
+        var e = map[c]
+        picks.push({
+          kind: kind,
+          code: '',
+          name: name,
+          color: c,
+          qty: e.qty,
+          detail: Object.keys(e.notes)
+            .map(function (k) {
+              return k + ' (' + e.notes[k] + ')'
+            })
+            .join(', '),
+        })
+      })
+    }
+    capRows(caps, 'mentese_kapagi', 'Menteşe kapağı')
+    capRows(drains, 'tahliye_kapagi', 'Tahliye kapağı')
+    ;(od.hw.shutterRows || []).forEach(function (r) {
+      picks.push({
+        kind: 'panjur',
+        code: '',
+        name: r.shutterTypeLabel + ' · ' + r.slatLabel + ' lamel',
+        color: 'Kutu ' + r.boxColor + ' / Lamel ' + r.slatColor + ' / Dikme ' + r.guideColor,
+        qty: r.qty,
+        detail: r.pozLabel + (r.unitLabel && r.unitLabel !== 'Ana Birim' ? ' ' + r.unitLabel : '') + ' · kutu ' + r.boxWmm + '×' + r.boxHmm + '×' + r.boxDmm + ' mm · dikme ' + r.railLenMm + ' mm · ' + r.totalAreaM2 + ' m² · ' + (r.mountNote || ''),
+      })
+    })
+    ;(od.hw.flyscreenRows || []).forEach(function (r) {
+      picks.push({
+        kind: 'sineklik',
+        code: '',
+        name: r.typeLabel,
+        color: r.colorName,
+        qty: r.qty,
+        detail: r.pozLabel + (r.unitLabel && r.unitLabel !== 'Ana Birim' ? ' ' + r.unitLabel : '') + ' · dış ' + r.outerW + '×' + r.outerH + ' · tül ' + r.meshW + '×' + r.meshH + ' · kesim yatay ' + r.cutHorizMm + ' / dikey ' + r.cutVertMm + ' mm',
+      })
+    })
+    var cut = od.cut || {},
+      groups = []
+    ;['pvcGroups', 'steelGroups', 'shutterRailGroups', 'flyscreenGroups'].forEach(function (k) {
+      ;(cut[k] || []).forEach(function (g) {
+        var x = slimGroup(g)
+        x.cat = x.cat || k.replace('Groups', '')
+        groups.push(x)
+      })
+    })
+    var lin = []
+    try {
+      lin = JSON.parse(JSON.stringify((cut.linearExtras || []).slice(0, 60)))
+    } catch (e) {}
+    var cu = pr.customer || {}
+    return {
+      customer: cu.company || cu.name || '',
+      requirements: {
+        quoteNo: pr.quoteNo || '',
+        project: pr.projectName || '',
+        customer: cu.company || cu.name || '',
+        country: cu.country || '',
+        totalUnits: units,
+        positions: positions.length,
+        colorsIn: Object.keys(cIn),
+        colorsOut: Object.keys(cOut),
+        series: Object.keys(ser),
+        glass: Object.keys(gl),
+        shutters: (od.hw.shutterRows || []).length,
+        flyscreens: (od.hw.flyscreenRows || []).length,
+        pvcBars: cut.totalPvcBars || 0,
+        steelBars: cut.totalSteelBars || 0,
+        pvcNetM: hoNum(cut.totalPvcNetM, 100),
+        pvcGrossM: hoNum(cut.totalPvcGrossM, 100),
+        beads: (od.hw.beadRows || []).map(function (b) {
+          return { code: b.code, name: b.label, color: b.colorName, m: hoNum(b.meters, 100), bars: b.suggestedBars6m }
+        }),
+      },
+      positions: positions,
+      cut: { groups: groups, linear: lin },
+      picks: picks,
+    }
+  }
+  var KIND_TR = { aksesuar: 'Aksesuar', mentese_kapagi: 'Menteşe kapağı', tahliye_kapagi: 'Tahliye kapağı', panjur: 'Panjur', sineklik: 'Sineklik', ek: 'Ek' }
+  function handoffRun(pr, keepSign, box) {
+    if (!box) return
+    var pl
+    handoffPayload(pr)
+      .then(function (p) {
+        pl = p
+        p.keep_customer_sign = !!keepSign
+        return erpCall('pcd:handoff', { localId: pr.id, payload: p }, 60000)
+      })
+      .then(function (r) {
+        r = r || {}
+        box.innerHTML =
+          '<b>📦 Satış paketi v' + esc(r.version) + ' gönderildi</b>' +
+          '<ul><li>Depo: <b>' + esc(r.picks) + ' kalem</b> paketleme listesi (Stok Çıkışı › Paketleme) — palete girecek</li>' +
+          '<li>Üretim: <b>' + esc(r.order_no || '') + '</b> · ' + esc(r.positions) + ' poz kesim paketi — ' + (r.customer_signed ? '<b style="color:#15803d">müşteri imzalı, kesime hazır</b>' : '<b style="color:#b45309">müşteri imzası bekleniyor</b>') + '</li>' +
+          (r.pr_no ? '<li>Satın alma: eksik profiller için talep <b>' + esc(r.pr_no) + '</b></li>' : '') +
+          '</ul>' +
+          '<div class="ozk-ai-tw"><table class="ozk-ai-t"><thead><tr><th>Tür</th><th>Stok kodu</th><th>Kalem</th><th>Marka</th><th>Renk</th><th>Adet</th><th>Ayrıntı</th></tr></thead><tbody>' +
+          pl.picks
+            .filter(function (k) {
+              return k.qty > 0
+            })
+            .map(function (k) {
+              return '<tr><td>' + esc(KIND_TR[k.kind] || k.kind) + '</td><td><code>' + esc(k.code || '') + '</code></td><td>' + esc(k.name) + '</td><td>' + esc(k.brand || '') + '</td><td>' + esc(k.color || '') + '</td><td><b>' + esc(k.qty) + '</b></td><td><small>' + esc(k.detail || '') + '</small></td></tr>'
+            })
+            .join('') +
+          '</tbody></table></div>' +
+          '<div class="ozk-ho-sign"><b>✍ Müşteri imzalı çizim</b> <small>Müşterinin ölçü / fiyat / gereklilikleri onayladığı imzalı çizim (PDF ya da foto). Üretim ve satın alma bu çizime göre devam eder.</small>' +
+          '<label class="ozk-ai-go ozk-ho-up">' + (r.customer_signed ? 'Yeni imzalı çizim yükle' : 'İmzalı çizimi yükle') + '<input type="file" accept="application/pdf,image/*" data-sign hidden></label><span data-signmsg></span></div>'
+        var inp = box.querySelector('[data-sign]'),
+          msg = box.querySelector('[data-signmsg]')
+        inp.onchange = function () {
+          var f = inp.files && inp.files[0]
+          if (!f) return
+          if (f.size > 25 * 1024 * 1024) return (msg.textContent = 'Dosya 25 MB\'tan büyük')
+          msg.textContent = ' Yükleniyor…'
+          erpCall('pcd:sign', { handoffId: r.id, file: f, name: f.name }, 180000)
+            .then(function () {
+              msg.innerHTML = ' <b style="color:#15803d">✔ Yüklendi — üretim kesime başlayabilir</b>'
+            })
+            .catch(function (e) {
+              msg.textContent = ' Hata: ' + e.message
+            })
+        }
+      })
+      .catch(function (e) {
+        box.innerHTML = '<b style="color:#b91c1c">📦 Satış paketi gönderilemedi:</b> ' + esc(e.message) + ' <button class="ozk-ai-go" data-retry>Tekrar dene</button>'
+        box.querySelector('[data-retry]').onclick = function () {
+          box.innerHTML = '<b>📦 Satış paketi</b> yeniden hazırlanıyor…'
+          handoffRun(pr, keepSign, box)
+        }
       })
   }
   // Projeler sekmesi: ERP projeleri (otomatik taslaklar dahil)
@@ -4963,6 +5282,16 @@
                   className: 'h-7 w-48 rounded border border-ink-700 bg-ink-950 px-2 text-[11px] text-white',
                 }),
                 n.jsx('button', { type: 'button', onClick: load, className: 'rounded-lg border border-ink-700 bg-ink-900 px-3 py-1 font-semibold text-ink-200 hover:bg-ink-800', children: '↻' }),
+                n.jsx('button', {
+                  type: 'button',
+                  'data-trash': '',
+                  title: 'Sildiğin projeler — geri alınabilir',
+                  onClick: function () {
+                    trashOpen(load)
+                  },
+                  className: 'rounded-lg border border-ink-700 bg-ink-900 px-2.5 py-1 font-semibold text-ink-200 hover:bg-ink-800',
+                  children: '🗑 Silinenler',
+                }),
               ],
             }),
           ],
@@ -5009,6 +5338,18 @@
                         className: 'rounded-lg border border-ink-700 bg-ink-900 px-2.5 py-1 font-semibold text-ink-200 hover:bg-ink-800',
                         children: 'Hareketler',
                       }),
+                      x.mine && x.status !== 'sold'
+                        ? n.jsx('button', {
+                            type: 'button',
+                            'data-del': x.id,
+                            title: 'Projeyi sil (çöp kutusuna gider, geri alınabilir) — yalnız kendi çizdiğin',
+                            onClick: function () {
+                              delAsk(x, load)
+                            },
+                            className: 'rounded-lg border border-red-500/40 bg-ink-900 px-2.5 py-1 font-semibold text-red-300 hover:bg-red-500/10',
+                            children: '🗑 Sil',
+                          })
+                        : null,
                       n.jsx('button', {
                         type: 'button',
                         onClick: function () {
@@ -5040,6 +5381,87 @@
         }),
       ],
     })
+  }
+  /* ---- Proje silme (OIE v13.68 / v13_48): herkes YALNIZ kendi çizdiğini siler; satılmış proje silinmez.
+     "Sil" = çöp kutusu: veri, sürümler ve hareketler kalır; "🗑 Silinenler"den geri alınır. Yetki sunucuda (pcd_delete_project). */
+  function projName(x) {
+    return (x.quote_no ? '#' + x.quote_no + ' — ' : '') + (x.title || 'Adsız proje')
+  }
+  function delAsk(x, done) {
+    var m = aiModal(
+      '<div class="ozk-ai-h"><b>🗑 Proje silinsin mi?</b><button data-x>✕</button></div>' +
+        '<p class="ozk-ai-p"><b>' + esc(projName(x)) + '</b>' + (x.customer ? ' · ' + esc(x.customer) : '') + ' · ' + (x.positions || 0) + ' poz</p>' +
+        '<p class="ozk-ai-p">Proje listeden kalkar ve <b>çöp kutusuna</b> gider. Hiçbir veri kaybolmaz: çizim, sürümler ve hareketler saklanır; “🗑 Silinenler”den istediğin zaman geri alırsın.</p>' +
+        '<div class="ozk-ai-f"><span></span><button class="ozk-ai-go" data-no style="background:transparent;border:1px solid #475569">Vazgeç</button><button class="ozk-ai-go" data-yes style="background:#dc2626">Sil</button></div>',
+    )
+    m.querySelector('[data-x]').onclick = aiClose
+    m.querySelector('[data-no]').onclick = aiClose
+    var b = m.querySelector('[data-yes]')
+    b.onclick = function () {
+      b.disabled = true
+      b.textContent = 'Siliniyor…'
+      erpCall('pcd:delete', { id: x.id })
+        .then(function () {
+          aiClose()
+          var open = false
+          try {
+            open = APP && APP.getProject().id === x.local_id
+          } catch (e) {}
+          toast(projName(x) + ' silindi — 🗑 Silinenler’den geri alabilirsin' + (open ? ' (şu an açık; düzenlersen çöp kutusundaki kopyaya kaydedilir)' : ''))
+          done && done()
+        })
+        .catch(function (e) {
+          b.disabled = false
+          b.textContent = 'Sil'
+          toast('Silinemedi: ' + e.message)
+        })
+    }
+  }
+  function trashOpen(done) {
+    var m = aiModal('<div class="ozk-ai-h"><b>🗑 Silinenler — yalnız senin sildiklerin</b><button data-x>✕</button></div><p class="ozk-ai-p">Yükleniyor…</p>')
+    m.querySelector('[data-x]').onclick = aiClose
+    erpCall('pcd:deleted', {})
+      .then(function (rows) {
+        rows = rows || []
+        var html =
+          '<div class="ozk-ai-h"><b>🗑 Silinenler — yalnız senin sildiklerin (' + rows.length + ')</b><button data-x>✕</button></div>' +
+          '<p class="ozk-ai-p">Geri al dersen proje silinmeden önceki durumuyla listeye döner.</p>' +
+          '<div class="ozk-ai-tw"><table class="ozk-ai-t"><thead><tr><th>Proje</th><th>Müşteri</th><th>Silindi</th><th></th></tr></thead><tbody>' +
+          (rows
+            .map(function (r, k) {
+              var d = r.deleted_at ? new Date(r.deleted_at) : null
+              return (
+                '<tr><td><b>' + esc(projName(r)) + '</b><br><small>' + (r.positions || 0) + ' poz' + (r.total ? ' · ' + esc(money(r.total, r.currency)) : '') + '</small></td><td>' + esc([r.customer, r.country].filter(Boolean).join(' · ')) + '</td><td>' +
+                (d ? d.toLocaleDateString('tr-TR') + ' ' + d.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }) : '') +
+                '</td><td><button class="ozk-ai-go" data-rest="' + k + '">↩ Geri al</button></td></tr>'
+              )
+            })
+            .join('') || '<tr><td colspan=4>Silinen proje yok.</td></tr>') +
+          '</tbody></table></div>'
+        m.querySelector('.ozk-ai-box').innerHTML = html
+        m.querySelector('[data-x]').onclick = aiClose
+        m.querySelectorAll('[data-rest]').forEach(function (b) {
+          b.onclick = function () {
+            var r = rows[+b.getAttribute('data-rest')]
+            b.disabled = true
+            erpCall('pcd:restore', { id: r.id })
+              .then(function () {
+                toast(projName(r) + ' geri alındı')
+                var tr = b.closest('tr')
+                if (tr) tr.remove()
+                done && done()
+              })
+              .catch(function (e) {
+                b.disabled = false
+                toast('Geri alınamadı: ' + e.message)
+              })
+          }
+        })
+      })
+      .catch(function (e) {
+        var p = m.querySelector('.ozk-ai-p')
+        if (p) p.textContent = 'Yüklenemedi: ' + e.message
+      })
   }
   // Hareketler: projenin sürümleri ve olayları (ERP hareket kaydı gibi); eski sürüm açılabilir
   function historyOpen(x) {
@@ -7661,7 +8083,7 @@
   }
 
   /* ============================================ 3 m² ÜSTÜ CAM → 6 mm ÖNERİSİ
-     Bir pozdaki cam levhası 3 m²'yi geçip camlardan biri 6 mm'den inceyse: çift camda iç-dış 6 mm, üçlüde üçü de 6 mm.
+     Bir pozdaki TEK cam levhası (kanat başına düşen cam; toplam doğrama değil) 3 m²'yi geçip camlardan biri 6 mm'den inceyse: çift camda iç-dış 6 mm, üçlüde üçü de 6 mm.
      Öneri aynı kaplamalı (sinerji / konfor / satina…) ve aynı toplam kalınlıkta (aynı çıtaya oturur) katalog camıdır.
      Fiyat ve hesap koduna dokunmaz; kullanıcı "Uygula" derse yalnız o pozun camı değişir. */
   var G6 = { sig: '', list: [] }
@@ -7727,7 +8149,9 @@
       ;(t.lines || []).forEach(function (l, i) {
         var big = {}
         ;(l.glass || []).forEach(function (gl) {
-          if (gl && !gl.panel && gl.area > 3) big[gl.key] = Math.max(big[gl.key] || 0, gl.area)
+          // cam satırları aynı ölçüye göre gruplu (area = adet × tek levha): kural TEK levhaya (kanat başına) bakar
+          var one = gl ? (+gl.area || 0) / Math.max(1, +gl.qty || 1) : 0
+          if (gl && !gl.panel && one > 3) big[gl.key] = Math.max(big[gl.key] || 0, one)
         })
         Object.keys(big).forEach(function (k) {
           var sg = g6Suggest(cat, k)
@@ -7787,8 +8211,8 @@
     })
     var m = aiModal(
       '<div class="ozk-ai-h"><b>⚠ 3 m² üstü camlar — 6 mm önerisi</b><button data-x>✕</button></div>' +
-        '<p class="ozk-ai-p">3 m²\'yi geçen camda çift camda iç ve dış, üçlü camda üç levhanın da 6 mm olması önerilir. Uygula dersen yalnız o pozun camı değişir; fiyat katalogdaki yeni cam fiyatıyla hesaplanır.</p>' +
-        '<div class="ozk-ai-tw"><table class="ozk-ai-t"><thead><tr><th>Poz</th><th>En büyük cam</th><th>Şu an</th><th>Öneri</th><th></th></tr></thead><tbody>' + (rows.join('') || '<tr><td colspan=5>3 m² üstü ince cam yok.</td></tr>') + '</tbody></table></div>' +
+        '<p class="ozk-ai-p">Kanat başına düşen tek cam 3 m²\'yi geçerse (toplam doğrama değil) çift camda iç ve dış, üçlü camda üç levhanın da 6 mm olması önerilir. Uygula dersen yalnız o pozun camı değişir; fiyat katalogdaki yeni cam fiyatıyla hesaplanır.</p>' +
+        '<div class="ozk-ai-tw"><table class="ozk-ai-t"><thead><tr><th>Poz</th><th>En büyük tek cam</th><th>Şu an</th><th>Öneri</th><th></th></tr></thead><tbody>' + (rows.join('') || '<tr><td colspan=5>3 m² üstü ince cam yok.</td></tr>') + '</tbody></table></div>' +
         '<div class="ozk-ai-f"><span></span>' + (L.some(function (x) { return x.to }) ? '<button class="ozk-ai-go" data-all>Hepsine uygula</button>' : '') + '</div>',
     )
     m.querySelector('.ozk-ai-box').classList.add('wide')
@@ -8226,6 +8650,9 @@
     bindApp: bindApp,
     erpState: erpState,
     sashHw: sashHw,
+    handoffPayload: function (pr) {
+      return handoffPayload(pr)
+    },
     frameHw: frameHw,
     aiOpen: aiOpen,
     _tilt: TILT,
