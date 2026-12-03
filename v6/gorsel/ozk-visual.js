@@ -3635,10 +3635,49 @@
     return d
   }
   var APP = null
+  /* İzleyici modu (kullanıcı: "biri çizimdeyken başka biri girdiğinde bütün tuşlar pasif olsun … görsellik dışında başka bir şey
+     yapabilmek için çizim sahibinden izin alınmalı kesinlikle"). Salt bakışta (ERP.ro: biri çizimde ya da sahiplik kilidi) proje
+     yalnız ERP'den gelen son hâlle değişir; düzenleme / geri al / yinele ve katman araçları durur, kısa uyarı + "izin iste" şeridi. */
+  function isRO() {
+    return !!(ERP.on && ERP.ro)
+  }
+  function roBlock() {
+    if (!isRO()) return false
+    var now = Date.now()
+    if (now - (roBlock._t || 0) > 2500) {
+      roBlock._t = now
+      toast('🔒 İzleyicisin — değişiklik için çizim sahibinden izin iste')
+      var b = document.getElementById('ozk-lock')
+      if (b) autoMini(b)
+    }
+    return true
+  }
+  function roMark() {
+    var on = isRO()
+    if (on !== (document.documentElement.getAttribute('data-ozk-ro') === '1')) {
+      if (on) document.documentElement.setAttribute('data-ozk-ro', '1')
+      else document.documentElement.removeAttribute('data-ozk-ro')
+    }
+  }
   function bindApp(a) {
     var first = !APP
+    var ld = a.load
+    // katman araçları (toplu değişim, varyant, poz ekleme …) da izleyicide projeyi değiştiremez; başka projeye geçiş serbest
+    a.load = function (z) {
+      var once = ERP.adoptOnce
+      ERP.adoptOnce = 0
+      if (!once && isRO()) {
+        var cur = APP && APP.getProject()
+        if (cur && z && z.id === cur.id) return roBlock()
+      }
+      return ld(z)
+    }
     APP = a
     if (ERP.on) scheduleSave(first)
+    if (first)
+      setTimeout(function () {
+        tcmbSync()
+      }, 1500)
     // Açılışta yarım kalan projenin içine değil Projeler ekranına gelinsin (kullanıcı isteği): oradan yeni proje ya da devam
     if (first && !bindApp._home) {
       bindApp._home = true
@@ -4104,6 +4143,7 @@
             ERP.conflict = null
             hideConflict()
             ERP.adoptAt = Date.now()
+            ERP.adoptOnce = 1
             PJ.load(pj)
             setTimeout(function () {
               clickNav(/^Çizim/)
@@ -4239,6 +4279,7 @@
       if (!pj) return
       ERP.conflict = null
       ERP.adoptAt = Date.now()
+      ERP.adoptOnce = 1
       hideConflict()
       ensurePJ().then(function () {
         PJ.load(pj)
@@ -4630,6 +4671,7 @@
                               saveNow()
                               ensurePJ().then(function () {
                                 ERP.adoptAt = Date.now()
+                                ERP.adoptOnce = 1
                                 PJ.load(pj)
                                 toast('#' + (x.quote_no || '') + ' açıldı — çizen: ' + (x.owner_name || '?'))
                               })
@@ -4780,6 +4822,7 @@
     ERP.holder = h
     hideConflict()
     erpCall('pcd:ro', { ro: true }).catch(function () {})
+    roMark()
     lockBar()
     loadLatest()
   }
@@ -4788,6 +4831,7 @@
     ERP.waiting = false
     clearTimeout(ERP.waitT)
     erpCall('pcd:ro', { ro: false }).catch(function () {})
+    roMark()
     var b = document.getElementById('ozk-lock')
     if (b) b.remove()
   }
@@ -4799,6 +4843,7 @@
     ERP.holder = { uid: acc.owner, name: acc.ownerName }
     hideConflict()
     erpCall('pcd:ro', { ro: true }).catch(function () {})
+    roMark()
     lockBar()
     loadLatest()
   }
@@ -6562,8 +6607,145 @@
       return cat
     }
   }
+  // Kurlar TCMB'den (kullanıcı isteği): 12 saatte bir, OIE sunucusundaki /api/tcmb üzerinden (döviz satış, EUR tabanlı).
+  // Yalnız katalogda olan para birimleri güncellenir; TCMB'ye ulaşılamazsa eski kur kalır (30 dk sonra yeniden dener).
+  var TCMB_EVERY = 12 * 3600e3,
+    TCMB_TRY = 'ozk.tcmb.try'
+  function tcmbUrl() {
+    try {
+      if (/^https?:/.test(document.baseURI)) return new URL('/api/tcmb', document.baseURI).toString()
+    } catch (e) {}
+    return 'https://oie.ozkanoglu.com.tr/api/tcmb'
+  }
+  function tcmbSync(force) {
+    try {
+      if (!APP || !APP.setCatalog || !APP.getCatalog || typeof fetch !== 'function') return
+      var cat = APP.getCatalog() || {}
+      if (!force && Date.now() - (+cat.ozkRatesAt || 0) < TCMB_EVERY) return
+      if (!force && Date.now() - (+getPref(TCMB_TRY, '0') || 0) < 30 * 60e3) return
+      setPref(TCMB_TRY, String(Date.now()))
+      fetch(tcmbUrl(), { cache: 'no-store' })
+        .then(function (r) {
+          return r.ok ? r.json() : null
+        })
+        .then(function (d) {
+          if (!d || !d.rates || !(d.rates.TRY > 0)) return
+          APP.setCatalog(function (c) {
+            var er = Object.assign({}, c.exchangeRates || {})
+            Object.keys(er).forEach(function (k) {
+              if (k !== 'EUR' && d.rates[k] > 0) er[k] = d.rates[k]
+            })
+            return Object.assign({}, c, { exchangeRates: er, ratesDate: d.date || c.ratesDate, ozkRatesAt: Date.now(), ozkRatesSrc: 'TCMB' })
+          })
+        })
+        .catch(function () {})
+    } catch (e) {}
+  }
+  setTimeout(function () {
+    tcmbSync()
+  }, 2500)
+  setInterval(function () {
+    tcmbSync()
+  }, 30 * 60e3)
+  // Kanat aksesuarı → açılım tipi (çizim, 3D, başlık aksesuarla uyumlu olsun). Aksesuar fiyatı değişmez (seçilen aksesuar aynen kalır).
+  function hwOpening(h) {
+    if (!h) return null
+    if (h.category === 'surme_hst') return null
+    if (h.category === 'volkswagen') return 'tiltturn'
+    var main = String(h.name || '').split(' — ')[0]
+    if (/vasistas/i.test(main)) return 'tilt'
+    if (/kilitli|barelli|brl\.|wc kilit|bina giriş/i.test(main)) return 'turn'
+    if (/tek\s*(açılım|ac\.|aç\.)|tek pnc/i.test(main)) return 'turn'
+    if (/çift\s*(açılım|ac\.|aç\.)/i.test(main)) return 'tiltturn'
+    return null
+  }
+  function hwPatch(leaf, key) {
+    var out = { hardware: key }
+    try {
+      var cat = APP && APP.getCatalog()
+      var h = key && cat && cat.hardware ? cat.hardware[key] : null
+      var op = hwOpening(h)
+      if (op && leaf && (leaf.fill === 'sash' || leaf.fill === 'pair') && leaf.opening !== op) out.opening = op
+    } catch (e) {}
+    return out
+  }
+  function isPsk(sash, geo) {
+    try {
+      var lf = (geo && geo.leaves ? geo.leaves : []).filter(function (l) {
+        return l.id === sash.leafId
+      })[0]
+      var cat = APP && APP.getCatalog()
+      var h = lf && lf.hardwareKey && cat && cat.hardware ? cat.hardware[lf.hardwareKey] : null
+      return !!(h && h.category === 'volkswagen')
+    } catch (e) {
+      return false
+    }
+  }
+  // Paralel sürme oku: alt bölümde, kol tarafından menteşe tarafına doğru
+  function pskArrow(sash, x, y, w, h) {
+    var toLeft = sash.hinge === 'left'
+    var yy = y + h * 0.8
+    return toLeft ? 'M ' + (x + w * 0.72) + ' ' + yy + ' L ' + (x + w * 0.28) + ' ' + yy : 'M ' + (x + w * 0.28) + ' ' + yy + ' L ' + (x + w * 0.72) + ' ' + yy
+  }
+  // İnç yazımı: değer tam bir kesirse (1/64'e kadar) "39 3/8" gibi; değilse kutuda 4 ondalık (etikette null → eski 1/8 yuvarlama)
+  function inchText(mm, labelOnly) {
+    var v = (+mm || 0) / 25.4
+    var dens = [1, 2, 4, 8, 16, 32, 64]
+    for (var k = 0; k < dens.length; k++) {
+      var d = dens[k],
+        n = Math.round(v * d)
+      if (Math.abs(v * d - n) < 2e-4) {
+        var w = Math.floor(n / d),
+          r = n - w * d
+        if (!r) return String(w)
+        return (w ? w + ' ' : '') + r + '/' + d
+      }
+    }
+    return labelOnly ? null : String(Math.round(v * 1e4) / 1e4)
+  }
+  // Kopyalanan poz: "(Kopya)" / "-K" eki yerine sıradaki numara (P-03 → listedeki en büyük P-xx + 1); kod boşsa sıra no otomatik
+  function copyNames(pos, list) {
+    try {
+      pos.title = String(pos.title || '').replace(/\s*\(Kopya\)$/, '')
+      var code = String(pos.pozCode || '').replace(/-K$/, '').trim()
+      if (!code) {
+        pos.pozCode = ''
+        return
+      }
+      var m = code.match(/^(.*?)(\d+)$/)
+      var used = (list || []).map(function (p) {
+        return String((p && p.pozCode) || '').trim()
+      })
+      if (m) {
+        var pre = m[1],
+          w = m[2].length,
+          mx = 0
+        used.forEach(function (c) {
+          if (c.indexOf(pre) === 0) {
+            var r = c.slice(pre.length)
+            if (/^\d+$/.test(r)) mx = Math.max(mx, parseInt(r, 10))
+          }
+        })
+        var nx = String(mx + 1)
+        while (nx.length < w) nx = '0' + nx
+        pos.pozCode = pre + nx
+      } else {
+        var k = 2
+        while (used.indexOf(code + '-' + k) >= 0) k++
+        pos.pozCode = code + '-' + k
+      }
+    } catch (e) {}
+  }
   window.OZKV = {
+    roBlock: roBlock,
+    isRO: isRO,
     seriesLabel: seriesLabel,
+    copyNames: copyNames,
+    inchText: inchText,
+    hwPatch: hwPatch,
+    isPsk: isPsk,
+    pskArrow: pskArrow,
+    tcmbSync: tcmbSync,
     glassHike: glassHike,
     GLASS_HIKE: GLASS_HIKE,
     warrantyAttrs: warrantyAttrs,

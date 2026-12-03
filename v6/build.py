@@ -182,6 +182,55 @@ sub(E(f'function {IMPF}({mimp.group(2)},{mimp.group(3)}){{if(!'),
     'katalog içe aktarma: eski dosyadaki camlar da +%7 (işaretsizse)')
 sub(r'(r\+=4\.5:[\w$]+\.spacer==="stainless"&&\(r\+=2\.5\),Math\.round\(r)\*100\)/100\}',
     rf'\1*({OZ}?OZKV.GLASS_HIKE:1)*100)/100}}', 'GlassTool önerilen cam fiyatı +%7')
+# Aksesuar değişince kanadın açılım tipi de eşlensin (kullanıcı: "Çift açılımdan tek açılıma geçince çizim değişmiyor"):
+# Tek Açılım → yalnız açılır, Vasistas → yalnız devirmeli, Çift Açılım → çift açılım, Volkswagen → devir + paralel sürme işareti.
+sub(E('onChange:xe=>we({hardware:xe.target.value||void 0})'),
+    f'onChange:xe=>we({OZ}?OZKV.hwPatch(Tt,xe.target.value||void 0):{{hardware:xe.target.value||void 0}})',
+    'kanat aksesuarı → açılım tipi')
+sub(E('k&&(ge.opening==="turn"||ge.opening==="tiltturn")&&n.jsx("path",{d:pe,'),
+    f'k&&(ge.opening==="turn"||ge.opening==="tiltturn")&&!({OZ}&&OZKV.isPsk(ge,W))&&n.jsx("path",{{d:pe,',
+    'Volkswagen kanatta açılır (yan) işareti yok')
+sub(E('k&&ge.opening==="slide"&&n.jsx("path",{d:we?'),
+    f'k&&{OZ}&&OZKV.isPsk(ge,W)&&n.jsx("path",{{d:OZKV.pskArrow(ge,vt,Pt,Mt,Vt),fill:"none",stroke:It,strokeWidth:X*1.6,markerEnd:`url(#arr-${{R}})`}}),k&&ge.opening==="slide"&&n.jsx("path",{{d:we?',
+    'Volkswagen kanatta paralel sürme oku')
+# İnç girişi (kullanıcı isteği: "ne yazılıyorsa o ölçü olsun, mm karşılığı küsürlü olabilir"): inç değeri tam mm'ye yuvarlanmaz
+# (0,0001 mm hassasiyet), kutuda yazılan kesir aynen görünür (39 3/8), ok tuşları da yuvarlamaz. Metrik girişte değişiklik yok.
+sub(E('return!Number.isFinite(f)||!Number.isFinite(y)?null:Math.round((f+y)*Ad)}'),
+    f'return!Number.isFinite(f)||!Number.isFinite(y)?null:{OZ}?Math.round((f+y)*Ad*1e4)/1e4:Math.round((f+y)*Ad)}}', 'inç girişi: kesirli inç yuvarlanmaz')
+sub(E('return Math.round(m==="m"?h*1e3:m==="cm"?h*10:m==="mm"?h:e==="cm"?h*10:e==="in"?h*Ad:h)}'),
+    f'return {OZ}&&!m&&e==="in"?Math.round(h*Ad*1e4)/1e4:Math.round(m==="m"?h*1e3:m==="cm"?h*10:m==="mm"?h:e==="cm"?h*10:e==="in"?h*Ad:h)}}', 'inç girişi: ondalıklı inç yuvarlanmaz')
+sub(E('if(e==="in"){const t=Math.round(i/Ad*100)/100;return String(t)}'),
+    f'if(e==="in"){{if({OZ})return OZKV.inchText(i,!1);const t=Math.round(i/Ad*100)/100;return String(t)}}', 'inç kutusu: yazılan kesir aynen')
+sub(E('function gl(i){const e=Math.round(i/Ad*8)'),
+    f'function gl(i){{const __x={OZ}?OZKV.inchText(i,!0):null;if(__x)return __x+\'"\';const e=Math.round(i/Ad*8)', 'inç etiketi: tam kesir (1/64e kadar)')
+sub(E('L=Math.round(Math.min(l,Math.max(o,i+(w.key==="ArrowUp"?E:-E))))'),
+    f'L=e==="in"&&{OZ}?Math.round(Math.min(l,Math.max(o,i+(w.key==="ArrowUp"?E:-E)))*1e4)/1e4:Math.round(Math.min(l,Math.max(o,i+(w.key==="ArrowUp"?E:-E))))', 'inç: ok tuşu yuvarlamaz')
+sub(E('g=e==="in"?`= ${Math.round(i)} mm`'), f'g=e==="in"?`= ${{{OZ}?Math.round(i*100)/100:Math.round(i)}} mm`', 'inç: mm karşılığı küsürlü')
+# Orta kayıt ölçü kutusu (kullanıcı: "bozuk"): her tuşta 150'ye sıkıştırıyordu ("1200" yazarken "1" → 150 → "1502").
+# Artık yazarken serbest; kutudan çıkınca ya da Enter'da uygulanır (alt sınır 150 mm aynı).
+sub(E('n.jsx("input",{type:"number",min:200,placeholder:"Oto",value:P.size??"",onChange:ve=>{const xe=ve.target.value===""?null:Math.max(150,parseInt(ve.target.value,10)||0);Tn(We=>jx(We,ge.split.id,Q,xe))},'),
+    'n.jsx("input",{type:"number",min:200,placeholder:"Oto",defaultValue:P.size??"",onKeyDown:ve=>{ve.key==="Enter"&&ve.target.blur()},onBlur:ve=>{if('+OZ+'&&OZKV.isRO()){ve.target.value=P.size??"";return}const xe=ve.target.value===""?null:Math.max(150,parseInt(ve.target.value,10)||0);xe!==(P.size??null)&&Tn(We=>jx(We,ge.split.id,Q,xe))},',
+    'orta kayıt ölçü kutusu: yazarken sıkıştırma yok')
+sub(E('className:"h-6 w-full rounded border border-ink-700 bg-ink-900 px-1.5 font-mono text-[11px] text-white"}),P.size!==null&&n.jsx("button",{onClick:()=>Tn(ve=>jx(ve,ge.split.id,Q,null))'),
+    'className:"h-6 w-full rounded border border-ink-700 bg-ink-900 px-1.5 font-mono text-[11px] text-white"},"sz"+(P.size??"o")),P.size!==null&&n.jsx("button",{onClick:()=>Tn(ve=>jx(ve,ge.split.id,Q,null))',
+    'orta kayıt ölçü kutusu: dışarıdan değişince yenilenir')
+# Kopyala-yapıştır / çoğalt (kullanıcı isteği): yeni poz listenin SONUNA eklenir, "(Kopya)"/"-K" yerine sıradaki poz numarasını alır
+# (P-03 → en büyük P-xx + 1; kod boşsa sıra numarası otomatik). Sıra sonradan sürükle-bırak ile değiştirilir.
+sub(E('const te=V(O,!0),$=b.positions.length===0?0:Math.min(b.positions.length,z+1);Se(X=>{const et=[...X.positions];return et.splice($,0,te),{...X,positions:et}})'),
+    f'const te=V(O,!0),$={OZ}?b.positions.length:b.positions.length===0?0:Math.min(b.positions.length,z+1);Se(X=>{{const et=[...X.positions];{OZ}&&OZKV.copyNames(te,et);return et.splice({OZ}?et.length:$,0,te),{{...X,positions:et}}}})',
+    'yapıştır: sona + sıradaki numara')
+sub(E('const $=V(te,!0),X=Math.min(b.positions.length,z+1);Se(et=>{const ue=[...et.positions];return ue.splice(X,0,$),{...et,positions:ue}})'),
+    f'const $=V(te,!0),X={OZ}?b.positions.length:Math.min(b.positions.length,z+1);Se(et=>{{const ue=[...et.positions];{OZ}&&OZKV.copyNames($,ue);return ue.splice({OZ}?ue.length:X,0,$),{{...et,positions:ue}}}})',
+    'çoğalt: sona + sıradaki numara')
+# İzleyici modu (kullanıcı: "biri çizimdeyken başka biri girdiğinde bütün tuşlar pasif olsun … izin alınmalı kesinlikle"):
+# başkasının çiziminde (salt bakış / sahiplik kilidi) projeyi değiştiren TEK yol olan geçmiş yazıcısı (düzenle, geri al, yinele) durur.
+# Kanat/panjur/sineklik kaydırıcıları, 2D/3D, yakınlaştırma, poz seçimi bileşen içi görünüm durumu olduğu için çalışmaya devam eder.
+mhist = find1(rf'({ID})=({ID})\.useCallback\(({ID})=>\{{({ID})\(({ID})=>\(\{{past:\[\.\.\.\5\.past\.slice\(-25\),\5\.present\],present:\3\(\5\.present\),future:\[\]\}}\)\)\}},\[\]\)', 'proje geçmiş yazıcısı')
+HP = mhist.group(4)
+sub(E(mhist.group(0)), (f'{mhist.group(1)}={mhist.group(2)}.useCallback({mhist.group(3)}=>{{if({OZ}&&OZKV.roBlock())return;{HP}({mhist.group(5)}=>({{past:[...{mhist.group(5)}.past.slice(-25),{mhist.group(5)}.present],present:{mhist.group(3)}({mhist.group(5)}.present),future:[]}}))}},[])').replace('\\', '\\\\'), 'izleyici: düzenleme kapalı')
+sub(rf'({ID})=({ID})\.useCallback\(\(\)=>\{{let ({ID})=!1;{E(HP)}\(({ID})=>\{{if\(\4\.(past|future)\.length===0\)return \4;',
+    lambda m: f'{m.group(1)}={m.group(2)}.useCallback(()=>{{if({OZ}&&OZKV.roBlock())return;let {m.group(3)}=!1;{HP}({m.group(4)}=>{{if({m.group(4)}.{m.group(5)}.length===0)return {m.group(4)};', 'izleyici: geri al / yinele kapalı', expected=2)
+
 # Teklif bileşeni değişkenleri
 mq = find1(rf'\(\{{project:({ID}),totals:({ID}),catalog:({ID}),settings:({ID}),onUpdateProject:({ID}),notify:({ID})\}}\)=>\{{const ({ID})=\1\.commercial,({ID})=({ID})\[\7\.language\]\?\?\9\.TR', 'teklif bileşeni')
 QP, QE, QC, QCOM, QH = mq.group(1), mq.group(2), mq.group(3), mq.group(7), mq.group(8)
@@ -248,9 +297,11 @@ sub(E(mbg.group(0)), (f'window.OZKV&&(OZKV.basicGlass=function(s,c){{return {mbg
 # ------------------------------------------------------------ ana bileşen bağlantısı (sekme değiştirmeden proje okuma / yükleme)
 mapp = find1(rf'project:({ID}),savedProjects:{ID},catalog:({ID}),settings:({ID}),grandTotal:{ID}\.grand,onLoadProject:({ID})=>\{{({ID})\(({ID})\(\4,\2\)\),({ID})\(0\),({ID})\("studio"\)\}},onImportBundle:{ID},onSaveProject:({ID})', 'ana bileşen proje bağlantısı')
 A_P, A_C, A_S, A_SET, A_XA, A_SEL, A_SAVE = mapp.group(1), mapp.group(2), mapp.group(3), mapp.group(5), mapp.group(6), mapp.group(7), mapp.group(9)
+mcs = find1(rf'\[{E(A_C)},({ID})\]={ID}\.useState\(\(\)=>{E(CATF)}\(\)\)', 'katalog durum ayarlayıcı')
+A_CSET = mcs.group(1)
 sub(rf'const ({ID})=\(\)=>\{{const\[({ID}),({ID})\]=({ID})\.useState\("studio"\)',
     lambda m: (f'const {m.group(1)}=()=>{{{OZ}&&OZKV.bindApp&&OZKV.bindApp({{getProject:()=>{A_P},getCatalog:()=>{A_C},getSettings:()=>{A_S},'
-               f'load:__z=>{{{A_SET}({A_XA}(__z,{A_C})),{A_SEL}(0)}},save:__z=>{A_SAVE}(__z)}});'
+               f'load:__z=>{{{A_SET}({A_XA}(__z,{A_C})),{A_SEL}(0)}},save:__z=>{A_SAVE}(__z),setCatalog:__z=>{A_CSET}(__z)}});'
                f'const[{m.group(2)},{m.group(3)}]={m.group(4)}.useState("studio")'), 'ana bileşen bağlandı')
 
 # ------------------------------------------------------------ 3D

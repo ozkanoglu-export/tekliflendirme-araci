@@ -1366,3 +1366,5 @@ html[data-ozk-qlay='page'] .print-sheet .h-\[185px\] > svg.ozk-paper { max-heigh
   line-height: 1.4;
   padding: 5px 12px;
 }
+/* İzleyici modu: başkasının çiziminde düzenleme alanları pasif görünür (kaydırıcılar / görünüm düğmeleri çalışır) */
+html[data-ozk-ro="1"] main select, html[data-ozk-ro="1"] main input:not([type="range"]):not([type="search"]), html[data-ozk-ro="1"] main textarea { cursor: not-allowed !important; opacity: .6; }
