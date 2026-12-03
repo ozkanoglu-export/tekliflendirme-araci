@@ -1799,8 +1799,9 @@
     var root = document.documentElement
     root.setAttribute('data-ozk-theme', th)
     root.setAttribute('data-ozk-eye', getPref(EKEY, '1'))
+    root.setAttribute('data-ozk-sade', '1') // kullanıcı onaylı sade görünüm (düz zemin, cam/gölge/renkli düğme yok) — yalnız ekran, çıktıya dokunmaz
     var meta = document.querySelector('meta[name="theme-color"]')
-    if (meta) meta.setAttribute('content', th === 'day' ? '#f2f0eb' : '#0a0d12')
+    if (meta) meta.setAttribute('content', th === 'day' ? '#eceef1' : '#0e1217')
     SCENES.forEach(function (s) {
       try {
         s.background && s.background.setHex && s.background.setHex(sceneBg())
@@ -6991,6 +6992,38 @@
   else document.addEventListener('DOMContentLoaded', i18nStart)
   setInterval(mobileTick, 600)
   window.addEventListener('resize', mobileTick)
+  /* Projeler ekranı sade (kullanıcı: "projeler ekranında bunları görmeyim, çok çirkin duruyor"): üst sekme çubuğu ve sağ alttaki
+     araç menüsü gizlenir, yerine "← Çizime dön". Yalnız görünüm; sekmeler DOM'da kalır (gizli düğme .click() ile çalışır). */
+  function projTab() {
+    var root = document.documentElement
+    var nav = document.querySelector('#root header nav')
+    var act = nav && nav.querySelector('button.bg-ink-700')
+    var on = !!(act && /^\s*Projeler/.test(act.textContent || ''))
+    if (on) root.setAttribute('data-ozk-tab', 'projects')
+    else if (root.getAttribute('data-ozk-tab') === 'projects') root.removeAttribute('data-ozk-tab')
+    if (!nav) return
+    var b = document.getElementById('ozk-back')
+    if (!b || b.nextSibling !== nav) {
+      if (b) b.remove()
+      b = document.createElement('button')
+      b.id = 'ozk-back'
+      b.type = 'button'
+      b.textContent = '← Çizime dön'
+      b.onclick = function () {
+        var n = document.querySelector('#root header nav')
+        var t = n && [].find.call(n.querySelectorAll('button'), function (x) {
+          return /^\s*Çizim/.test(x.textContent || '')
+        })
+        if (t) t.click()
+        setTimeout(projTab, 50)
+      }
+      nav.parentElement.insertBefore(b, nav)
+    }
+  }
+  setInterval(projTab, 400)
+  document.addEventListener('click', function () {
+    setTimeout(projTab, 30)
+  })
   // telefonda poz listesinde bir poza dokununca çizime geç
   document.addEventListener(
     'click',
