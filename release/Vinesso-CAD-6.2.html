@@ -9853,6 +9853,12 @@ new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
     erpBadge()
     return erpCall('pcd:save', { localId: pr.id, project: JSON.parse(json), summary: projectSummary(pr), status: status || null, force: !!force })
       .then(function (res) {
+        if (res && res.locked) {
+          ERP.status = 'ok'
+          erpBadge()
+          if (!ERP.lock) enterLock(res)
+          return
+        }
         if (res && res.conflict) {
           ERP.lastSig = ''
           ERP.status = 'çakışma'
@@ -9953,6 +9959,15 @@ new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
     if (!pr || !pr.id) return
     erpCall('pcd:check', { localId: pr.id })
       .then(function (r) {
+        var acc = r && r.access
+        if (acc && pr.id === ERP.openId) {
+          ERP.acc = acc
+          if (ERP.lock && acc.canEdit) return exitLock('Artık bu çizimi düzenleyebilirsin')
+          if (!ERP.lock && acc.canEdit === false) {
+            enterLock(acc)
+            return toast('Düzenleme iznin bitti — çizim sahibine döndü')
+          }
+        }
         if (!r || !r.changed) return
         var clean = ERP.ro || curSig(APP.getProject()) === ERP.lastSig
         if (ERP.ro) return loadLatest()
@@ -10369,6 +10384,9 @@ new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
       .then(function (r) {
         ERP.openId = pr.id
         ERP.opening = ''
+        ERP.acc = (r && r.access) || null
+        if (ERP.acc && ERP.acc.canEdit === false) return enterLock(ERP.acc)
+        if (ERP.lock) exitLock()
         var ed = (r && r.editors) || []
         if (ed.length) enterRO(ed[0])
         else {
@@ -10384,7 +10402,7 @@ new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
       })
   }
   function onPresence(d) {
-    if (!d || d.localId !== ERP.openId) return
+    if (!d || d.localId !== ERP.openId || ERP.lock) return
     var eds = (d.others || []).filter(function (x) {
       return !x.ro
     })
@@ -10418,6 +10436,22 @@ new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
     var b = document.getElementById('ozk-lock')
     if (b) b.remove()
   }
+  /* Sahiplik kilidi (ERP v13_43): çizimi yalnız sahibi ya da sahibinin en fazla 24 saatliğine devrettiği kişi değiştirir.
+     Yönetici dahil başkası salt bakar; "Düzenleme izni iste" sahibine gider, sahip onaylarsa 24 saatlik devir sunucuya yazılır. */
+  function enterLock(acc) {
+    ERP.lock = acc
+    ERP.ro = true
+    ERP.holder = { uid: acc.owner, name: acc.ownerName }
+    hideConflict()
+    erpCall('pcd:ro', { ro: true }).catch(function () {})
+    lockBar()
+    loadLatest()
+  }
+  function exitLock(msg) {
+    ERP.lock = null
+    exitRO()
+    if (msg) loadLatest(msg)
+  }
   function lockBar(msg) {
     var b = document.getElementById('ozk-lock')
     if (!b) {
@@ -10427,40 +10461,38 @@ new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
       document.body.appendChild(b)
     }
     var name = (ERP.holder && ERP.holder.name) || 'Başka biri'
+    var L = ERP.lock
+    var head = L ? '🔒 Bu çizimin sahibi: ' + name + '.' : '🔒 ' + name + ' şu an bu çizimde.'
+    var def = L
+      ? 'Yalnız o değiştirebilir; sen izliyorsun. Çizimin son hâli kendiliğinden gelir.' + (L.grant ? ' (Şu an ' + (L.grantName || 'bir arkadaşına') + ' devredilmiş, ' + L.grantUntil + '\'e kadar.)' : '')
+      : 'Sen salt bakıyorsun; değişikliklerin kaydedilmez, çizimin son hâli kendiliğinden gelir.'
     b.innerHTML =
-      '<b>🔒 ' + esc(name) + ' şu an bu çizimde.</b><span>' + esc(msg || 'Sen salt bakıyorsun; değişikliklerin kaydedilmez, çizimin son hâli kendiliğinden gelir.') + '</span>' +
-      (ERP.waiting ? '' : '<button data-ask>Devralma isteği gönder</button>') +
-      (ERP.noAnswer ? '<button data-force>Yine de düzenle</button>' : '')
+      '<b>' + esc(head) + '</b><span>' + esc(msg || def) + '</span>' +
+      (ERP.waiting ? '' : '<button data-ask>' + (L ? 'Düzenleme izni iste' : 'Devralma isteği gönder') + '</button>')
     var a = b.querySelector('[data-ask]')
     if (a)
       a.onclick = function () {
         if (!ERP.holder) return
+        var pr = APP && APP.getProject()
         ERP.waiting = true
-        ERP.noAnswer = false
-        lockBar(name + '\'ya devralma isteği gönderildi, yanıt bekleniyor…')
-        erpCall('pcd:request', { localId: ERP.openId, to: ERP.holder.uid }).catch(function (e) {
+        lockBar((L ? 'Düzenleme izni istendi (' + name + ')' : name + '\'ya devralma isteği gönderildi') + ', yanıt bekleniyor…')
+        erpCall('pcd:request', { localId: ERP.openId, to: ERP.holder.uid, toName: name, grant: !!L, title: (pr && (pr.projectName || pr.quoteNo)) || '' }).catch(function (e) {
           ERP.waiting = false
+          clearTimeout(ERP.waitT)
           lockBar('İstek gönderilemedi: ' + e.message)
         })
         clearTimeout(ERP.waitT)
         ERP.waitT = setTimeout(function () {
           if (!ERP.waiting) return
           ERP.waiting = false
-          ERP.noAnswer = true
-          lockBar(name + ' yanıt vermedi. İstersen yine de düzenleyebilirsin (aynı anda kaydederseniz program sorar, hiçbir hâl kaybolmaz).')
+          lockBar(name + ' yanıt vermedi. Biraz sonra yeniden isteyebilirsin.')
         }, 45000)
-      }
-    var f = b.querySelector('[data-force]')
-    if (f)
-      f.onclick = function () {
-        ERP.noAnswer = false
-        exitRO()
-        toast('Düzenleme açıldı')
       }
     autoMini(b)
   }
   // Çizimdeki kişiye gelen istek
   function onTakeoverReq(d) {
+    if (d.grant) return onGrantReq(d)
     var pr = APP && APP.getProject()
     if (!pr || pr.id !== d.localId || ERP.ro) {
       erpCall('pcd:reply', { to: d.from, localId: d.localId, approved: true }).catch(function () {}) // zaten çizimde değilim
@@ -10493,15 +10525,65 @@ new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
       answer(true)
     }
   }
+  // Sahibe gelen düzenleme izni isteği (proje açık olsun olmasın): onaylarsa 24 saatlik devir sunucuya yazılır
+  function onGrantReq(d) {
+    var pr = APP && APP.getProject()
+    var here = pr && pr.id === d.localId && !ERP.ro
+    var m = aiModal(
+      '<div class="ozk-ai-h"><b>✎ Düzenleme izni isteği</b><button data-x>✕</button></div>' +
+        '<p class="ozk-ai-p"><b>' + esc(d.fromName || 'Bir çalışma arkadaşın') + '</b> senin çizimin <b>' + esc(d.title || (here ? pr.projectName || '' : '')) + '</b> üzerinde değişiklik yapmak istiyor.' +
+        ' İzin verirsen 24 saat boyunca o da düzenleyebilir; süre bitince kendiliğinden kapanır.' + (here ? ' Çizimin önce kaydedilir, sen izlemeye geçersin.' : '') + '</p>' +
+        '<div class="ozk-ai-f"><span></span><button class="ozk-ai-go ghost" data-no>Reddet</button><button class="ozk-ai-go" data-yes>İzin ver (24 saat)</button></div>',
+    )
+    var answered = false
+    function answer(ok) {
+      if (answered) return
+      answered = true
+      aiClose()
+      if (!ok) return erpCall('pcd:reply', { to: d.from, localId: d.localId, approved: false }).catch(function () {})
+      ;(here ? saveNow(null, true) : Promise.resolve())
+        .then(function () {
+          return erpCall('pcd:grant', { localId: d.localId, to: d.from, hours: 24 })
+        })
+        .then(function () {
+          if (here) enterRO({ uid: d.from, name: d.fromName })
+          erpCall('pcd:reply', { to: d.from, localId: d.localId, approved: true }).catch(function () {})
+          toast('24 saatlik düzenleme izni verildi: ' + (d.fromName || ''))
+        })
+        .catch(function (e) {
+          toast('İzin verilemedi: ' + e.message)
+          erpCall('pcd:reply', { to: d.from, localId: d.localId, approved: false }).catch(function () {})
+        })
+    }
+    m.querySelector('[data-x]').onclick = function () {
+      answer(false)
+    }
+    m.querySelector('[data-no]').onclick = function () {
+      answer(false)
+    }
+    m.querySelector('[data-yes]').onclick = function () {
+      answer(true)
+    }
+  }
   // İsteyene gelen yanıt
   function onTakeoverRep(d) {
     if (d.localId !== ERP.openId) return
     ERP.waiting = false
     clearTimeout(ERP.waitT)
-    if (d.approved) {
+    if (d.approved && ERP.lock) {
+      erpCall('pcd:access', { localId: ERP.openId })
+        .then(function (acc) {
+          ERP.acc = acc
+          if (acc && acc.canEdit) exitLock('Düzenleme izni geldi (' + (d.fromName || '') + (acc.grantUntil ? ', ' + acc.grantUntil + '\'e kadar' : '') + ') — düzenleyebilirsin')
+          else lockBar('İzin kaydedilemedi, yeniden iste.')
+        })
+        .catch(function () {
+          lockBar('İzin kontrol edilemedi, yeniden iste.')
+        })
+    } else if (d.approved) {
       exitRO()
       loadLatest((d.fromName || '') + ' çizimi kaydedip sana devretti — düzenleyebilirsin')
-    } else lockBar((d.fromName || '') + ' şu an devretmedi.')
+    } else lockBar((d.fromName || '') + ' şu an ' + (ERP.lock ? 'izin vermedi.' : 'devretmedi.'))
   }
 
   /* ============================================= TELEFON / TABLET DÜZENİ (≤ 820 px)
