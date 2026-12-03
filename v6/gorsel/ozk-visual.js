@@ -709,6 +709,8 @@
     IT: { igu: 'Vetrocamera', triple: 'Triplo vetro', lowe: 'basso emissivo (Sinerji)', doubleLowe: 'doppio basso emissivo (Sinerji)', solar: 'controllo solare (Konfor)', inLoweOutSolar: 'int. basso emissivo / est. controllo solare', satin: 'satinato all’acido', frosted: 'stampato, opaco', laminated: 'stratificato di sicurezza', acoustic: 'stratificato acustico', tempered: 'temperato', bothTempered: 'entrambe le lastre temperate', reflective: 'riflettente', tinted: 'lastra esterna colorata', blinds: 'con veneziana integrata', float: 'Vetro float', lamGlass: 'Vetro stratificato di sicurezza', satinGlass: 'Vetro satinato', frostedGlass: 'Vetro stampato', sandwich: 'Pannello sandwich', deco: 'Pannello porta decorativo' },
     RU: { igu: 'Однокамерный стеклопакет', triple: 'Двухкамерный стеклопакет', lowe: 'энергосберегающий Low-E (Sinerji)', doubleLowe: 'двойной Low-E (Sinerji)', solar: 'солнцезащитный Low-E (Konfor)', inLoweOutSolar: 'внутр. Low-E / наруж. солнцезащитный', satin: 'сатинированный', frosted: 'узорчатый матовый', laminated: 'триплекс', acoustic: 'шумозащитный триплекс', tempered: 'закалённый', bothTempered: 'оба стекла закалённые', reflective: 'зеркальный (отражающий)', tinted: 'тонированное наружное стекло', blinds: 'со встроенными жалюзи', float: 'Флоат-стекло', lamGlass: 'Триплекс', satinGlass: 'Сатинированное стекло', frostedGlass: 'Узорчатое стекло', sandwich: 'Сэндвич-панель', deco: 'Декоративная дверная панель' },
     AR: { igu: 'زجاج عازل مزدوج', triple: 'زجاج عازل ثلاثي', lowe: 'منخفض الانبعاث (Sinerji)', doubleLowe: 'منخفض الانبعاث مزدوج (Sinerji)', solar: 'تحكم شمسي منخفض الانبعاث (Konfor)', inLoweOutSolar: 'داخلي منخفض الانبعاث / خارجي تحكم شمسي', satin: 'ساتان مُعالج بالحمض', frosted: 'منقوش مثلّج', laminated: 'زجاج أمان مصفّح', acoustic: 'مصفّح عازل للصوت', tempered: 'مقسّى', bothTempered: 'اللوحان مقسّيان', reflective: 'عاكس', tinted: 'لوح خارجي ملوّن', blinds: 'بستائر مدمجة', float: 'زجاج فلوت', lamGlass: 'زجاج أمان مصفّح', satinGlass: 'زجاج ساتان', frostedGlass: 'زجاج منقوش', sandwich: 'لوح ساندويتش', deco: 'لوح باب زخرفي' },
+    ES: { igu: 'Doble acristalamiento aislante', triple: 'Triple acristalamiento', lowe: 'bajo emisivo (Sinerji)', doubleLowe: 'doble bajo emisivo (Sinerji)', solar: 'control solar bajo emisivo (Konfor)', inLoweOutSolar: 'int. bajo emisivo / ext. control solar', satin: 'satinado al ácido', frosted: 'impreso, mate', laminated: 'laminado de seguridad', acoustic: 'laminado acústico', tempered: 'templado', bothTempered: 'ambas lunas templadas', reflective: 'reflectante', tinted: 'luna exterior tintada', blinds: 'con persiana integrada', float: 'Vidrio float', lamGlass: 'Vidrio laminado de seguridad', satinGlass: 'Vidrio satinado', frostedGlass: 'Vidrio impreso', sandwich: 'Panel sándwich', deco: 'Panel de puerta decorativo' },
+    PT: { igu: 'Vidro duplo isolante', triple: 'Vidro triplo', lowe: 'baixo emissivo (Sinerji)', doubleLowe: 'duplo baixo emissivo (Sinerji)', solar: 'controlo solar baixo emissivo (Konfor)', inLoweOutSolar: 'int. baixo emissivo / ext. controlo solar', satin: 'acetinado a ácido', frosted: 'impresso, fosco', laminated: 'laminado de segurança', acoustic: 'laminado acústico', tempered: 'temperado', bothTempered: 'ambos os vidros temperados', reflective: 'refletor', tinted: 'vidro exterior colorido', blinds: 'com estore integrado', float: 'Vidro float', lamGlass: 'Vidro laminado de segurança', satinGlass: 'Vidro acetinado', frostedGlass: 'Vidro impresso', sandwich: 'Painel sanduíche', deco: 'Painel de porta decorativo' },
   }
 
   function gName(g, lang) {
@@ -719,7 +721,7 @@
       if (!T) return name // TR ve bilinmeyen dil: Furkan'ın orijinal adı
       var low = name.toLocaleLowerCase('tr')
       if (g.panel && g.lambri) {
-        var LB = { EN: 'PVC tongue-and-groove infill panel', DE: 'PVC-Paneelfüllung (Nut und Feder)', NL: 'PVC rabatdeel-vulling', FR: 'Remplissage lambris PVC', IT: 'Pannello perlinato in PVC', RU: 'Заполнение ПВХ-вагонкой', AR: 'حشوة ألواح PVC' }
+        var LB = { EN: 'PVC tongue-and-groove infill panel', DE: 'PVC-Paneelfüllung (Nut und Feder)', NL: 'PVC rabatdeel-vulling', FR: 'Remplissage lambris PVC', IT: 'Pannello perlinato in PVC', RU: 'Заполнение ПВХ-вагонкой', AR: 'حشوة ألواح PVC', ES: 'Relleno de lamas machihembradas de PVC', PT: 'Enchimento de lambrim em PVC' }
         var mm0 = (name.match(/^\s*(\d+)\s*mm/i) || [])[1]
         return (mm0 ? mm0 + ' mm ' : '') + (LB[String(lang || '').toUpperCase()] || LB.EN)
       }
@@ -1058,19 +1060,22 @@
     if (z.levye) return z.levye
     var C = z.C,
       mat = z.hw && z.hw.clone ? z.hw.clone() : z.hw
-    var meetX = z.sash.hinge === 'right' ? z.face * 0.5 : z.w - z.face * 0.5
-    var zz = z.depth * 0.48
-    var base = new C.M(new C.B(0.02, 0.17, 0.004), mat)
-    base.position.set(meetX, z.h / 2, zz + 0.002)
+    // Stulp levyesi kanadın ön yüzünde değil, birleşme kenarında (ispanyolet kanalında) durur — kullanıcı düzeltmesi;
+    // aktif kanat kapalıyken görünmez, açılınca kenarda görünür ve dışa doğru çevrilir
+    var sx = z.sash.hinge === 'right' ? -1 : 1
+    var edgeX = (z.sash.hinge === 'right' ? 0 : z.w) + sx * 0.002
+    var zz = z.depth * 0.12
+    var base = new C.M(new C.B(0.004, 0.19, 0.016), mat)
+    base.position.set(edgeX, z.h / 2, zz)
     z.inner.add(base)
     var piv = new C.G()
-    piv.position.set(meetX, z.h / 2 + 0.07, zz + 0.006)
-    var bar = new C.M(new C.B(0.015, 0.13, 0.007), mat)
+    piv.position.set(edgeX + sx * 0.005, z.h / 2 + 0.07, zz)
+    var bar = new C.M(new C.B(0.006, 0.13, 0.012), mat)
     bar.position.set(0, -0.065, 0)
     bar.castShadow = true
     piv.add(bar)
-    var grip = new C.M(new C.B(0.019, 0.022, 0.011), mat)
-    grip.position.set(0, -0.124, 0.002)
+    var grip = new C.M(new C.B(0.009, 0.022, 0.016), mat)
+    grip.position.set(sx * 0.002, -0.124, 0)
     piv.add(grip)
     var ax = new C.M(new C.C(0.005, 0.005, 0.02, 16), mat)
     ax.rotation.z = Math.PI / 2
@@ -1113,6 +1118,20 @@
         hinge3D(j)
       } catch (e) {}
       var op = j.opening
+      if (j.psk) {
+        // Volkswagen: Kanat sürgüsü → paralel çıkış + kayma; Vasistas sürgüsü → devirme (havalandırma)
+        var tl = TILT.cur
+        if (tl > 0.001 && O < 0.001) {
+          j.pivot.rotation.y = 0
+          j.pivot.position.set(j.baseX, j.baseY, j.baseZ)
+          j.pivot.rotation.x = ease((tl - 0.08) / 0.92) * (Math.PI / 9)
+          if (j.leverPivot) j.leverPivot.rotation.z = (Math.PI / 2) * ease(tl / 0.12)
+          return
+        }
+        psk3d(j, ease((O - 0.08) / 0.92))
+        if (j.leverPivot) j.leverPivot.rotation.z = Math.PI * ease(O / 0.1)
+        return
+      }
       if (op !== 'turn' && op !== 'tiltturn') return orig(j, O)
       var s = z.sash
       var right = s.handleSide ? s.handleSide === 'right' : s.hinge === 'left'
@@ -1151,7 +1170,7 @@
       if (Math.abs(TILT.target - TILT.cur) <= 0.0008) TILT.cur = TILT.target
       REG.forEach(function (j) {
         if (!j.pivot || !j.pivot.parent) return REG.delete(j)
-        if (j.opening === 'tiltturn' && j.__orig) anim3D(j, j.__lastO || 0, j.__orig)
+        if ((j.opening === 'tiltturn' || j.psk) && j.__orig) anim3D(j, j.__lastO || 0, j.__orig)
       })
     }
     requestAnimationFrame(tiltLoop)
@@ -1347,6 +1366,34 @@
     var side = z.sash.openDirection === 'outward' ? -1 : 1
     var zz = side * (z.depth * 0.5 + 0.004)
     var ys = z.sash.door ? [z.h - 0.24, z.h / 2, 0.24] : [z.h - 0.075, 0.075]
+    if (z.sash.door && C.C) {
+      // kapı: 3 boyutlu ayarlı kapı menteşesi — kasa ile kanat arasında silindir gövde (iki parça) + kanat plakası
+      if (mat && mat.metalness != null) mat.metalness = 0.55
+      if (mat && mat.roughness != null) mat.roughness = 0.35
+      var ox = z.sash.hinge === 'right' ? 1 : -1
+      var bx = x + ox * 0.012
+      var bz = side * (z.depth * 0.5 + 0.011)
+      ys.forEach(function (y) {
+        var top = new C.M(new C.C(0.011, 0.011, 0.062, 20), mat)
+        top.position.set(bx, y + 0.034, bz)
+        top.castShadow = true
+        z.inner.add(top)
+        var bot = new C.M(new C.C(0.011, 0.011, 0.062, 20), mat)
+        bot.position.set(bx, y - 0.034, bz)
+        bot.castShadow = true
+        z.inner.add(bot)
+        var cap1 = new C.M(new C.C(0.0115, 0.0115, 0.004, 20), mat)
+        cap1.position.set(bx, y + 0.067, bz)
+        z.inner.add(cap1)
+        var cap2 = new C.M(new C.C(0.0115, 0.0115, 0.004, 20), mat)
+        cap2.position.set(bx, y - 0.067, bz)
+        z.inner.add(cap2)
+        var plate = new C.M(new C.B(0.03, 0.05, 0.006), mat)
+        plate.position.set(x - ox * 0.004, y + 0.034, side * (z.depth * 0.5 + 0.003))
+        z.inner.add(plate)
+      })
+      return
+    }
     ys.forEach(function (y) {
       var m = new C.M(new C.B(0.018, z.sash.door ? 0.11 : 0.072, 0.012), mat)
       m.position.set(x, y, zz)
@@ -1578,6 +1625,8 @@
     IT: { inst: 'Posa in opera', incl: 'Incluso nel prezzo', excl: 'Non incluso nel prezzo', vat: 'IVA del paese dell’acquirente', spec: 'Sistemi di profili & dettagli prodotto', depth: 'Profondità', ch: 'Camere', seal: 'Sistema guarnizioni', gr: 'Spessori vetro', cls: 'Classe profilo', hw: 'Ferramenta', glass: 'Vetri utilizzati', thick: 'Spessore', g: 'Fattore g', lt: 'Trasmissione luminosa', rw: 'Isolamento acustico', pos: 'Pos.', brand: 'Marca' },
     RU: { inst: 'Монтаж', incl: 'Включено в цену', excl: 'Не включено в цену', vat: 'НДС страны покупателя', spec: 'Профильные системы и детали изделий', depth: 'Монтажная глубина', ch: 'Камеры', seal: 'Система уплотнения', gr: 'Толщина остекления', cls: 'Класс профиля', hw: 'Фурнитура', glass: 'Используемое остекление', thick: 'Толщина', g: 'Коэфф. g', lt: 'Светопропускание', rw: 'Звукоизоляция', pos: 'Поз.', brand: 'Бренд' },
     AR: { inst: 'التركيب', incl: 'مشمول في السعر', excl: 'غير مشمول في السعر', vat: 'ضريبة القيمة المضافة في بلد المشتري', spec: 'أنظمة البروفيل وتفاصيل المنتج', depth: 'عمق البروفيل', ch: 'الحجرات', seal: 'نظام الجوانات', gr: 'سماكات الزجاج', cls: 'فئة البروفيل', hw: 'الإكسسوارات', glass: 'الزجاج المستخدم', thick: 'السماكة', g: 'معامل g', lt: 'نفاذية الضوء', rw: 'العزل الصوتي', pos: 'بند', brand: 'العلامة' },
+    ES: { inst: 'Instalación', incl: 'Incluido en el precio', excl: 'No incluido en el precio', vat: 'IVA del país del comprador', spec: 'Sistemas de perfiles y detalles del producto', depth: 'Profundidad del perfil', ch: 'Cámaras', seal: 'Sistema de juntas', gr: 'Espesores de vidrio', cls: 'Clase de perfil', hw: 'Herrajes', glass: 'Vidrios utilizados', thick: 'Espesor', g: 'Factor g', lt: 'Transmisión luminosa', rw: 'Aislamiento acústico', pos: 'Pos.', brand: 'Marca' },
+    PT: { inst: 'Instalação', incl: 'Incluído no preço', excl: 'Não incluído no preço', vat: 'IVA do país do comprador', spec: 'Sistemas de perfis e detalhes do produto', depth: 'Profundidade do perfil', ch: 'Câmaras', seal: 'Sistema de vedação', gr: 'Espessuras de vidro', cls: 'Classe do perfil', hw: 'Ferragens', glass: 'Vidros utilizados', thick: 'Espessura', g: 'Fator g', lt: 'Transmissão luminosa', rw: 'Isolamento acústico', pos: 'Pos.', brand: 'Marca' },
   }
   function qt(lang) {
     return QT[String(lang || 'TR').toUpperCase()] || QT.EN
@@ -1633,6 +1682,8 @@
     IT: ['OFFERTA', 'PREZZI-UNITARI'],
     RU: ['ПРЕДЛОЖЕНИЕ', 'ЦЕНЫ-ЗА-ЕДИНИЦУ'],
     AR: ['عرض-سعر', 'أسعار-الوحدة'],
+    ES: ['PRESUPUESTO', 'PRECIOS-UNITARIOS'],
+    PT: ['ORÇAMENTO', 'PREÇOS-UNITÁRIOS'],
   }
   // Seri kısa kodu: marka + seri numarası (ADOPEN Pasifik 888 → ADOPEN888); numara yoksa seri adı
   function seriesCode(se, id) {
@@ -3659,6 +3710,13 @@
       else document.documentElement.removeAttribute('data-ozk-ro')
     }
   }
+  // Projeyi geri alınabilir (Ctrl+Z) değiştir: programın kendi düzenleme yolu; yoksa eski yükleme
+  function editPJ(fn) {
+    if (APP && APP.edit) return APP.edit(function (cur) {
+      return fn(cur)
+    })
+    PJ.load(fn(PJ.project))
+  }
   function bindApp(a) {
     var first = !APP
     var ld = a.load
@@ -3922,6 +3980,7 @@
       )
       m.querySelector('[data-x]').onclick = aiClose
       m.querySelector('[data-apply]').onclick = async function () {
+        if (roBlock()) return
         var nk = m.querySelector('[data-g]').value,
           from = m.querySelector('[data-from]').value,
           leaf = m.querySelector('[data-leaf]').checked,
@@ -3942,7 +4001,8 @@
         }
         var changed = 0
         await ensurePJ()
-        var cur = PJ.project
+        var __ap = function (cur) {
+        changed = 0
         var positions = (cur.positions || []).map(function (p) {
           var q = Object.assign({}, p)
           if (ok(p.glass)) {
@@ -3959,9 +4019,100 @@
             })
           return q
         })
-        PJ.load(Object.assign({}, cur, { positions: positions }))
+        return Object.assign({}, cur, { positions: positions })
+        }
+        __ap(PJ.project)
+        editPJ(__ap)
         aiClose()
         toast('Cam değiştirildi: ' + changed + ' poz → ' + ((G[nk] && G[nk].name) || nk))
+      }
+    })
+  }
+
+  // ---- Tüm projenin doğrama rengini tek seferde değiştir (kullanıcı isteği D4). Programın kendi kuralıyla aynı:
+  // iç + dış renk yazılır, aksesuar rengi "otomatik" ise renge göre (Beyaz / Gümüş Gri / Koyu Kahve) güncellenir. Fiyat hesabı programda.
+  function colorBulkOpen() {
+    var m0 = aiModal('<div class="ozk-ai-h"><b>🎨 Tüm Projenin Rengini Değiştir</b><button data-x>✕</button></div><p class="ozk-ai-p">Proje bilgileri yükleniyor…</p>')
+    m0.querySelector('[data-x]').onclick = aiClose
+    var back = APP ? null : currentTab()
+    ensurePJ().then(function () {
+      if (back) clickTab(back)
+      var cat = PJ.catalog || {},
+        pr = PJ.project
+      if (!pr || !cat.colors) return (m0.querySelector('.ozk-ai-p').textContent = 'Proje okunamadı, tekrar deneyin.')
+      var C = cat.colors
+      function nm(k) {
+        return (C[k] && C[k].name) || k
+      }
+      var count = {}
+      ;(pr.positions || []).forEach(function (p) {
+        var k = (p.color || 'WHITE') + '|' + (p.colorOutside || p.color || 'WHITE')
+        count[k] = (count[k] || 0) + (Math.max(1, p.qty) || 1)
+      })
+      var used = Object.keys(count)
+        .map(function (k) {
+          var a = k.split('|')
+          return '<li>İç ' + esc(nm(a[0])) + ' · Dış ' + esc(nm(a[1])) + ' — <b>' + count[k] + ' adet</b></li>'
+        })
+        .join('')
+      var p0 = (pr.positions || [])[0] || {}
+      var m = aiModal(
+        '<div class="ozk-ai-h"><b>🎨 Tüm Projenin Rengini Değiştir</b><button data-x>✕</button></div>' +
+          '<p class="ozk-ai-p">Projede şu an kullanılan renkler:</p><ul class="ozk-ai-used">' + used + '</ul>' +
+          '<label class="ozk-ai-lbl">İç renk<select data-in>' + opts(C, p0.color || 'WHITE') + '</select></label>' +
+          '<label class="ozk-ai-lbl">Dış renk<select data-out><option value="">İç renkle aynı</option>' + opts(C, p0.colorOutside && p0.colorOutside !== p0.color ? p0.colorOutside : '') + '</select></label>' +
+          '<label class="ozk-ai-lbl">Hangi pozlar<select data-from><option value="">Tüm pozlar</option>' +
+          Object.keys(count)
+            .map(function (k) {
+              var a = k.split('|')
+              return '<option value="' + esc(k) + '">Yalnızca: iç ' + esc(nm(a[0])) + ' · dış ' + esc(nm(a[1])) + '</option>'
+            })
+            .join('') +
+          '</select></label>' +
+          '<label class="ozk-ai-chk"><input type="checkbox" data-units checked> Birleşik pozların diğer birimlerini de değiştir</label>' +
+          '<label class="ozk-ai-chk"><input type="checkbox" data-extra> Karolaj ve sineklik rengini de dış renk yap</label>' +
+          '<p class="ozk-ai-p">Fiyatlar program tarafından renge göre yeniden hesaplanır. İşlem geri alınabilir (Ctrl+Z).</p>' +
+          '<div class="ozk-ai-f"><span data-msg></span><button class="ozk-ai-go" data-apply>Tüm projeye uygula</button></div>',
+      )
+      m.querySelector('[data-x]').onclick = aiClose
+      m.querySelector('[data-apply]').onclick = async function () {
+        if (roBlock()) return
+        var ci = m.querySelector('[data-in]').value,
+          co = m.querySelector('[data-out]').value || ci,
+          from = m.querySelector('[data-from]').value,
+          units = m.querySelector('[data-units]').checked,
+          extra = m.querySelector('[data-extra]').checked
+        var hw = OZKV.hwPreset ? OZKV.hwPreset(ci) : null
+        function paint(x) {
+          var y = Object.assign({}, x, { color: ci, colorOutside: co })
+          if (extra) {
+            if (x.muntin) y.muntin = Object.assign({}, x.muntin, { color: co })
+            if (x.flyscreen && typeof x.flyscreen === 'object') y.flyscreen = Object.assign({}, x.flyscreen, { color: co })
+          }
+          return y
+        }
+        var changed = 0
+        await ensurePJ()
+        var __ap = function (cur) {
+        changed = 0
+        var positions = (cur.positions || []).map(function (p) {
+          var k = (p.color || 'WHITE') + '|' + (p.colorOutside || p.color || 'WHITE')
+          if (from && k !== from) return p
+          if (p.color !== ci || (p.colorOutside || p.color) !== co) changed++
+          var q = paint(p)
+          if (hw && p.techSpecs && p.techSpecs.hardwareColorAuto) q.techSpecs = Object.assign({}, p.techSpecs, { hardwareColorPreset: hw })
+          if (units && Array.isArray(p.coupledUnits))
+            q.coupledUnits = p.coupledUnits.map(function (u) {
+              return u && (u.color || u.colorOutside) ? Object.assign({}, u, { color: ci, colorOutside: co }) : u
+            })
+          return q
+        })
+        return Object.assign({}, cur, { positions: positions })
+        }
+        __ap(PJ.project)
+        editPJ(__ap)
+        aiClose()
+        toast('Renk değiştirildi: ' + changed + ' poz → iç ' + nm(ci) + ' · dış ' + nm(co))
       }
     })
   }
@@ -5103,8 +5254,8 @@
   }
   // ===== Teklif metni: dil değişince katalogdan gelen Türkçe adlar da çevrilir =====
   // Yalnız teklif sayfasındaki (.print-sheet) yazı değişir; fiyat, ölçü, rakam ve kayıtlı veri değişmez.
-  // Sütunlar: TR | EN | DE | FR | NL | IT | RU | AR. Marka / model adları (Sinerji, Konfor, ACCADO…) çevrilmez.
-  var I18N_COLS = { EN: 1, DE: 2, FR: 3, NL: 4, IT: 5, RU: 6, AR: 7 }
+  // Sütunlar: TR | EN | DE | FR | NL | IT | RU | AR (| ES | PT — I18N_ESPT'ten). Marka / model adları (Sinerji, Konfor, ACCADO…) çevrilmez.
+  var I18N_COLS = { EN: 1, DE: 2, FR: 3, NL: 4, IT: 5, RU: 6, AR: 7, ES: 8, PT: 9 }
   var I18N_TERMS = [
     // --- profiller ---
     ['Kasa Profili', 'Frame Profile', 'Blendrahmenprofil', 'Profilé dormant', 'Kozijnprofiel', 'Profilo telaio', 'Профиль рамы', 'بروفيل الإطار'],
@@ -5353,7 +5504,291 @@
     ['Kıbrıs', 'Cyprus', 'Zypern', 'Chypre', 'Cyprus', 'Cipro', 'Кипр', 'قبرص'],
     ['Amerika', 'USA', 'USA', 'États-Unis', 'VS', 'USA', 'США', 'أمريكا'],
     ['Kanada', 'Canada', 'Kanada', 'Canada', 'Canada', 'Canada', 'Канада', 'كندا'],
+    // --- teklifte çevrilmeden kalan kelimeler (B6) ---
+    ['Çift Sürme', 'Double Sliding', 'Doppelschiebe', 'Double coulissant', 'Dubbel schuif', 'Doppio scorrevole', 'Двойная раздвижная', 'منزلق مزدوج', 'Corredera doble', 'De correr dupla'],
+    ['Çift', 'Double', 'Doppel', 'Double', 'Dubbel', 'Doppio', 'Двойной', 'مزدوج', 'Doble', 'Duplo'],
+    ['Hareketli', 'Movable', 'Beweglich', 'Mobile', 'Beweegbaar', 'Mobile', 'Подвижный', 'متحرك', 'Móvil', 'Móvel'],
+    ['Orta', 'Centre', 'Mitte', 'Centre', 'Midden', 'Centrale', 'Средний', 'وسط', 'Central', 'Central'],
+    ['Ray', 'Track', 'Laufschiene', 'Rail', 'Rail', 'Binario', 'Направляющая', 'سكة', 'Carril', 'Calha'],
+    ['Fransız', 'French', 'Französisch', 'Français', 'Frans', 'Francese', 'Французский', 'فرنسي', 'Francés', 'Francês'],
+    ['Kaldır-Sür', 'Lift & Slide', 'Hebe-Schiebe', 'Levant-coulissant', 'Hef-schuif', 'Alzante scorrevole', 'Подъёмно-раздвижная', 'رفع وانزلاق', 'Elevable corredera', 'Elevatória de correr'],
+    ['Isı Yalıtımlı', 'Thermally Insulated', 'Wärmegedämmt', 'Isolation thermique', 'Thermisch geïsoleerd', 'Isolato termicamente', 'Теплоизолированный', 'معزول حرارياً', 'Con aislamiento térmico', 'Com isolamento térmico'],
+    ['Isı', 'Thermal', 'Wärme', 'Thermique', 'Thermisch', 'Termico', 'Тепловой', 'حراري', 'Térmico', 'Térmico'],
+    ['Kenet', 'Interlock', 'Verriegelungsprofil', 'Chicane', 'Koppelprofiel', 'Profilo di riscontro', 'Замковый профиль', 'بروفيل تعشيق', 'Perfil de enganche', 'Perfil de encaixe'],
+    ['Levha', 'Sheet', 'Platte', 'Plaque', 'Plaat', 'Lastra', 'Лист', 'لوح', 'Placa', 'Placa'],
+    ['Yeni Nesil', 'New Generation', 'Neue Generation', 'Nouvelle génération', 'Nieuwe generatie', 'Nuova generazione', 'Новое поколение', 'جيل جديد', 'Nueva generación', 'Nova geração'],
+    ['Nokta', 'Point', 'Punkt', 'Points', 'Punts', 'Punti', 'Точечный', 'نقاط', 'Puntos', 'Pontos'],
+    ['Görüş', 'Sight Line', 'Ansichtsbreite', 'Ligne de vue', 'Zichtlijn', 'Linea di vista', 'Видимая ширина', 'خط الرؤية', 'Línea de visión', 'Linha de visão'],
+    ['Havuz Kol', 'Flush Pull', 'Griffmuschel', 'Poignée cuvette', 'Komgreep', 'Maniglia a incasso', 'Утопленная ручка', 'مقبض غائر', 'Manilla embutida', 'Puxador embutido'],
+    ['Havuz', 'Flush', 'Mulde', 'Cuvette', 'Kom', 'Incasso', 'Утопленный', 'غائر', 'Embutido', 'Embutido'],
+    ['Hemyüz', 'Flush', 'Flächenbündig', 'Affleurant', 'Vlak', 'Complanare', 'Вровень', 'مستوي', 'Enrasado', 'Nivelado'],
+    ['Kancalı Dilli', 'Hook-Bolt', 'Hakenriegel', 'Pêne crochet', 'Haakschoot', 'Scrocco a gancio', 'Крючковый ригель', 'لسان خطافي', 'Pestillo de gancho', 'Lingueta de gancho'],
+    ['Cam Çıtası', 'Glazing Bead', 'Glasleiste', 'Parclose', 'Glaslat', 'Fermavetro', 'Штапик', 'حلق الزجاج', 'Junquillo', 'Bite'],
+    ['Çıtası', 'Bead', 'Leiste', 'Parclose', 'Lat', 'Fermavetro', 'Штапик', 'حلق', 'Junquillo', 'Bite'],
+    ['İnce', 'Slim', 'Schmal', 'Fin', 'Smal', 'Sottile', 'Узкий', 'نحيف', 'Estrecho', 'Estreito'],
+    ['Şema', 'Scheme', 'Schema', 'Schéma', 'Schema', 'Schema', 'Схема', 'مخطط', 'Esquema', 'Esquema'],
+    ['Alman', 'German', 'Deutsch', 'Allemand', 'Duits', 'Tedesco', 'Немецкий', 'ألماني', 'Alemán', 'Alemão'],
+    ['Üstü Vasistas', 'Top Bottom Hung', 'Oberlicht Kipp', 'Imposte à soufflet', 'Bovenlicht kiep', 'Sopraluce a ribalta', 'Фрамуга откидная', 'نافذة علوية قلابة', 'Montante abatible', 'Bandeira basculante'],
+    ['Üstü', 'Top', 'Oberlicht', 'Imposte', 'Bovenlicht', 'Sopraluce', 'Верх', 'علوي', 'Superior', 'Superior'],
+    ['Dolgusu', 'Infill', 'Füllung', 'Remplissage', 'Vulling', 'Tamponamento', 'Заполнение', 'حشوة', 'Relleno', 'Enchimento'],
+    ['Birleşik', 'Coupled', 'Gekoppelt', 'Couplé', 'Gekoppeld', 'Accoppiato', 'Соединённый', 'مقترن', 'Acoplado', 'Acoplado'],
+    ['Yan', 'Side', 'Seiten', 'Latéral', 'Zij', 'Laterale', 'Боковой', 'جانبي', 'Lateral', 'Lateral'],
+    ['GIZLI', 'CONCEALED', 'VERDECKT', 'INVISIBLE', 'VERBORGEN', 'A SCOMPARSA', 'СКРЫТЫЙ', 'مخفي', 'OCULTO', 'OCULTO'],
+    ['Testere', 'Sawtooth', 'Sägezahn', 'Dents de scie', 'Zaagtand', 'Dente di sega', 'Пилообразный', 'منشاري', 'Diente de sierra', 'Dente de serra'],
+    ['Boru', 'Tube', 'Rohr', 'Tube', 'Buis', 'Tubo', 'Труба', 'أنبوب', 'Tubo', 'Tubo'],
+    ['Alüminyum Panel Kapı', 'Aluminium Panel Door', 'Aluminium-Paneeltür', 'Porte à panneau aluminium', 'Aluminium paneeldeur', 'Porta a pannello in alluminio', 'Алюминиевая панельная дверь', 'باب ألواح ألومنيوم', 'Puerta de panel de aluminio', 'Porta de painel em alumínio'],
+    ['Panel Kapı', 'Panel Door', 'Paneeltür', 'Porte à panneau', 'Paneeldeur', 'Porta a pannello', 'Панельная дверь', 'باب ألواح', 'Puerta de panel', 'Porta de painel'],
+    ['Kapı Kanat', 'Door Sash', 'Türflügel', 'Ouvrant de porte', 'Deurvleugel', 'Anta porta', 'Створка двери', 'ضلفة الباب', 'Hoja de puerta', 'Folha de porta'],
   ]
+  // İspanyolca / Portekizce sütunları: TR → [ES, PT]
+  var I18N_ESPT = {
+    'Kasa Profili': ['Perfil de marco', 'Perfil de aro'],
+    'Pervazlı Kasa': ['Marco de renovación', 'Aro de renovação'],
+    'Pencere Kanat Profili': ['Perfil de hoja de ventana', 'Perfil de folha de janela'],
+    'Pencere Kanat': ['Hoja de ventana', 'Folha de janela'],
+    'Kapı Kanat Profili': ['Perfil de hoja de puerta', 'Perfil de folha de porta'],
+    'Kanat Profili': ['Perfil de hoja', 'Perfil de folha'],
+    'Ortakayıt Profili': ['Perfil de montante', 'Perfil de montante'],
+    'Ortakayıt': ['Montante', 'Montante'],
+    'Orta Kayıt': ['Montante', 'Montante'],
+    'Çift Kanat Ara Profili': ['Perfil central de doble hoja', 'Perfil central de folha dupla'],
+    'Fugalı / Damlalıklı': ['Ranurado / Vierteaguas', 'Ranhurado / Pingadeira'],
+    'Profil Sistemi': ['Sistema de perfiles', 'Sistema de perfis'],
+    'Profile System': ['Sistema de perfiles', 'Sistema de perfis'],
+    'Profili': ['Perfil', 'Perfil'],
+    'Profil': ['Perfil', 'Perfil'],
+    'Odacık': ['Cámaras', 'Câmaras'],
+    'Kasa': ['Marco', 'Aro'],
+    'Kanadı': ['Hoja', 'Folha'],
+    'Kanat': ['Hoja', 'Folha'],
+    'Pervaz': ['Tapajuntas', 'Mata-juntas'],
+    'Çıtasız': ['Sin junquillo', 'Sem bite'],
+    'Çıtalar': ['Junquillos', 'Bites'],
+    'Çıta': ['Junquillo', 'Bite'],
+    'Conta': ['Junta', 'Vedante'],
+    'Takviye': ['Refuerzo', 'Reforço'],
+    'Çelik Galvanizli Sac': ['Acero galvanizado', 'Aço galvanizado'],
+    'Standart': ['Estándar', 'Standard'],
+    'Ağır': ['Pesado', 'Pesado'],
+    'Tek Kanat Çift Açılım': ['Una hoja oscilobatiente', 'Uma folha oscilobatente'],
+    'Tek Kanat Kapı': ['Puerta de una hoja', 'Porta de uma folha'],
+    'Çift Kanat': ['Doble hoja', 'Folha dupla'],
+    'Tek Kanat': ['Una hoja', 'Uma folha'],
+    'Çift Açılım': ['Oscilobatiente', 'Oscilobatente'],
+    'Tek Açılım': ['Practicable', 'Batente'],
+    'İçe Açılır': ['Apertura interior', 'Abertura interior'],
+    'Dışa Açılır': ['Apertura exterior', 'Abertura exterior'],
+    'İçe Açılım': ['Apertura interior', 'Abertura interior'],
+    'Dışa Açılım': ['Apertura exterior', 'Abertura exterior'],
+    'Vasistas': ['Abatible', 'Basculante'],
+    'Kaldır Sür': ['Elevable corredera', 'Elevatória de correr'],
+    'Kaldırma': ['Elevación', 'Elevação'],
+    'Sürme': ['Corredera', 'De correr'],
+    'Sabit': ['Fijo', 'Fixo'],
+    'Birleşik Doğrama': ['Unidad acoplada', 'Unidade acoplada'],
+    'Kompozit Doğrama': ['Unidad compuesta', 'Unidade composta'],
+    'Birleşik Poz': ['Posición acoplada', 'Posição acoplada'],
+    'Birleştirme': ['Acoplamiento', 'Acoplamento'],
+    'Doğrama': ['Carpintería', 'Caixilharia'],
+    'Birimli': ['Unidad', 'Unidade'],
+    'Birim': ['Unidades', 'Unidades'],
+    'Bölmeli': ['Sección', 'Secção'],
+    'Pencere': ['Ventana', 'Janela'],
+    'Kapısı': ['Puerta', 'Porta'],
+    'Kapı': ['Puerta', 'Porta'],
+    'Balkon': ['Balcón', 'Varanda'],
+    'Bitişik': ['Contiguo', 'Adjacente'],
+    'Salon': ['Salón', 'Sala'],
+    'Mutfak': ['Cocina', 'Cozinha'],
+    'Banyo': ['Baño', 'Casa de banho'],
+    'Yatak Odası': ['Dormitorio', 'Quarto'],
+    'Oda': ['Habitación', 'Divisão'],
+    'Giriş': ['Entrada', 'Entrada'],
+    'Merdiven': ['Escalera', 'Escada'],
+    'Köşe': ['Esquina', 'Canto'],
+    'Erker': ['Mirador', 'Bow window'],
+    'Eşik Altı Özel Yükseltme': ['Suplemento especial bajo umbral', 'Alteamento especial sob soleira'],
+    'Eşik Altı Yükseltme': ['Suplemento bajo umbral', 'Alteamento sob soleira'],
+    'Düşük Eşik': ['Umbral bajo', 'Soleira rebaixada'],
+    'Eşik': ['Umbral', 'Soleira'],
+    'Yükseltme': ['Suplemento', 'Alteamento'],
+    'Denizlik': ['Vierteaguas', 'Peitoril'],
+    'Genleşme': ['Dilatación', 'Dilatação'],
+    'Bağlantı': ['Conexión', 'Ligação'],
+    'Statik': ['Estático', 'Estático'],
+    'Alüminyum': ['Aluminio', 'Alumínio'],
+    'Monoblok Kutu': ['Cajón monobloc', 'Caixa monobloco'],
+    'Monoblok Panjur': ['Persiana monobloc', 'Estore monobloco'],
+    'Monoblok': ['Monobloc', 'Monobloco'],
+    'EPS Köpük Yalıtımlı': ['Aislado con espuma EPS', 'Isolado com espuma EPS'],
+    'Yalıtımlı': ['Aislado', 'Isolado'],
+    'Panjur': ['Persiana enrollable', 'Estore de enrolar'],
+    'Lento': ['Dintel', 'Padieira'],
+    'Kutu': ['Cajón', 'Caixa'],
+    'Lamel': ['Lama', 'Lâmina'],
+    'Dikme': ['Guía', 'Guia'],
+    'Motorlu': ['Motorizado', 'Motorizado'],
+    'Manuel': ['Manual', 'Manual'],
+    'Jaluzili': ['Con lamas', 'Com lâminas'],
+    'Jaluzi': ['Veneciana', 'Estore veneziano'],
+    'Plise Sürme Sineklik': ['Mosquitera plisada corredera', 'Rede mosquiteira plissada de correr'],
+    'Pileli Sineklik': ['Mosquitera plisada', 'Rede mosquiteira plissada'],
+    'Sineklik': ['Mosquitera', 'Rede mosquiteira'],
+    'Plise': ['Plisada', 'Plissada'],
+    'İmalat Ölçüsü': ['Medida de fabricación', 'Medida de fabrico'],
+    'Net Tül': ['Malla neta', 'Malha líquida'],
+    'Tül': ['Malla', 'Malha'],
+    'Fırça': ['Cepillo', 'Escova'],
+    'Sıcak Kenar': ['Intercalario warm edge', 'Espaçador warm edge'],
+    'Karolaj': ['Cuarterones', 'Quadrículas'],
+    'Isıcam': ['Doble acristalamiento', 'Vidro duplo'],
+    'Düzcam': ['Vidrio float', 'Vidro float'],
+    'Buzlu': ['Mate', 'Fosco'],
+    'Lamine': ['Laminado', 'Laminado'],
+    'Temperli': ['Templado', 'Temperado'],
+    'Temper': ['Templado', 'Temperado'],
+    'Reflekte': ['Reflectante', 'Refletor'],
+    'Akustik': ['Acústico', 'Acústico'],
+    'Güvenlikli': ['De seguridad', 'De segurança'],
+    'Güvenlik': ['Seguridad', 'Segurança'],
+    'Üçlü': ['Triple', 'Triplo'],
+    'İkili': ['Doble', 'Duplo'],
+    'Camlar': ['Acristalamiento', 'Envidraçado'],
+    'Cam': ['Vidrio', 'Vidro'],
+    'Dolgu': ['Relleno', 'Enchimento'],
+    'Sandviç Panel': ['Panel sándwich', 'Painel sanduíche'],
+    'PVC Lambri': ['Revestimiento de PVC', 'Lambrim em PVC'],
+    'Lambri': ['Revestimiento', 'Lambrim'],
+    'Paneli': ['Panel', 'Painel'],
+    'Renkli': ['Tintado', 'Colorido'],
+    'Kol Yüksekliği (Alttan)': ['Altura de manilla (desde abajo)', 'Altura do puxador (desde baixo)'],
+    'Basma Kol': ['Manilla', 'Puxador de alavanca'],
+    'Kollu': ['con manilla', 'com puxador'],
+    'Kol': ['Manilla', 'Puxador'],
+    'Menteşeli': ['Con bisagras', 'Com dobradiças'],
+    'Menteşe': ['Bisagra', 'Dobradiça'],
+    'Kilitli': ['Con cerradura', 'Com fechadura'],
+    'Kilitsiz': ['Sin cerradura', 'Sem fechadura'],
+    'Kilidi': ['Cerradura', 'Fechadura'],
+    'Kilit': ['Cerradura', 'Fechadura'],
+    'Kilitleme': ['Cierre', 'Fecho'],
+    'Levyeli': ['con pasador', 'com ferrolho'],
+    'Levye': ['Pasador', 'Ferrolho'],
+    'İspanyoletli': ['Españoleta', 'Espanholeta'],
+    'Aksesuarı': ['Accesorio', 'Acessório'],
+    'Aksesuar': ['Accesorios', 'Acessórios'],
+    'Donanım': ['Herrajes', 'Ferragens'],
+    'Seti': ['Juego', 'Conjunto'],
+    'Takım': ['Juego', 'Conjunto'],
+    'Yerli': ['Nacional', 'Nacional'],
+    'İthal': ['Importado', 'Importado'],
+    'Basit': ['Básico', 'Básico'],
+    'Otomatik': ['Automático', 'Automático'],
+    'Pistonlu': ['con amortiguador', 'com amortecedor'],
+    'Gizli': ['Oculto', 'Oculto'],
+    'Mikro Havalandırma': ['Microventilación', 'Microventilação'],
+    'Havalandırmalı': ['Ventilado', 'Ventilado'],
+    'Dekoratif': ['Decorativo', 'Decorativo'],
+    'Sistemi': ['Sistema', 'Sistema'],
+    'Sistem': ['Sistema', 'Sistema'],
+    'Özel': ['Especial', 'Especial'],
+    'Opsiyonu': ['Opción', 'Opção'],
+    'Toplam': ['Total', 'Total'],
+    'Renk': ['Color', 'Cor'],
+    'Sağ': ['Derecha', 'Direita'],
+    'Sol': ['Izquierda', 'Esquerda'],
+    'Üst': ['Superior', 'Superior'],
+    'Alt': ['Inferior', 'Inferior'],
+    'Yatay': ['Horizontal', 'Horizontal'],
+    'Dikey': ['Vertical', 'Vertical'],
+    'İç': ['Interior', 'Interior'],
+    'Dış': ['Exterior', 'Exterior'],
+    'Ve': ['y', 'e'],
+    've': ['y', 'e'],
+    'ile': ['con', 'com'],
+    'Hareli Antrasit': ['Antracita texturizado', 'Antracite texturado'],
+    'Hareli': ['Texturizado', 'Texturado'],
+    'Antrasit': ['Antracita', 'Antracite'],
+    'Altın Meşe': ['Roble dorado', 'Carvalho dourado'],
+    'Koyu Kahve': ['Marrón oscuro', 'Castanho escuro'],
+    'Gümüş Gri': ['Gris plata', 'Cinza prata'],
+    'Beyaz': ['Blanco', 'Branco'],
+    'Siyah': ['Negro', 'Preto'],
+    'Grisi': ['Gris', 'Cinza'],
+    'Gri': ['Gris', 'Cinza'],
+    'Kahve': ['Marrón', 'Castanho'],
+    'Krem': ['Crema', 'Creme'],
+    'Yeşil': ['Verde', 'Verde'],
+    'Kırmızı': ['Rojo', 'Vermelho'],
+    'Mavi': ['Azul', 'Azul'],
+    'Meşesi': ['Roble', 'Carvalho'],
+    'Meşe': ['Roble', 'Carvalho'],
+    'Ceviz': ['Nogal', 'Nogueira'],
+    'Maun': ['Caoba', 'Mogno'],
+    'Fındık': ['Avellana', 'Avelã'],
+    'Kiraz': ['Cerezo', 'Cerejeira'],
+    'Dişbudak': ['Fresno', 'Freixo'],
+    'Zencefil': ['Jengibre', 'Gengibre'],
+    'Bazalt': ['Basalto', 'Basalto'],
+    'Kuvars': ['Cuarzo', 'Quartzo'],
+    'Bakır': ['Cobre', 'Cobre'],
+    'Platin': ['Platino', 'Platina'],
+    'Vizon': ['Visón', 'Vison'],
+    'Arduvaz': ['Pizarra', 'Ardósia'],
+    'Kristal': ['Cristal', 'Cristal'],
+    'Metalik': ['Metalizado', 'Metalizado'],
+    'Parlak': ['Brillo', 'Brilhante'],
+    'Mat': ['Mate', 'Mate'],
+    'Ahşap': ['Madera', 'Madeira'],
+    'Doğal': ['Natural', 'Natural'],
+    'Rustik': ['Rústico', 'Rústico'],
+    'Antik': ['Antiguo', 'Antigo'],
+    'Eskitilmiş': ['Envejecido', 'Envelhecido'],
+    'Yanmış': ['Quemado', 'Queimado'],
+    'Akdeniz': ['Mediterráneo', 'Mediterrâneo'],
+    'Koyu': ['Oscuro', 'Escuro'],
+    'Açık': ['Claro', 'Claro'],
+    'Belçika': ['Bélgica', 'Bélgica'],
+    'Almanya': ['Alemania', 'Alemanha'],
+    'Hollanda': ['Países Bajos', 'Países Baixos'],
+    'Fransa': ['Francia', 'França'],
+    'İtalya': ['Italia', 'Itália'],
+    'İspanya': ['España', 'Espanha'],
+    'İngiltere': ['Reino Unido', 'Reino Unido'],
+    'İrlanda': ['Irlanda', 'Irlanda'],
+    'Avusturya': ['Austria', 'Áustria'],
+    'İsviçre': ['Suiza', 'Suíça'],
+    'Lüksemburg': ['Luxemburgo', 'Luxemburgo'],
+    'Danimarka': ['Dinamarca', 'Dinamarca'],
+    'İsveç': ['Suecia', 'Suécia'],
+    'Norveç': ['Noruega', 'Noruega'],
+    'Polonya': ['Polonia', 'Polónia'],
+    'Romanya': ['Rumanía', 'Roménia'],
+    'Bulgaristan': ['Bulgaria', 'Bulgária'],
+    'Yunanistan': ['Grecia', 'Grécia'],
+    'Gürcistan': ['Georgia', 'Geórgia'],
+    'Azerbaycan': ['Azerbaiyán', 'Azerbaijão'],
+    'Rusya': ['Rusia', 'Rússia'],
+    'Ukrayna': ['Ucrania', 'Ucrânia'],
+    'Kazakistan': ['Kazajistán', 'Cazaquistão'],
+    'Irak': ['Irak', 'Iraque'],
+    'Kuveyt': ['Kuwait', 'Kuwait'],
+    'Katar': ['Catar', 'Catar'],
+    'Suudi Arabistan': ['Arabia Saudí', 'Arábia Saudita'],
+    'Birleşik Arap Emirlikleri': ['Emiratos Árabes Unidos', 'Emirados Árabes Unidos'],
+    'Lübnan': ['Líbano', 'Líbano'],
+    'Ürdün': ['Jordania', 'Jordânia'],
+    'Kıbrıs': ['Chipre', 'Chipre'],
+    'Amerika': ['EE. UU.', 'EUA'],
+    'Kanada': ['Canadá', 'Canadá'],
+  }
+  I18N_TERMS.forEach(function (t) {
+    var x = t.length < 10 && I18N_ESPT[t[0]]
+    if (x) {
+      t[8] = x[0]
+      t[9] = x[1]
+    }
+  })
   var I18N_RX = {} // dil → { rx, map }
   function i18nPrep(lang) {
     if (I18N_RX[lang]) return I18N_RX[lang]
@@ -5380,7 +5815,7 @@
     } catch (e) {
       return null
     }
-    var pcs = { EN: 'pcs', DE: 'Stk.', FR: 'pcs', NL: 'st.', IT: 'pz', RU: 'шт.', AR: 'قطعة' }[lang]
+    var pcs = { EN: 'pcs', DE: 'Stk.', FR: 'pcs', NL: 'st.', IT: 'pz', RU: 'шт.', AR: 'قطعة', ES: 'uds.', PT: 'un.' }[lang]
     I18N_RX[lang] = { rx: rx, map: map, pcs: pcs }
     return I18N_RX[lang]
   }
@@ -5403,9 +5838,247 @@
     }
   }
   // Firma unvanı, adres, banka ve müşterinin kendi firma adı çevrilmez (resmî adlar)
-  var I18N_SKIP = /ÖZKANOĞLU|ÖzkanoĞlu|Özkanoğlu|Mah\.|Sok\.|Şubesi|BANKASI|Bankası|IBAN|A\.Ş\.|LTD/
+  var I18N_SKIP = /^\s*ÖZKANOĞLU\s*$|Mah\.|Sok\.|Şubesi|BANKASI|Bankası|IBAN|A\.Ş\.|LTD|ŞTİ/
   var i18nBusy = false
   var I18N_ORIG = typeof WeakMap === 'function' ? new WeakMap() : { get: function () {}, set: function () {}, delete: function () {} }
+  /* ===== Kat sınıflandırma (Furkan / kullanıcı: "Giriş, 2. kat, çatı… teklifte de kat kat incelensin; her dilde")
+     Poz alanı `floor`: kod (B bodrum, Z giriş/zemin, A asma, 1..n, C çatı, T teras) ya da serbest yazı.
+     Yalnız gruplama / başlık; fiyat ve hesap değişmez. */
+  var FLOOR_L = {
+    // dil: [Bodrum, Giriş(Zemin), Asma, Çatı, Teras, Kat özeti, Kat, Poz, Adet, Katsız]
+    TR: ['Bodrum Kat', 'Giriş Kat (Zemin)', 'Asma Kat', 'Çatı Katı', 'Teras', 'Kat özeti', 'Kat', 'Poz', 'Adet', 'Kat belirtilmemiş'],
+    EN: ['Basement', 'Ground Floor', 'Mezzanine', 'Attic', 'Terrace', 'Summary by floor', 'Floor', 'Pos.', 'Qty', 'Unassigned'],
+    DE: ['Untergeschoss', 'Erdgeschoss', 'Zwischengeschoss', 'Dachgeschoss', 'Terrasse', 'Übersicht nach Geschoss', 'Geschoss', 'Pos.', 'Stück', 'Ohne Geschoss'],
+    FR: ['Sous-sol', 'Rez-de-chaussée', 'Mezzanine', 'Combles', 'Terrasse', 'Récapitulatif par étage', 'Étage', 'Pos.', 'Qté', 'Sans étage'],
+    NL: ['Kelder', 'Begane grond', 'Tussenverdieping', 'Zolder', 'Terras', 'Overzicht per verdieping', 'Verdieping', 'Pos.', 'Aantal', 'Zonder verdieping'],
+    IT: ['Seminterrato', 'Piano terra', 'Soppalco', 'Sottotetto', 'Terrazza', 'Riepilogo per piano', 'Piano', 'Pos.', 'Q.tà', 'Senza piano'],
+    RU: ['Подвал', 'Первый этаж', 'Антресоль', 'Мансарда', 'Терраса', 'Сводка по этажам', 'Этаж', 'Поз.', 'Кол-во', 'Без этажа'],
+    AR: ['القبو', 'الطابق الأرضي', 'الميزانين', 'العلية', 'التراس', 'ملخص حسب الطابق', 'الطابق', 'بند', 'الكمية', 'بدون طابق'],
+    ES: ['Sótano', 'Planta baja', 'Entreplanta', 'Ático', 'Terraza', 'Resumen por planta', 'Planta', 'Pos.', 'Cant.', 'Sin planta'],
+    PT: ['Cave', 'Rés-do-chão', 'Mezanino', 'Sótão', 'Terraço', 'Resumo por piso', 'Piso', 'Pos.', 'Qtd.', 'Sem piso'],
+  }
+  var FLOOR_CODES = ['B', 'Z', 'A', 'C', 'T']
+  function floorN(n, lang) {
+    switch (lang) {
+      case 'EN':
+        var s = n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th'
+        return n + s + ' Floor'
+      case 'DE':
+        return n + '. Obergeschoss'
+      case 'FR':
+        return n === 1 ? '1er étage' : n + 'e étage'
+      case 'NL':
+        return n + 'e verdieping'
+      case 'IT':
+        return n + '° piano'
+      case 'RU':
+        return n + 1 + '-й этаж' // Rusya'da zemin kat 1. kattır
+      case 'AR':
+        return 'الطابق ' + n
+      case 'ES':
+        return 'Planta ' + n
+      case 'PT':
+        return n + '.º andar'
+      default:
+        return n + '. Kat'
+    }
+  }
+  // Serbest yazıyı mümkünse koda çevir ("2. kat" → 2, "çatı katı" → C)
+  function floorParse(t) {
+    var s = String(t || '').trim()
+    if (!s) return ''
+    var l = s.toLocaleLowerCase('tr')
+    var m = l.match(/^(\d{1,2})\s*\.?\s*(kat|katı)?$/)
+    if (m && +m[1] > 0) return String(+m[1])
+    if (/^bodrum/.test(l)) return 'B'
+    if (/^(zemin|giriş|giris)/.test(l)) return 'Z'
+    if (/^asma/.test(l)) return 'A'
+    if (/^çatı|^cati/.test(l)) return 'C'
+    if (/^teras/.test(l)) return 'T'
+    return s
+  }
+  function floorName(f, lang) {
+    f = String(f || '')
+    if (!f) return ''
+    var L = FLOOR_L[lang] || FLOOR_L.EN
+    var i = FLOOR_CODES.indexOf(f)
+    if (i >= 0) return L[i]
+    if (/^\d{1,2}$/.test(f)) return floorN(+f, FLOOR_L[lang] ? lang : 'EN')
+    if (lang === 'TR') return f
+    var P = i18nPrep(lang)
+    return P ? i18nText(f, P) : f
+  }
+  function floorRank(f) {
+    f = String(f || '')
+    if (!f) return 1e4
+    if (f === 'B') return -2
+    if (f === 'Z') return 0
+    if (f === 'A') return 0.5
+    if (/^\d{1,2}$/.test(f)) return +f
+    if (f === 'C') return 1000
+    if (f === 'T') return 1001
+    return 2000
+  }
+  function floorUI(n, w, Vt) {
+    try {
+      var cur = String((w && w.floor) || '')
+      var opts = [['', '— Kat seçilmedi —'], ['B', 'Bodrum Kat'], ['Z', 'Giriş Kat (Zemin)'], ['A', 'Asma Kat']]
+      for (var k = 1; k <= 12; k++) opts.push([String(k), k + '. Kat'])
+      opts.push(['C', 'Çatı Katı'], ['T', 'Teras'])
+      var known = opts.some(function (o) {
+        return o[0] === cur
+      })
+      if (cur && !known) opts.push([cur, cur])
+      opts.push(['~', '✎ Diğer (yaz)…'])
+      return n.jsxs(
+        'div',
+        {
+          className: 'ozk-floor-row',
+          children: [
+            n.jsx('label', { className: 'text-[11px] text-ink-400', children: '🏢 Kat' }),
+            n.jsx('select', {
+              value: cur,
+              className: 'h-8 w-full rounded-lg border border-ink-700 bg-ink-900 px-2 text-xs text-white outline-none focus:border-brand-400',
+              title: 'Pozun bulunduğu kat — teklifte kat kat gruplanır',
+              onChange: function (e) {
+                var v = e.target.value
+                if (v === '~') {
+                  var t = window.prompt('Kat adı (ör. 2. Kat, Çatı Katı, Blok A - Zemin):', known ? '' : cur)
+                  if (t == null) return
+                  v = floorParse(t)
+                }
+                Vt({ floor: v || void 0 })
+              },
+              children: opts.map(function (o) {
+                return n.jsx('option', { value: o[0], children: o[1] }, o[0] || '-')
+              }),
+            }),
+          ],
+        },
+        'ozk-floor',
+      )
+    } catch (e) {
+      return null
+    }
+  }
+  function floorBadge(n, P) {
+    try {
+      if (!P || !P.floor) return null
+      return n.jsx('span', { className: 'ozk-floor-tag', children: floorName(P.floor, 'TR') }, 'ozk-fl')
+    } catch (e) {
+      return null
+    }
+  }
+  function floorSort() {
+    if (roBlock()) return
+    var __ap = function (cur) {
+      var ps = (cur.positions || []).map(function (p, i) {
+        return { p: p, i: i }
+      })
+      ps.sort(function (a, b) {
+        return floorRank(a.p.floor) - floorRank(b.p.floor) || (floorRank(a.p.floor) === 2000 ? String(a.p.floor).localeCompare(String(b.p.floor), 'tr') : 0) || a.i - b.i
+      })
+      return Object.assign({}, cur, {
+        positions: ps.map(function (x) {
+          return x.p
+        }),
+      })
+    }
+    var pr = (APP && APP.getProject()) || PJ.project
+    if (!pr || !(pr.positions || []).some(function (p) { return p.floor })) {
+      toast('Önce pozlara kat seçin (Çizim › Poz Kodu üstündeki 🏢 Kat)')
+      return
+    }
+    editPJ(__ap)
+    toast('Pozlar kata göre sıralandı (geri almak için Ctrl+Z)')
+  }
+  // Teklif: kat değişen her pozun önüne kat başlığı + başta kat özeti (yalnız en az bir pozda kat varsa)
+  function floorDecorate(sh, lang) {
+    try {
+      var pr = APP && APP.getProject()
+      var pos = (pr && pr.positions) || []
+      var has = pos.some(function (p) {
+        return p && p.floor
+      })
+      var blocks = Array.prototype.slice.call(sh.querySelectorAll('.space-y-4 > .print-avoid-break'))
+      var box = blocks[0] && blocks[0].parentElement
+      var old = sh.querySelectorAll('[data-ozk-floor]')
+      if (!has || !box || blocks.length !== pos.length) {
+        for (var i = 0; i < old.length; i++) old[i].remove()
+        return
+      }
+      var L = FLOOR_L[lang] || FLOOR_L.EN
+      var nm = function (f) {
+        return f ? floorName(f, lang) : L[9]
+      }
+      var labels = pos.map(function (p, i) {
+        var f = String(p.floor || '')
+        return i === 0 || f !== String(pos[i - 1].floor || '') ? nm(f) : ''
+      })
+      // kat özeti (ilk görünme sırasıyla)
+      var sum = [],
+        idx = {}
+      pos.forEach(function (p) {
+        var f = String(p.floor || '')
+        var q = Math.max(1, parseInt(p.qty, 10) || 1)
+        if (!(f in idx)) {
+          idx[f] = sum.length
+          sum.push({ f: f, n: 0, q: 0, m2: 0 })
+        }
+        var r = sum[idx[f]]
+        r.n++
+        r.q += q
+        r.m2 += ((+p.width || 0) * (+p.height || 0) * q) / 1e6
+      })
+      var dec = lang === 'TR' || lang === 'DE' || lang === 'NL' || lang === 'IT' || lang === 'ES' || lang === 'PT' || lang === 'FR' || lang === 'RU' ? ',' : '.'
+      var key = lang + '|' + labels.join('¦') + '|' + sum.map(function (r) { return r.f + ':' + r.n + ':' + r.q + ':' + r.m2.toFixed(2) }).join(';')
+      var ok = box.getAttribute('data-ozk-fk') === key
+      if (ok) {
+        // başlıklar yerinde mi?
+        for (var j = 0; j < blocks.length && ok; j++) {
+          var pv = blocks[j].previousElementSibling
+          var isH = pv && pv.hasAttribute('data-ozk-floor')
+          if (!!labels[j] !== !!isH) ok = false
+        }
+        if (ok && !sh.querySelector('.ozk-floor-sum')) ok = false
+      }
+      if (ok) return
+      for (var k = 0; k < old.length; k++) old[k].remove()
+      blocks.forEach(function (b, j) {
+        if (!labels[j]) return
+        var h = document.createElement('div')
+        h.setAttribute('data-ozk-floor', '1')
+        h.className = 'ozk-floor-h'
+        h.textContent = labels[j]
+        box.insertBefore(h, b)
+      })
+      var t = document.createElement('div')
+      t.id = 'ozk-floor-sum'
+      t.setAttribute('data-ozk-floor', '1')
+      t.className = 'ozk-floor-sum print-avoid-break'
+      var row = function (c, tag) {
+        return '<tr>' + c.map(function (x, i) { return '<' + tag + (i ? ' class="n"' : '') + '>' + esc(x) + '</' + tag + '>' }).join('') + '</tr>'
+      }
+      var tq = 0,
+        tm = 0,
+        tn = 0
+      t.innerHTML =
+        '<div class="ozk-floor-sum-h">' + esc(L[5]) + '</div><table>' +
+        row([L[6], L[7], L[8], 'm²'], 'th') +
+        sum
+          .map(function (r) {
+            tq += r.q
+            tm += r.m2
+            tn += r.n
+            return row([nm(r.f), String(r.n), String(r.q), r.m2.toFixed(2).replace('.', dec)], 'td')
+          })
+          .join('') +
+        '<tr class="t"><td>Σ</td><td class="n">' + tn + '</td><td class="n">' + tq + '</td><td class="n">' + tm.toFixed(2).replace('.', dec) + '</td></tr></table>'
+      box.parentNode.insertBefore(t, box)
+      box.setAttribute('data-ozk-fk', key)
+    } catch (e) {}
+  }
+  var Q_NAME_PRICE = /\s*\(\s*[\d.,]+\s*(?:€|\$|₺|£|₽|EUR|USD|TRY|TL|GBP|CHF|RUB)\s*\)/g
   function i18nApply() {
     if (i18nBusy) return
     var lang = quoteLang()
@@ -5416,6 +6089,7 @@
       for (var i = 0; i < sheets.length; i++) {
         var sh = sheets[i]
         qSimplify(sh)
+        floorDecorate(sh, lang)
         var want = lang.toLowerCase()
         if (sh.getAttribute('lang') !== want) sh.setAttribute('lang', want) // büyük harf başlıklar dile göre (PROFILE, İ değil)
         var P = lang === 'TR' ? null : i18nPrep(lang)
@@ -5430,22 +6104,21 @@
           // aslı saklanır: dil geri değişince (ör. TR) çevrilmiş yazı kalmasın
           var rec = I18N_ORIG.get(nd)
           var s = rec && nd.nodeValue === rec.out ? rec.orig : nd.nodeValue
-          if (!P) {
-            if (rec && nd.nodeValue !== s) nd.nodeValue = s
-            if (rec) I18N_ORIG.delete(nd)
-            continue
-          }
-          if (!s || s.length < 2 || I18N_SKIP.test(s)) continue
+          if (!s || s.length < 2) continue
+          if (nd.parentNode && nd.parentNode.closest && nd.parentNode.closest('[data-ozk-floor]')) continue // kat başlıkları zaten teklif dilinde
+          // katalogda adının içinde fiyat yazan aksesuarlar ("… PİSTONLU (2.000 €)") müşteri teklifinde fiyatsız görünür
+          var s0 = s.indexOf('(') >= 0 ? s.replace(Q_NAME_PRICE, '') : s
           var t
-          if (cust && s.indexOf(cust) >= 0) {
+          if (!P || I18N_SKIP.test(s0)) t = s0
+          else if (cust && s0.indexOf(cust) >= 0) {
             // müşteri firma adı aynen kalır, gerisi (ülke vb.) çevrilir
-            t = s
+            t = s0
               .split(cust)
               .map(function (part) {
                 return i18nText(part, P)
               })
               .join(cust)
-          } else t = i18nText(s, P)
+          } else t = i18nText(s0, P)
           if (t !== s) {
             I18N_ORIG.set(nd, { orig: s, out: t })
             if (nd.nodeValue !== t) nd.nodeValue = t
@@ -5940,7 +6613,9 @@
       '<div class="ozk-tools">' +
         '<button data-t="series">🧱 Profil sistemi değiştir / varyant ekle</button>' +
         '<button data-t="glass">🪟 Tüm camları değiştir</button>' +
-        '<button data-t="color">🎨 Renk ekle</button>' +
+        '<button data-t="pcolor">🎨 Tüm projenin rengini değiştir</button>' +
+        '<button data-t="floor">🏢 Pozları kata göre sırala</button>' +
+        '<button data-t="color">➕ Kataloğa renk ekle</button>' +
         (g ? '<button data-t="delvar">⋯ Varyantları yönet</button>' : '') +
         '</div>',
       function (p) {
@@ -5952,6 +6627,8 @@
           closePop()
           if (t === 'series') seriesBulkOpen()
           else if (t === 'glass') glassBulkOpen()
+          else if (t === 'pcolor') colorBulkOpen()
+          else if (t === 'floor') floorSort()
           else if (t === 'color') colorPop()
           else if (t === 'delvar') variantManage()
         })
@@ -6681,9 +7358,58 @@
       return false
     }
   }
+  // 3D Volkswagen: ilk %25'te kanat hafif devrilip odaya doğru paralel çıkar, kalanında menteşe tarafına (2D oku yönünde) kayar
+  function psk3d(j, O) {
+    try {
+      var a = Math.min(1, O / 0.25)
+      var b = Math.max(0, (O - 0.25) / 0.75)
+      var dir = j.pskDir || (j.hinge === 'left' ? -1 : 1)
+      j.pivot.rotation.y = 0
+      j.pivot.rotation.x = a * (Math.PI / 90)
+      j.pivot.position.set(j.baseX + dir * (j.pskW || 0.6) * 0.85 * b, j.baseY, j.baseZ + a * 0.07)
+    } catch (e) {}
+  }
+  // Karolaj rengi (3D ve teklif): katalog rengi; bilinmiyorsa eski davranış (doğrama rengi)
+  function muntinHex(pos, fb) {
+    try {
+      var c = pos && pos.muntin && pos.muntin.color
+      var cat = APP && APP.getCatalog()
+      var o = c && cat && cat.colors ? cat.colors[c] : null
+      return (o && o.fill) || fb
+    } catch (e) {
+      return fb
+    }
+  }
+  function colorName(key) {
+    try {
+      var cat = APP && APP.getCatalog()
+      var o = key && cat && cat.colors ? cat.colors[key] : null
+      return o ? ', ' + (o.name || key) : key ? ', ' + key : ''
+    } catch (e) {
+      return ''
+    }
+  }
   // Paralel sürme oku: alt bölümde, kol tarafından menteşe tarafına doğru
-  function pskArrow(sash, x, y, w, h) {
-    var toLeft = sash.hinge === 'left'
+  // Volkswagen kanat yanındaki sabit bölmenin önüne kayar: kasanın sağ yarısındaysa sola, sol yarısındaysa sağa
+  function pskDir(sash, geo) {
+    try {
+      var L = (geo && geo.leaves) || []
+      var x0 = Infinity,
+        x1 = -Infinity
+      L.forEach(function (l) {
+        if (!l.rect) return
+        x0 = Math.min(x0, l.rect.x)
+        x1 = Math.max(x1, l.rect.x + l.rect.w)
+      })
+      if (L.length > 1 && sash.rect && x1 > x0) {
+        var c = sash.rect.x + sash.rect.w / 2
+        if (Math.abs(c - (x0 + x1) / 2) > 1) return c > (x0 + x1) / 2 ? -1 : 1
+      }
+    } catch (e) {}
+    return sash.hinge === 'left' ? -1 : 1
+  }
+  function pskArrow(sash, x, y, w, h, geo) {
+    var toLeft = geo ? pskDir(sash, geo) < 0 : sash.hinge === 'left'
     var yy = y + h * 0.8
     return toLeft ? 'M ' + (x + w * 0.72) + ' ' + yy + ' L ' + (x + w * 0.28) + ' ' + yy : 'M ' + (x + w * 0.28) + ' ' + yy + ' L ' + (x + w * 0.72) + ' ' + yy
   }
@@ -6736,14 +7462,41 @@
       }
     } catch (e) {}
   }
+  // 3D basit sürme: aynı bölmedeki iki sürme kanadından biri sabit raydaysa (slideDir 0) ama kolu varsa (active) ikisi de ortaya kayar
+  function slidePair(list, i, U) {
+    var s = list && list[i]
+    if (!s || s.opening !== 'slide') return null
+    var sib = list.filter(function (x) {
+      return x.leafId === s.leafId && x.opening === 'slide'
+    })
+    if (sib.length !== 2) return null
+    var fx = sib.filter(function (x) {
+        return x.slideDir === 0
+      })[0],
+      mv = sib.filter(function (x) {
+        return x.slideDir && x.slideDir !== 0
+      })[0]
+    if (!fx || !mv || !fx.active || !(mv.slideTravelMm > 0)) return null
+    var half = (mv.slideTravelMm / 2) * U
+    if (s === fx) return { slideDir: fx.rect.x < mv.rect.x ? 1 : -1, slideTravelM: half }
+    if (s === mv) return { slideTravelM: half }
+    return null
+  }
   window.OZKV = {
     roBlock: roBlock,
+    slidePair: slidePair,
     isRO: isRO,
     seriesLabel: seriesLabel,
     copyNames: copyNames,
     inchText: inchText,
     hwPatch: hwPatch,
     isPsk: isPsk,
+    psk3d: psk3d,
+    muntinHex: muntinHex,
+    colorName: colorName,
+    floorUI: floorUI,
+    floorBadge: floorBadge,
+    pskDir: pskDir,
     pskArrow: pskArrow,
     tcmbSync: tcmbSync,
     glassHike: glassHike,

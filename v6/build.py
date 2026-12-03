@@ -12,6 +12,7 @@ Girdi : v6/kaynak/ozkanoglu_pencad_60.html  (Furkan / Antigravity derlemesi — 
 • Hesap / fiyat / analiz / kayıt mantığı değiştirilmez.
 Kullanım:  python3 v6/build.py
 """
+import os
 import base64
 import json
 import pathlib
@@ -187,11 +188,15 @@ sub(r'(r\+=4\.5:[\w$]+\.spacer==="stainless"&&\(r\+=2\.5\),Math\.round\(r)\*100\
 sub(E('onChange:xe=>we({hardware:xe.target.value||void 0})'),
     f'onChange:xe=>we({OZ}?OZKV.hwPatch(Tt,xe.target.value||void 0):{{hardware:xe.target.value||void 0}})',
     'kanat aksesuarı → açılım tipi')
+# Çizim ekranındaki ikinci aksesuar seçici (seçili kanat paneli) de aynı eşlemeyi yapsın — Volkswagen seçilince görünüm değişmiyordu
+sub(E('Tn(We=>We.kind==="leaf"?{...We,hardware:xe}:We)'),
+    f'Tn(We=>We.kind==="leaf"?{{...We,...({OZ}?OZKV.hwPatch(We,xe):{{hardware:xe}})}}:We)',
+    'seçili kanat aksesuarı → açılım tipi')
 sub(E('k&&(ge.opening==="turn"||ge.opening==="tiltturn")&&n.jsx("path",{d:pe,'),
     f'k&&(ge.opening==="turn"||ge.opening==="tiltturn")&&!({OZ}&&OZKV.isPsk(ge,W))&&n.jsx("path",{{d:pe,',
     'Volkswagen kanatta açılır (yan) işareti yok')
 sub(E('k&&ge.opening==="slide"&&n.jsx("path",{d:we?'),
-    f'k&&{OZ}&&OZKV.isPsk(ge,W)&&n.jsx("path",{{d:OZKV.pskArrow(ge,vt,Pt,Mt,Vt),fill:"none",stroke:It,strokeWidth:X*1.6,markerEnd:`url(#arr-${{R}})`}}),k&&ge.opening==="slide"&&n.jsx("path",{{d:we?',
+    f'k&&{OZ}&&OZKV.isPsk(ge,W)&&n.jsx("path",{{d:OZKV.pskArrow(ge,vt,Pt,Mt,Vt,W),fill:"none",stroke:It,strokeWidth:X*1.6,markerEnd:`url(#arr-${{R}})`}}),k&&ge.opening==="slide"&&n.jsx("path",{{d:we?',
     'Volkswagen kanatta paralel sürme oku')
 # İnç girişi (kullanıcı isteği: "ne yazılıyorsa o ölçü olsun, mm karşılığı küsürlü olabilir"): inç değeri tam mm'ye yuvarlanmaz
 # (0,0001 mm hassasiyet), kutuda yazılan kesir aynen görünür (39 3/8), ok tuşları da yuvarlamaz. Metrik girişte değişiklik yok.
@@ -231,6 +236,41 @@ sub(E(mhist.group(0)), (f'{mhist.group(1)}={mhist.group(2)}.useCallback({mhist.g
 sub(rf'({ID})=({ID})\.useCallback\(\(\)=>\{{let ({ID})=!1;{E(HP)}\(({ID})=>\{{if\(\4\.(past|future)\.length===0\)return \4;',
     lambda m: f'{m.group(1)}={m.group(2)}.useCallback(()=>{{if({OZ}&&OZKV.roBlock())return;let {m.group(3)}=!1;{HP}({m.group(4)}=>{{if({m.group(4)}.{m.group(5)}.length===0)return {m.group(4)};', 'izleyici: geri al / yinele kapalı', expected=2)
 
+# 3D basit sürme (D6, kullanıcı: "iki kanat hareketliyse 2 kanat hareket etsin"): 2'li sürmede sol kanadın kolu varsa (hareketli)
+# iki kanat birlikte ortaya kayar (her biri yarı yol) — yalnız 3D görünüm; 2D çizim / fiyat aynı.
+sub(rf'leverPivot:({ID})\}};({ID})\(pi,({ID})\.current\),({ID})\.current\.push\(pi\)',
+    lambda m: f'leverPivot:{m.group(1)},...({OZ}&&OZKV.slidePair?OZKV.slidePair(Z.sashes,Le,U):{{}}),...({OZ}&&OZKV.isPsk(ce,Z)?{{psk:1,pskW:Ie,pskDir:OZKV.pskDir(ce,Z)}}:{{}})}};{m.group(2)}(pi,{m.group(3)}.current),{m.group(4)}.current.push(pi)', '3D: iki kanat hareketli sürme + Volkswagen')
+
+# Teklif dili: İspanyolca + Portekizce (kullanıcı isteği B6) — sözlük v6/i18n_espt.py, dil listelerine eklenir
+import json as _json, importlib.util as _ilu
+_sp = _ilu.spec_from_file_location('i18n_espt', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'i18n_espt.py'))
+_im = _ilu.module_from_spec(_sp); _sp.loader.exec_module(_im)
+def _jsobj(d):
+    return '{' + ','.join(f'{k}:{_json.dumps(v, ensure_ascii=False)}' for k, v in d.items()) + '}'
+sub(E('"التركيب والسقالات غير مشمولة (عقد توريد فقط)."]}}'),
+    lambda m: '"التركيب والسقالات غير مشمولة (عقد توريد فقط)."]},ES:' + _jsobj(_im.ES) + ',PT:' + _jsobj(_im.PT) + '}', 'teklif sözlüğü: ES + PT')
+sub(E('{code:"AR",flag:"🇸🇦",label:"العربية",rtl:!0}]'), '{code:"AR",flag:"🇸🇦",label:"العربية",rtl:!0},{code:"ES",flag:"🇪🇸",label:"Español"},{code:"PT",flag:"🇵🇹",label:"Português"}]', 'dil listesi (bayraklı): ES + PT')
+sub(E('{code:"AR",label:"العربية (AR)"}]'), '{code:"AR",label:"العربية (AR)"},{code:"ES",label:"Español (ES)"},{code:"PT",label:"Português (PT)"}]', 'dil listesi: ES + PT')
+
+# Kat sınıflandırma (E1): poz alanı `floor` kayıtta korunur, çizim panelinde "🏢 Kat" seçimi, listede kat etiketi
+sub(E('pozCode:typeof i.pozCode=="string"?i.pozCode:"",'),
+    'pozCode:typeof i.pozCode=="string"?i.pozCode:"",floor:typeof i.floor=="string"&&i.floor?i.floor:void 0,', 'kat: kayıtta korunur')
+sub(E('Ee==="main"&&n.jsxs(n.Fragment,{children:[n.jsxs("div",{className:"grid grid-cols-[84px_1fr_92px] gap-1.5",children:[n.jsxs("div",{children:[n.jsx("label",{className:"mb-1 block text-[11px] text-ink-400",children:"Poz Kodu"}),n.jsx("input",{type:"text",value:w.pozCode??"",onChange:P=>Vt({pozCode:'),
+    'Ee==="main"&&n.jsxs(n.Fragment,{children:[' + OZ + '&&OZKV.floorUI?OZKV.floorUI(n,w,Vt):null,n.jsxs("div",{className:"grid grid-cols-[84px_1fr_92px] gap-1.5",children:[n.jsxs("div",{children:[n.jsx("label",{className:"mb-1 block text-[11px] text-ink-400",children:"Poz Kodu"}),n.jsx("input",{type:"text",value:w.pozCode??"",onChange:P=>Vt({pozCode:', 'kat: çizim paneli seçimi')
+sub(E('n.jsx("div",{className:"mt-1 truncate text-xs font-semibold text-white",children:P.title})'),
+    'n.jsx("div",{className:"mt-1 truncate text-xs font-semibold text-white",children:' + OZ + '&&P.floor?[OZKV.floorBadge(n,P),P.title]:P.title})', 'kat: poz listesinde etiket')
+# Karolaj rengi ayrı (B5, kullanıcı: "karolaj rengi seçilsin, teklifte ve 3D'de görünsün"): sineklik rengi yalnız sinekliği değiştirir,
+# karolajın kendi renk seçimi var; 3D çubuklar karolaj renginde, teklif satırında renk adı. Fiyat renge bağlı değil (değişmez).
+sub(E('children:"Sineklik / Karolaj Rengi"}),n.jsx("select",{value:ke.flyscreen.color,onChange:P=>It({flyscreen:{...ke.flyscreen,color:P.target.value},muntin:{...ke.muntin,color:P.target.value}}),'),
+    'children:' + OZ + '?"Sineklik Rengi":"Sineklik / Karolaj Rengi"}),n.jsx("select",{value:ke.flyscreen.color,onChange:P=>It(' + OZ + '?{flyscreen:{...ke.flyscreen,color:P.target.value}}:{flyscreen:{...ke.flyscreen,color:P.target.value},muntin:{...ke.muntin,color:P.target.value}}),',
+    'karolaj: sineklik rengi ayrı')
+sub(E('ke.muntin.enabled&&n.jsxs("div",{className:"grid grid-cols-3 gap-2 border-t border-ink-800 pt-2",children:['),
+    'ke.muntin.enabled&&n.jsxs("div",{className:"grid grid-cols-3 gap-2 border-t border-ink-800 pt-2",children:[' + OZ + '?n.jsxs("div",{style:{gridColumn:"1 / -1"},children:[n.jsx("label",{className:"block text-[10px] text-ink-400",children:"Karolaj Rengi"}),n.jsx("select",{value:ke.muntin.color,onChange:P=>It({muntin:{...ke.muntin,color:P.target.value}}),className:"h-7 w-full rounded border border-ink-700 bg-ink-950 px-1.5 text-[11px] text-white",children:n.jsx(Ls,{colors:x.colors})})]},"ozk-mc"):null,',
+    'karolaj: kendi renk seçimi')
+sub(rf'(K\.muntin\?\.enabled&&![^{{]{{0,40}}\)\{{const {ID}=new Pn\(\{{color:xr\()Je\.fill(\),roughness:\.4\}}\))',
+    lambda m: m.group(1) + '(' + OZ + '&&OZKV.muntinHex?OZKV.muntinHex(K,Je.fill):Je.fill)' + m.group(2), '3D: karolaj kendi renginde', expected=2)
+sub(E('_.muntin.enabled&&` · Karolaj (${_.muntin.cols}D×${_.muntin.rows}Y, ${_.muntin.widthMm}mm)`'),
+    '_.muntin.enabled&&` · Karolaj (${_.muntin.cols}D×${_.muntin.rows}Y, ${_.muntin.widthMm}mm${' + OZ + '&&OZKV.colorName?OZKV.colorName(_.muntin.color):""})`', 'teklif: karolaj rengi')
 # Teklif bileşeni değişkenleri
 mq = find1(rf'\(\{{project:({ID}),totals:({ID}),catalog:({ID}),settings:({ID}),onUpdateProject:({ID}),notify:({ID})\}}\)=>\{{const ({ID})=\1\.commercial,({ID})=({ID})\[\7\.language\]\?\?\9\.TR', 'teklif bileşeni')
 QP, QE, QC, QCOM, QH = mq.group(1), mq.group(2), mq.group(3), mq.group(7), mq.group(8)
@@ -294,6 +334,10 @@ mbg = find1(rf'function ({ID})\(({ID}),({ID})\)\{{const ({ID})=\3\?\?({ID});if\(
 sub(E(mbg.group(0)), (f'window.OZKV&&(OZKV.basicGlass=function(s,c){{return {mbg.group(1)}(s,c)}});' + mbg.group(0)).replace('\\', '\\\\'), 'temel cam fonksiyonu katmana açıldı')
 
 
+# Toplu renk değişimi (D4): aksesuar rengi otomatikse programın kendi kuralı (renk → Beyaz / Gümüş Gri / Koyu Kahve) katmana açılır
+mhw = find1(rf'function ({ID})\(({ID})\)\{{return \2==="WHITE"\|\|\2==="CREAM_WHITE"\?"Beyaz":', 'aksesuar renk kuralı')
+sub(E(mhw.group(0)), (f'window.OZKV&&(OZKV.hwPreset=function(c){{return {mhw.group(1)}(c)}});' + mhw.group(0)).replace('\\', '\\\\'), 'aksesuar renk kuralı katmana açıldı')
+
 # ------------------------------------------------------------ ana bileşen bağlantısı (sekme değiştirmeden proje okuma / yükleme)
 mapp = find1(rf'project:({ID}),savedProjects:{ID},catalog:({ID}),settings:({ID}),grandTotal:{ID}\.grand,onLoadProject:({ID})=>\{{({ID})\(({ID})\(\4,\2\)\),({ID})\(0\),({ID})\("studio"\)\}},onImportBundle:{ID},onSaveProject:({ID})', 'ana bileşen proje bağlantısı')
 A_P, A_C, A_S, A_SET, A_XA, A_SEL, A_SAVE = mapp.group(1), mapp.group(2), mapp.group(3), mapp.group(5), mapp.group(6), mapp.group(7), mapp.group(9)
@@ -301,7 +345,7 @@ mcs = find1(rf'\[{E(A_C)},({ID})\]={ID}\.useState\(\(\)=>{E(CATF)}\(\)\)', 'kata
 A_CSET = mcs.group(1)
 sub(rf'const ({ID})=\(\)=>\{{const\[({ID}),({ID})\]=({ID})\.useState\("studio"\)',
     lambda m: (f'const {m.group(1)}=()=>{{{OZ}&&OZKV.bindApp&&OZKV.bindApp({{getProject:()=>{A_P},getCatalog:()=>{A_C},getSettings:()=>{A_S},'
-               f'load:__z=>{{{A_SET}({A_XA}(__z,{A_C})),{A_SEL}(0)}},save:__z=>{A_SAVE}(__z),setCatalog:__z=>{A_CSET}(__z)}});'
+               f'load:__z=>{{{A_SET}({A_XA}(__z,{A_C})),{A_SEL}(0)}},save:__z=>{A_SAVE}(__z),setCatalog:__z=>{A_CSET}(__z),edit:__f=>{mhist.group(1)}(__f)}});'
                f'const[{m.group(2)},{m.group(3)}]={m.group(4)}.useState("studio")'), 'ana bileşen bağlandı')
 
 # ------------------------------------------------------------ 3D

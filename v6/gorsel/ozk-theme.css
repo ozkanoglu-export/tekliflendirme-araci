@@ -1368,3 +1368,17 @@ html[data-ozk-qlay='page'] .print-sheet .h-\[185px\] > svg.ozk-paper { max-heigh
 }
 /* İzleyici modu: başkasının çiziminde düzenleme alanları pasif görünür (kaydırıcılar / görünüm düğmeleri çalışır) */
 html[data-ozk-ro="1"] main select, html[data-ozk-ro="1"] main input:not([type="range"]):not([type="search"]), html[data-ozk-ro="1"] main textarea { cursor: not-allowed !important; opacity: .6; }
+
+/* Kat sınıflandırma (çizim paneli + teklif) */
+.ozk-floor-row{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.ozk-floor-row label{white-space:nowrap}
+.ozk-floor-tag{display:inline-block;margin-right:6px;padding:0 6px;border-radius:6px;font-size:9.5px;font-weight:700;letter-spacing:.02em;background:rgba(56,189,248,.16);color:#38bdf8;vertical-align:1px}
+.print-sheet .ozk-floor-h{display:flex;align-items:center;gap:8px;margin:18px 0 4px;padding:0 0 4px 2px;border-bottom:2px solid #002b5c;color:#002b5c;font-weight:800;font-size:13px;letter-spacing:.08em;text-transform:uppercase;break-after:avoid;page-break-after:avoid}
+.print-sheet .ozk-floor-h::before{content:"";width:8px;height:8px;border-radius:2px;background:#c8a24a}
+.print-sheet .ozk-floor-sum{border:1px solid #c7d2fe;border-radius:12px;padding:10px 12px;background:#f8faff;break-inside:avoid;page-break-inside:avoid}
+.print-sheet .ozk-floor-sum-h{font-weight:800;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#002b5c;margin-bottom:6px}
+.print-sheet .ozk-floor-sum table{width:100%;border-collapse:collapse;font-size:11.5px;color:#0f172a}
+.print-sheet .ozk-floor-sum th{text-align:left;font-weight:700;color:#475569;border-bottom:1px solid #c7d2fe;padding:3px 4px}
+.print-sheet .ozk-floor-sum td{padding:3px 4px;border-bottom:1px dashed #e2e8f0}
+.print-sheet .ozk-floor-sum .n{text-align:right;font-variant-numeric:tabular-nums}
+.print-sheet .ozk-floor-sum tr.t td{font-weight:800;border-bottom:0;border-top:1px solid #c7d2fe}
