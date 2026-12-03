@@ -1536,6 +1536,48 @@ html.ozk-np .print-sheet [data-ozk-npt]::after { content: attr(data-ozk-npt); fo
 #ozk-ai .ozk-gt-sty input[type='radio'] { width: auto; margin: 0; accent-color: #7aa7d8; }
 .ozk-gt-sty i { width: 22px; height: 16px; border-radius: 4px; border: 1px solid rgba(255,255,255,.35); flex: none; }
 
+/* ===== SADE görünüm (kullanıcı onayladı 03.12.2026: "daha az göz yoran sade modern") — yalnız ekran; hesap/veri/çıktı yok ===== */
+@media screen {
+  /* düz, sakin zemin: renkli ışık / gradyan yok */
+  html[data-ozk-sade][data-ozk-theme='day'] body { background: #eceef1 !important; }
+  html[data-ozk-sade][data-ozk-theme='night'] body { background: #0e1217 !important; }
+  /* gündüz: sıcak sepya kalkar, nötr gri-beyaz */
+  html[data-ozk-sade][data-ozk-theme='day'] #root { filter: invert(1) hue-rotate(180deg) contrast(0.94) brightness(1.02) !important; }
+  /* cam efekti, parlama, gölge yok — düz kart */
+  html[data-ozk-sade] #root *:not(.print-sheet *) { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+  html[data-ozk-sade] #root :is(.bg-ink-950, .bg-ink-950\/95, .bg-ink-950\/90, .bg-ink-950\/80):not(.print-sheet *) { background-color: #0f1318 !important; background-image: none !important; }
+  html[data-ozk-sade] #root :is(.bg-ink-900, .bg-ink-900\/70, .bg-ink-900\/80, .bg-ink-900\/60, .bg-ink-900\/85, .bg-ink-900\/90, .bg-ink-900\/95):not(.print-sheet *) { background-color: #141920 !important; background-image: none !important; }
+  html[data-ozk-sade] #root :is(.rounded-xl, .rounded-2xl, .rounded-lg):not(.print-sheet *) { box-shadow: none !important; }
+  html[data-ozk-sade] #root .border-ink-800:not(.print-sheet *), html[data-ozk-sade] #root .border-ink-700:not(.print-sheet *) { border-color: #232a33 !important; }
+  /* ana çerçeve saydam kalsın (zemin görünsün) */
+  html[data-ozk-sade] #root > div.bg-ink-950:first-child, html[data-ozk-sade] #root > div:first-child > main .bg-ink-950.flex-1 { background-color: transparent !important; }
+  /* üst çubuk: renkli düğmeler (yeşil/mavi/mor/altın) → aynı sade düğme; tek vurgu PDF */
+  html[data-ozk-sade] #root header button:is([class*='bg-emerald-600'], [class*='bg-sky-600'], [class*='bg-purple-600']) { background: transparent !important; border-color: #2a313b !important; color: #c9d1db !important; }
+  html[data-ozk-sade] #root header button.bg-gold-500 { background: #e7ecf3 !important; color: #0f1318 !important; }
+  /* sekmeler: kutu yok, alt çizgi */
+  html[data-ozk-sade] #root header nav { background: transparent !important; border-color: transparent !important; }
+  html[data-ozk-sade] #root header nav button.bg-ink-700 { background: transparent !important; box-shadow: inset 0 -2px 0 #7aa7ff !important; border-radius: 0 !important; }
+  /* içerikteki renkli büyük düğmeler: tek tip sade; birincil işlem koyu-düz */
+  html[data-ozk-sade] #root button:is([class*='bg-emerald-6'], [class*='bg-sky-5'], [class*='bg-sky-6'], [class*='bg-brand-5'], [class*='bg-brand-6'], [class*='bg-purple-'], [class*='bg-fuchsia-'], [class*='bg-pink-'], [class*='bg-emerald-5']):not(.print-sheet *):not(header *) { background: #e9edf2 !important; color: #10151b !important; border-color: transparent !important; }
+  html[data-ozk-sade] #root button:is([class*='bg-sky-500\/'], [class*='bg-brand-500\/'], [class*='bg-emerald-500\/'], [class*='bg-purple-500\/'], [class*='bg-sky-600\/'], [class*='bg-emerald-600\/'], [class*='bg-brand-600\/'], [class*='bg-purple-600\/']):not(.print-sheet *):not(header *) { background: transparent !important; color: #c9d1db !important; border: 1px solid #2a313b !important; }
+  html[data-ozk-sade] #root .border-dashed:not(.print-sheet *) { border-color: #2a313b !important; }
+  html[data-ozk-sade] #root :is(.border-emerald-500\/30, .border-emerald-500\/40, .border-sky-500\/30, .border-sky-500\/40, .border-brand-500\/30, .border-brand-500\/40, .border-gold-500\/30, .border-gold-500\/40, .border-purple-500\/30):not(.print-sheet *) { border-color: #232a33 !important; }
+  /* renkli kenarlıklar (mavi / altın / yeşil / mor) → tek nötr çizgi */
+  html[data-ozk-sade] #root [class*='border-'][class*='-500\/']:not(.print-sheet *):not(.print-sheet) { border-color: #262d36 !important; }
+  html[data-ozk-sade] #root [class*='border-'][class*='-400\/']:not(.print-sheet *):not(.print-sheet) { border-color: #262d36 !important; }
+  /* "Çizime dön" (yalnız Projeler ekranında) */
+  #ozk-back { display: none; }
+  /* #root içinde: gece renkleriyle yazılır, gündüz temasında #root filtresiyle açık renge döner */
+  html[data-ozk-tab='projects'] #ozk-back { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 14px; border-radius: 8px; border: 1px solid #2a313b; background: #141920; color: #e5e9ef; font: 600 12px Inter, system-ui, sans-serif; cursor: pointer; white-space: nowrap; flex: 0 0 auto; }
+  html[data-ozk-tab='projects'] #ozk-back:hover { background: #1b222b; }
+  /* yazı tipi biraz daha sakin */
+  html[data-ozk-sade] #root .font-bold:not(.print-sheet *) { font-weight: 600 !important; }
+
+  /* PROJELER ekranı: sekme çubuğu ve araç menüsü yok, yerine "← Çizime dön" */
+  html[data-ozk-tab='projects'] #root header nav, html[data-ozk-tab='projects'] #root > div > nav.no-print { display: none !important; } /* üst sekmeler + telefondaki sekme şeridi */
+  html[data-ozk-tab='projects'] #ozk-theme-ui { display: none !important; }
+}
+
 @media print{html body .sm\:inline{display:inline}html body .sm\:grid-cols-2{grid-template-columns:repeat(2,minmax(0,1fr))}html body .sm\:grid-cols-3{grid-template-columns:repeat(3,minmax(0,1fr))}html body .sm\:grid-cols-4{grid-template-columns:repeat(4,minmax(0,1fr))}html body .sm\:grid-cols-6{grid-template-columns:repeat(6,minmax(0,1fr))}html body .sm\:grid-cols-\[185px_1fr\]{grid-template-columns:185px 1fr}html body .sm\:grid-cols-\[1fr_auto\]{grid-template-columns:1fr auto}html body .sm\:p-6{padding:1.5rem}html body .sm\:p-8{padding:2rem}html body .md\:col-span-2{grid-column:span 2 / span 2}html body .md\:inline{display:inline}html body .md\:grid-cols-2{grid-template-columns:repeat(2,minmax(0,1fr))}html body .md\:grid-cols-3{grid-template-columns:repeat(3,minmax(0,1fr))}html body .md\:grid-cols-\[1fr_150px\]{grid-template-columns:1fr 150px}html body .md\:grid-cols-\[1fr_260px\]{grid-template-columns:1fr 260px}html body .md\:grid-cols-\[235px_1fr\]{grid-template-columns:235px 1fr}html body .md\:grid-cols-\[290px_1fr\]{grid-template-columns:290px 1fr}html body .md\:border-b-0{border-bottom-width:0px}html body .md\:border-e{border-inline-end-width:1px}html body .lg\:grid-cols-2{grid-template-columns:repeat(2,minmax(0,1fr))}html body .lg\:grid-cols-4{grid-template-columns:repeat(4,minmax(0,1fr))}html body .lg\:grid-cols-5{grid-template-columns:repeat(5,minmax(0,1fr))}html body .lg\:grid-cols-7{grid-template-columns:repeat(7,minmax(0,1fr))}html body .lg\:grid-cols-\[360px_1fr\]{grid-template-columns:360px 1fr}html body .lg\:grid-cols-\[440px_1fr\]{grid-template-columns:440px 1fr}html body .lg\:overflow-hidden{overflow:hidden}html body .lg\:overflow-y-auto{overflow-y:auto}html body .lg\:border-b-0{border-bottom-width:0px}html body .lg\:border-r{border-right-width:1px}}
 
 </style>
@@ -7594,8 +7636,9 @@ new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
     var root = document.documentElement
     root.setAttribute('data-ozk-theme', th)
     root.setAttribute('data-ozk-eye', getPref(EKEY, '1'))
+    root.setAttribute('data-ozk-sade', '1') // kullanıcı onaylı sade görünüm (düz zemin, cam/gölge/renkli düğme yok) — yalnız ekran, çıktıya dokunmaz
     var meta = document.querySelector('meta[name="theme-color"]')
-    if (meta) meta.setAttribute('content', th === 'day' ? '#f2f0eb' : '#0a0d12')
+    if (meta) meta.setAttribute('content', th === 'day' ? '#eceef1' : '#0e1217')
     SCENES.forEach(function (s) {
       try {
         s.background && s.background.setHex && s.background.setHex(sceneBg())
@@ -10288,6 +10331,7 @@ new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
       if (ub) ub.style.display = 'none'
       erpBadge()
       scheduleSave(true)
+      setTimeout(pendingReqsToast, 2500)
       return
     }
     if (d.type === 'oie:presence') return onPresence(d)
@@ -11023,6 +11067,9 @@ new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
     var er = R.useState(''),
       err = er[0],
       setErr = er[1]
+    var rq = R.useState([]),
+      reqs = rq[0],
+      setReqs = rq[1]
     function load() {
       erpCall('pcd:list', {})
         .then(function (r) {
@@ -11031,6 +11078,20 @@ new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
         })
         .catch(function (e) {
           setErr(e.message)
+        })
+      erpCall('pcd:editreqs', {})
+        .then(function (r) {
+          setReqs(r || [])
+        })
+        .catch(function () {})
+    }
+    function decide(x, ok, ev) {
+      var b = ev && ev.currentTarget
+      if (b) b.disabled = true
+      grantDecide({ reqId: x.id, localId: x.local_id, from: x.requester, fromName: x.requester_name }, ok)
+        .then(load)
+        .catch(function () {
+          if (b) b.disabled = false
         })
     }
     R.useEffect(function () {
@@ -11092,6 +11153,56 @@ new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
           ],
         }),
         err ? n.jsx('div', { className: 'text-[11px] text-red-300', children: err }) : null,
+        reqs.length
+          ? n.jsxs('div', {
+              className: 'ozk-reqs rounded-xl border border-amber-500/40 bg-ink-950 p-3 space-y-2',
+              children: [
+                n.jsx('div', { className: 'font-bold text-amber-300', children: '✎ Düzenleme izni istekleri (' + reqs.length + ')' }),
+                reqs.map(function (x) {
+                  var d = new Date(x.created_at)
+                  return n.jsxs(
+                    'div',
+                    {
+                      'data-req': x.id,
+                      className: 'flex flex-wrap items-center justify-between gap-2 border-t border-ink-800 pt-2',
+                      children: [
+                        n.jsx('div', {
+                          className: 'min-w-0 text-[12px] text-ink-200',
+                          children:
+                            (x.requester_name || 'Bir arkadaşın') + ' — ' + (x.quote_no ? '#' + x.quote_no + ' ' : '') + (x.project_title || 'çizim') +
+                            ' · ' + d.toLocaleDateString('tr-TR') + ' ' + d.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }),
+                        }),
+                        n.jsxs('div', {
+                          className: 'flex shrink-0 gap-1.5',
+                          children: [
+                            n.jsx('button', {
+                              type: 'button',
+                              'data-req-no': x.id,
+                              onClick: function (ev) {
+                                decide(x, false, ev)
+                              },
+                              className: 'rounded-lg border border-ink-700 bg-ink-900 px-2.5 py-1 font-semibold text-ink-200 hover:bg-ink-800',
+                              children: 'Reddet',
+                            }),
+                            n.jsx('button', {
+                              type: 'button',
+                              'data-req-yes': x.id,
+                              onClick: function (ev) {
+                                decide(x, true, ev)
+                              },
+                              className: 'rounded-lg bg-brand-600 px-2.5 py-1 font-semibold text-white hover:bg-brand-500',
+                              children: 'İzin ver (24 saat)',
+                            }),
+                          ],
+                        }),
+                      ],
+                    },
+                    'rq' + x.id,
+                  )
+                }),
+              ],
+            })
+          : null,
         n.jsx('div', {
           className: 'space-y-2',
           children: list.map(function (x) {
@@ -11440,16 +11551,32 @@ new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
         var pr = APP && APP.getProject()
         ERP.waiting = true
         lockBar((L ? 'Düzenleme izni istendi (' + name + ')' : name + '\'ya devralma isteği gönderildi') + ', yanıt bekleniyor…')
-        erpCall('pcd:request', { localId: ERP.openId, to: ERP.holder.uid, toName: name, grant: !!L, title: (pr && (pr.projectName || pr.quoteNo)) || '' }).catch(function (e) {
-          ERP.waiting = false
-          clearTimeout(ERP.waitT)
-          lockBar('İstek gönderilemedi: ' + e.message)
-        })
+        // v13.69: düzenleme izni isteği veritabanına kaydedilir — sahip çevrimdışıysa da kaybolmaz, OIE bildirimiyle görür;
+        // onaylayınca bu çizim (20 sn'lik kontrolle) kendiliğinden düzenlenebilir olur
+        erpCall('pcd:request', { localId: ERP.openId, to: ERP.holder.uid, toName: name, grant: !!L, title: (pr && (pr.projectName || pr.quoteNo)) || '' })
+          .then(function (r) {
+            if (!L || !r) return
+            if (r.already) {
+              ERP.waiting = false
+              clearTimeout(ERP.waitT)
+              return exitLock('Bu çizimi zaten düzenleyebilirsin')
+            }
+            if (r.queued) {
+              ERP.waiting = false
+              clearTimeout(ERP.waitT)
+              lockBar('İsteğin ' + name + '\'a bırakıldı. Şu an Vinesso\'da değil; OIE bildirimiyle görecek. Onaylarsa bu çizim kendiliğinden düzenlenebilir olur.')
+            }
+          })
+          .catch(function (e) {
+            ERP.waiting = false
+            clearTimeout(ERP.waitT)
+            lockBar('İstek gönderilemedi: ' + e.message)
+          })
         clearTimeout(ERP.waitT)
         ERP.waitT = setTimeout(function () {
           if (!ERP.waiting) return
           ERP.waiting = false
-          lockBar(name + ' yanıt vermedi. Biraz sonra yeniden isteyebilirsin.')
+          lockBar(L ? name + ' henüz yanıt vermedi. İsteğin kayıtlı; onaylayınca bildirim gelir ve çizim kendiliğinden düzenlenebilir olur.' : name + ' yanıt vermedi. Biraz sonra yeniden isteyebilirsin.')
         }, 45000)
       }
     autoMini(b)
@@ -11497,6 +11624,7 @@ new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
       '<div class="ozk-ai-h"><b>✎ Düzenleme izni isteği</b><button data-x>✕</button></div>' +
         '<p class="ozk-ai-p"><b>' + esc(d.fromName || 'Bir çalışma arkadaşın') + '</b> senin çizimin <b>' + esc(d.title || (here ? pr.projectName || '' : '')) + '</b> üzerinde değişiklik yapmak istiyor.' +
         ' İzin verirsen 24 saat boyunca o da düzenleyebilir; süre bitince kendiliğinden kapanır.' + (here ? ' Çizimin önce kaydedilir, sen izlemeye geçersin.' : '') + '</p>' +
+        (d.reqId ? '<p class="ozk-ai-p" style="opacity:.75">Şimdi karar vermek zorunda değilsin: ✕ ile kapatırsan istek bekler, Projeler ekranından sonra yanıtlarsın.</p>' : '') +
         '<div class="ozk-ai-f"><span></span><button class="ozk-ai-go ghost" data-no>Reddet</button><button class="ozk-ai-go" data-yes>İzin ver (24 saat)</button></div>',
     )
     var answered = false
@@ -11504,23 +11632,13 @@ new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
       if (answered) return
       answered = true
       aiClose()
-      if (!ok) return erpCall('pcd:reply', { to: d.from, localId: d.localId, approved: false }).catch(function () {})
-      ;(here ? saveNow(null, true) : Promise.resolve())
-        .then(function () {
-          return erpCall('pcd:grant', { localId: d.localId, to: d.from, hours: 24 })
-        })
-        .then(function () {
-          if (here) enterRO({ uid: d.from, name: d.fromName })
-          erpCall('pcd:reply', { to: d.from, localId: d.localId, approved: true }).catch(function () {})
-          toast('24 saatlik düzenleme izni verildi: ' + (d.fromName || ''))
-        })
-        .catch(function (e) {
-          toast('İzin verilemedi: ' + e.message)
-          erpCall('pcd:reply', { to: d.from, localId: d.localId, approved: false }).catch(function () {})
-        })
+      grantDecide({ reqId: d.reqId, localId: d.localId, from: d.from, fromName: d.fromName }, ok).catch(function () {})
     }
     m.querySelector('[data-x]').onclick = function () {
-      answer(false)
+      if (!d.reqId) return answer(false) // eski sürümden gelen canlı istek: kaydı yok, kapatmak = reddet
+      answered = true
+      aiClose()
+      toast('İstek bekliyor — Projeler ekranından yanıtlayabilirsin')
     }
     m.querySelector('[data-no]').onclick = function () {
       answer(false)
@@ -11528,6 +11646,48 @@ new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
     m.querySelector('[data-yes]').onclick = function () {
       answer(true)
     }
+  }
+  /* Düzenleme izni kararı (v13.69 / v13_49): kayıtlı istekse karar sunucuda (pcd_decide_edit_request → 24 sa devir + bildirim),
+     eski canlı istekse doğrudan devir. Çizim şu an bende açıksa önce kaydedilir, ben izlemeye geçerim. */
+  function grantDecide(q, ok) {
+    var pr = APP && APP.getProject()
+    var here = !!(pr && pr.id === q.localId && !ERP.ro)
+    function reply(a) {
+      erpCall('pcd:reply', { to: q.from, localId: q.localId, approved: a }).catch(function () {})
+    }
+    if (!ok)
+      return (q.reqId ? erpCall('pcd:editdecide', { id: q.reqId, ok: false }) : Promise.resolve())
+        .then(function () {
+          reply(false)
+          toast('İstek reddedildi' + (q.fromName ? ': ' + q.fromName : ''))
+        })
+        .catch(function (e) {
+          toast('Kaydedilemedi: ' + e.message)
+          throw e
+        })
+    return (here ? saveNow(null, true) : Promise.resolve())
+      .then(function () {
+        return q.reqId ? erpCall('pcd:editdecide', { id: q.reqId, ok: true }) : erpCall('pcd:grant', { localId: q.localId, to: q.from, hours: 24 })
+      })
+      .then(function () {
+        if (here) enterRO({ uid: q.from, name: q.fromName })
+        reply(true)
+        toast('24 saatlik düzenleme izni verildi: ' + (q.fromName || ''))
+      })
+      .catch(function (e) {
+        toast('İzin verilemedi: ' + e.message)
+        throw e
+      })
+  }
+  // Vinesso açılınca: bekleyen düzenleme izni isteği varsa haber ver (sahip o an çevrimdışıyken gelmiş olabilir)
+  function pendingReqsToast() {
+    if (!ERP.on) return
+    erpCall('pcd:editreqs', {})
+      .then(function (rows) {
+        rows = rows || []
+        if (rows.length) toast('✎ ' + rows.length + ' düzenleme izni isteği bekliyor — Projeler ekranında yanıtla (' + rows.map(function (x) { return x.requester_name || '?' }).slice(0, 3).join(', ') + ')')
+      })
+      .catch(function () {})
   }
   // İsteyene gelen yanıt
   function onTakeoverRep(d) {
@@ -12669,6 +12829,38 @@ new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
   else document.addEventListener('DOMContentLoaded', i18nStart)
   setInterval(mobileTick, 600)
   window.addEventListener('resize', mobileTick)
+  /* Projeler ekranı sade (kullanıcı: "projeler ekranında bunları görmeyim, çok çirkin duruyor"): üst sekme çubuğu ve sağ alttaki
+     araç menüsü gizlenir, yerine "← Çizime dön". Yalnız görünüm; sekmeler DOM'da kalır (gizli düğme .click() ile çalışır). */
+  function projTab() {
+    var root = document.documentElement
+    var nav = document.querySelector('#root header nav')
+    var act = nav && nav.querySelector('button.bg-ink-700')
+    var on = !!(act && /^\s*Projeler/.test(act.textContent || ''))
+    if (on) root.setAttribute('data-ozk-tab', 'projects')
+    else if (root.getAttribute('data-ozk-tab') === 'projects') root.removeAttribute('data-ozk-tab')
+    if (!nav) return
+    var b = document.getElementById('ozk-back')
+    if (!b || b.nextSibling !== nav) {
+      if (b) b.remove()
+      b = document.createElement('button')
+      b.id = 'ozk-back'
+      b.type = 'button'
+      b.textContent = '← Çizime dön'
+      b.onclick = function () {
+        var n = document.querySelector('#root header nav')
+        var t = n && [].find.call(n.querySelectorAll('button'), function (x) {
+          return /^\s*Çizim/.test(x.textContent || '')
+        })
+        if (t) t.click()
+        setTimeout(projTab, 50)
+      }
+      nav.parentElement.insertBefore(b, nav)
+    }
+  }
+  setInterval(projTab, 400)
+  document.addEventListener('click', function () {
+    setTimeout(projTab, 30)
+  })
   // telefonda poz listesinde bir poza dokununca çizime geç
   document.addEventListener(
     'click',
