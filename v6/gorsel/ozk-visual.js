@@ -4493,6 +4493,7 @@
       if (ub) ub.style.display = 'none'
       erpBadge()
       scheduleSave(true)
+      setTimeout(pendingReqsToast, 2500)
       return
     }
     if (d.type === 'oie:presence') return onPresence(d)
@@ -5228,6 +5229,9 @@
     var er = R.useState(''),
       err = er[0],
       setErr = er[1]
+    var rq = R.useState([]),
+      reqs = rq[0],
+      setReqs = rq[1]
     function load() {
       erpCall('pcd:list', {})
         .then(function (r) {
@@ -5236,6 +5240,20 @@
         })
         .catch(function (e) {
           setErr(e.message)
+        })
+      erpCall('pcd:editreqs', {})
+        .then(function (r) {
+          setReqs(r || [])
+        })
+        .catch(function () {})
+    }
+    function decide(x, ok, ev) {
+      var b = ev && ev.currentTarget
+      if (b) b.disabled = true
+      grantDecide({ reqId: x.id, localId: x.local_id, from: x.requester, fromName: x.requester_name }, ok)
+        .then(load)
+        .catch(function () {
+          if (b) b.disabled = false
         })
     }
     R.useEffect(function () {
@@ -5297,6 +5315,56 @@
           ],
         }),
         err ? n.jsx('div', { className: 'text-[11px] text-red-300', children: err }) : null,
+        reqs.length
+          ? n.jsxs('div', {
+              className: 'ozk-reqs rounded-xl border border-amber-500/40 bg-ink-950 p-3 space-y-2',
+              children: [
+                n.jsx('div', { className: 'font-bold text-amber-300', children: '✎ Düzenleme izni istekleri (' + reqs.length + ')' }),
+                reqs.map(function (x) {
+                  var d = new Date(x.created_at)
+                  return n.jsxs(
+                    'div',
+                    {
+                      'data-req': x.id,
+                      className: 'flex flex-wrap items-center justify-between gap-2 border-t border-ink-800 pt-2',
+                      children: [
+                        n.jsx('div', {
+                          className: 'min-w-0 text-[12px] text-ink-200',
+                          children:
+                            (x.requester_name || 'Bir arkadaşın') + ' — ' + (x.quote_no ? '#' + x.quote_no + ' ' : '') + (x.project_title || 'çizim') +
+                            ' · ' + d.toLocaleDateString('tr-TR') + ' ' + d.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }),
+                        }),
+                        n.jsxs('div', {
+                          className: 'flex shrink-0 gap-1.5',
+                          children: [
+                            n.jsx('button', {
+                              type: 'button',
+                              'data-req-no': x.id,
+                              onClick: function (ev) {
+                                decide(x, false, ev)
+                              },
+                              className: 'rounded-lg border border-ink-700 bg-ink-900 px-2.5 py-1 font-semibold text-ink-200 hover:bg-ink-800',
+                              children: 'Reddet',
+                            }),
+                            n.jsx('button', {
+                              type: 'button',
+                              'data-req-yes': x.id,
+                              onClick: function (ev) {
+                                decide(x, true, ev)
+                              },
+                              className: 'rounded-lg bg-brand-600 px-2.5 py-1 font-semibold text-white hover:bg-brand-500',
+                              children: 'İzin ver (24 saat)',
+                            }),
+                          ],
+                        }),
+                      ],
+                    },
+                    'rq' + x.id,
+                  )
+                }),
+              ],
+            })
+          : null,
         n.jsx('div', {
           className: 'space-y-2',
           children: list.map(function (x) {
@@ -5645,16 +5713,32 @@
         var pr = APP && APP.getProject()
         ERP.waiting = true
         lockBar((L ? 'Düzenleme izni istendi (' + name + ')' : name + '\'ya devralma isteği gönderildi') + ', yanıt bekleniyor…')
-        erpCall('pcd:request', { localId: ERP.openId, to: ERP.holder.uid, toName: name, grant: !!L, title: (pr && (pr.projectName || pr.quoteNo)) || '' }).catch(function (e) {
-          ERP.waiting = false
-          clearTimeout(ERP.waitT)
-          lockBar('İstek gönderilemedi: ' + e.message)
-        })
+        // v13.69: düzenleme izni isteği veritabanına kaydedilir — sahip çevrimdışıysa da kaybolmaz, OIE bildirimiyle görür;
+        // onaylayınca bu çizim (20 sn'lik kontrolle) kendiliğinden düzenlenebilir olur
+        erpCall('pcd:request', { localId: ERP.openId, to: ERP.holder.uid, toName: name, grant: !!L, title: (pr && (pr.projectName || pr.quoteNo)) || '' })
+          .then(function (r) {
+            if (!L || !r) return
+            if (r.already) {
+              ERP.waiting = false
+              clearTimeout(ERP.waitT)
+              return exitLock('Bu çizimi zaten düzenleyebilirsin')
+            }
+            if (r.queued) {
+              ERP.waiting = false
+              clearTimeout(ERP.waitT)
+              lockBar('İsteğin ' + name + '\'a bırakıldı. Şu an Vinesso\'da değil; OIE bildirimiyle görecek. Onaylarsa bu çizim kendiliğinden düzenlenebilir olur.')
+            }
+          })
+          .catch(function (e) {
+            ERP.waiting = false
+            clearTimeout(ERP.waitT)
+            lockBar('İstek gönderilemedi: ' + e.message)
+          })
         clearTimeout(ERP.waitT)
         ERP.waitT = setTimeout(function () {
           if (!ERP.waiting) return
           ERP.waiting = false
-          lockBar(name + ' yanıt vermedi. Biraz sonra yeniden isteyebilirsin.')
+          lockBar(L ? name + ' henüz yanıt vermedi. İsteğin kayıtlı; onaylayınca bildirim gelir ve çizim kendiliğinden düzenlenebilir olur.' : name + ' yanıt vermedi. Biraz sonra yeniden isteyebilirsin.')
         }, 45000)
       }
     autoMini(b)
@@ -5702,6 +5786,7 @@
       '<div class="ozk-ai-h"><b>✎ Düzenleme izni isteği</b><button data-x>✕</button></div>' +
         '<p class="ozk-ai-p"><b>' + esc(d.fromName || 'Bir çalışma arkadaşın') + '</b> senin çizimin <b>' + esc(d.title || (here ? pr.projectName || '' : '')) + '</b> üzerinde değişiklik yapmak istiyor.' +
         ' İzin verirsen 24 saat boyunca o da düzenleyebilir; süre bitince kendiliğinden kapanır.' + (here ? ' Çizimin önce kaydedilir, sen izlemeye geçersin.' : '') + '</p>' +
+        (d.reqId ? '<p class="ozk-ai-p" style="opacity:.75">Şimdi karar vermek zorunda değilsin: ✕ ile kapatırsan istek bekler, Projeler ekranından sonra yanıtlarsın.</p>' : '') +
         '<div class="ozk-ai-f"><span></span><button class="ozk-ai-go ghost" data-no>Reddet</button><button class="ozk-ai-go" data-yes>İzin ver (24 saat)</button></div>',
     )
     var answered = false
@@ -5709,23 +5794,13 @@
       if (answered) return
       answered = true
       aiClose()
-      if (!ok) return erpCall('pcd:reply', { to: d.from, localId: d.localId, approved: false }).catch(function () {})
-      ;(here ? saveNow(null, true) : Promise.resolve())
-        .then(function () {
-          return erpCall('pcd:grant', { localId: d.localId, to: d.from, hours: 24 })
-        })
-        .then(function () {
-          if (here) enterRO({ uid: d.from, name: d.fromName })
-          erpCall('pcd:reply', { to: d.from, localId: d.localId, approved: true }).catch(function () {})
-          toast('24 saatlik düzenleme izni verildi: ' + (d.fromName || ''))
-        })
-        .catch(function (e) {
-          toast('İzin verilemedi: ' + e.message)
-          erpCall('pcd:reply', { to: d.from, localId: d.localId, approved: false }).catch(function () {})
-        })
+      grantDecide({ reqId: d.reqId, localId: d.localId, from: d.from, fromName: d.fromName }, ok).catch(function () {})
     }
     m.querySelector('[data-x]').onclick = function () {
-      answer(false)
+      if (!d.reqId) return answer(false) // eski sürümden gelen canlı istek: kaydı yok, kapatmak = reddet
+      answered = true
+      aiClose()
+      toast('İstek bekliyor — Projeler ekranından yanıtlayabilirsin')
     }
     m.querySelector('[data-no]').onclick = function () {
       answer(false)
@@ -5733,6 +5808,48 @@
     m.querySelector('[data-yes]').onclick = function () {
       answer(true)
     }
+  }
+  /* Düzenleme izni kararı (v13.69 / v13_49): kayıtlı istekse karar sunucuda (pcd_decide_edit_request → 24 sa devir + bildirim),
+     eski canlı istekse doğrudan devir. Çizim şu an bende açıksa önce kaydedilir, ben izlemeye geçerim. */
+  function grantDecide(q, ok) {
+    var pr = APP && APP.getProject()
+    var here = !!(pr && pr.id === q.localId && !ERP.ro)
+    function reply(a) {
+      erpCall('pcd:reply', { to: q.from, localId: q.localId, approved: a }).catch(function () {})
+    }
+    if (!ok)
+      return (q.reqId ? erpCall('pcd:editdecide', { id: q.reqId, ok: false }) : Promise.resolve())
+        .then(function () {
+          reply(false)
+          toast('İstek reddedildi' + (q.fromName ? ': ' + q.fromName : ''))
+        })
+        .catch(function (e) {
+          toast('Kaydedilemedi: ' + e.message)
+          throw e
+        })
+    return (here ? saveNow(null, true) : Promise.resolve())
+      .then(function () {
+        return q.reqId ? erpCall('pcd:editdecide', { id: q.reqId, ok: true }) : erpCall('pcd:grant', { localId: q.localId, to: q.from, hours: 24 })
+      })
+      .then(function () {
+        if (here) enterRO({ uid: q.from, name: q.fromName })
+        reply(true)
+        toast('24 saatlik düzenleme izni verildi: ' + (q.fromName || ''))
+      })
+      .catch(function (e) {
+        toast('İzin verilemedi: ' + e.message)
+        throw e
+      })
+  }
+  // Vinesso açılınca: bekleyen düzenleme izni isteği varsa haber ver (sahip o an çevrimdışıyken gelmiş olabilir)
+  function pendingReqsToast() {
+    if (!ERP.on) return
+    erpCall('pcd:editreqs', {})
+      .then(function (rows) {
+        rows = rows || []
+        if (rows.length) toast('✎ ' + rows.length + ' düzenleme izni isteği bekliyor — Projeler ekranında yanıtla (' + rows.map(function (x) { return x.requester_name || '?' }).slice(0, 3).join(', ') + ')')
+      })
+      .catch(function () {})
   }
   // İsteyene gelen yanıt
   function onTakeoverRep(d) {
