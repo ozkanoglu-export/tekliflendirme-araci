@@ -1674,16 +1674,16 @@
   /* PDF dosya adı: kaydederken Chrome sayfa başlığını dosya adı yapar.
      Teklif → TEKLİF-MÜŞTERİ-ÜLKE-SERİ, Maliyet (birim fiyatlar) → BİRİM-FİYAT-…; ilk kelime teklif diline göre. */
   var PDF_WORD = {
-    TR: ['TEKLİF', 'BİRİM-FİYAT'],
-    EN: ['QUOTE', 'UNIT-PRICES'],
-    DE: ['ANGEBOT', 'EINZELPREISE'],
-    NL: ['OFFERTE', 'EENHEIDSPRIJZEN'],
-    FR: ['DEVIS', 'PRIX-UNITAIRES'],
-    IT: ['OFFERTA', 'PREZZI-UNITARI'],
-    RU: ['ПРЕДЛОЖЕНИЕ', 'ЦЕНЫ-ЗА-ЕДИНИЦУ'],
-    AR: ['عرض-سعر', 'أسعار-الوحدة'],
-    ES: ['PRESUPUESTO', 'PRECIOS-UNITARIOS'],
-    PT: ['ORÇAMENTO', 'PREÇOS-UNITÁRIOS'],
+    TR: ['TEKLİF', 'BİRİM-FİYAT', 'ÇİZİM'],
+    EN: ['QUOTE', 'UNIT-PRICES', 'DRAWING'],
+    DE: ['ANGEBOT', 'EINZELPREISE', 'ZEICHNUNG'],
+    NL: ['OFFERTE', 'EENHEIDSPRIJZEN', 'TEKENING'],
+    FR: ['DEVIS', 'PRIX-UNITAIRES', 'PLAN'],
+    IT: ['OFFERTA', 'PREZZI-UNITARI', 'DISEGNO'],
+    RU: ['ПРЕДЛОЖЕНИЕ', 'ЦЕНЫ-ЗА-ЕДИНИЦУ', 'ЧЕРТЁЖ'],
+    AR: ['عرض-سعر', 'أسعار-الوحدة', 'رسم-فني'],
+    ES: ['PRESUPUESTO', 'PRECIOS-UNITARIOS', 'PLANO'],
+    PT: ['ORÇAMENTO', 'PREÇOS-UNITÁRIOS', 'DESENHO'],
   }
   // Seri kısa kodu: marka + seri numarası (ADOPEN Pasifik 888 → ADOPEN888); numara yoksa seri adı
   function seriesCode(se, id) {
@@ -1767,6 +1767,14 @@
       })
   }
   window.addEventListener('beforeprint', function () {
+    // 📄 Çıktılar (fiyatsız çizim / proforma / birim fiyat listesi): teklif ERP'ye işlenmez, dosya adı çıktınınki
+    if (DOC.kind) {
+      if (DOC.kind === 'draw') applyAntet(true)
+      printing = true
+      if (titleBeforePrint === null) titleBeforePrint = document.title
+      document.title = DOC.title
+      return
+    }
     applyAntet(true)
     printing = true
     try {
@@ -6615,6 +6623,7 @@
         '<button data-t="glass">🪟 Tüm camları değiştir</button>' +
         '<button data-t="pcolor">🎨 Tüm projenin rengini değiştir</button>' +
         '<button data-t="floor">🏢 Pozları kata göre sırala</button>' +
+        '<button data-t="docs">📄 Çıktılar: birim fiyat · fiyatsız çizim · proforma</button>' +
         '<button data-t="color">➕ Kataloğa renk ekle</button>' +
         (g ? '<button data-t="delvar">⋯ Varyantları yönet</button>' : '') +
         '</div>',
@@ -6629,11 +6638,482 @@
           else if (t === 'glass') glassBulkOpen()
           else if (t === 'pcolor') colorBulkOpen()
           else if (t === 'floor') floorSort()
+          else if (t === 'docs') docsPop()
           else if (t === 'color') colorPop()
           else if (t === 'delvar') variantManage()
         })
       },
     )
+  }
+  /* ===== 📄 Çıktılar (kullanıcı: "bütün ürün birim fiyatlarını tek tuşla alayım, tikle ya da hepsi" · "fiyatsız çizim" · "proforma fatura")
+     Yalnız OKUR: katalog fiyatları ve calcTotals sonuçları olduğu gibi gösterilir; hiçbir fiyat, hesap ya da proje değişmez.
+     C3 birim fiyat listesi + C4 proforma kendi sayfasında (#ozk-doc) açılır; C5 fiyatsız çizim teklif sayfasının fiyatsız hâlidir. */
+  var DOC = { kind: '', title: '' }
+  var DOC_LOC = { TR: 'tr-TR', EN: 'en-GB', DE: 'de-DE', FR: 'fr-FR', NL: 'nl-NL', IT: 'it-IT', RU: 'ru-RU', AR: 'ar', ES: 'es-ES', PT: 'pt-PT' }
+  // [başlık, no, tarih, geçerlilik, satıcı, alıcı, açıklama, adet, birim fiyat, toplam, ürün toplamı, ambalaj, palet, nakliye, montaj, ara toplam, iskonto, KDV, genel toplam, teslim, banka, imza, alan/ağırlık, fiyatsız çizim başlığı]
+  var DOC_L = {
+    TR: ['PROFORMA FATURA', 'Proforma No', 'Tarih', 'Geçerlilik', 'Satıcı', 'Alıcı', 'Açıklama', 'Adet', 'Birim Fiyat', 'Toplam', 'Ürün Toplamı', 'İhracat Ambalajı', 'Paletleme', 'Nakliye / Navlun', 'Montaj', 'Ara Toplam', 'İskonto', 'KDV', 'GENEL TOPLAM', 'Şartlar', 'Banka Bilgileri', 'Yetkili İmza / Kaşe', 'Toplam alan / ağırlık', 'TEKNİK ÇİZİM · ONAY'],
+    EN: ['PROFORMA INVOICE', 'Proforma No', 'Date', 'Valid until', 'Seller', 'Buyer', 'Description', 'Qty', 'Unit Price', 'Amount', 'Products Total', 'Export Packaging', 'Palletising', 'Freight', 'Installation', 'Subtotal', 'Discount', 'VAT', 'GRAND TOTAL', 'Terms', 'Bank Details', 'Authorised Signature / Stamp', 'Total area / weight', 'TECHNICAL DRAWING · APPROVAL'],
+    DE: ['PROFORMA-RECHNUNG', 'Proforma-Nr.', 'Datum', 'Gültig bis', 'Verkäufer', 'Käufer', 'Beschreibung', 'Menge', 'Einzelpreis', 'Betrag', 'Warenwert', 'Exportverpackung', 'Palettierung', 'Fracht', 'Montage', 'Zwischensumme', 'Rabatt', 'MwSt.', 'GESAMTBETRAG', 'Bedingungen', 'Bankverbindung', 'Unterschrift / Stempel', 'Gesamtfläche / Gewicht', 'TECHNISCHE ZEICHNUNG · FREIGABE'],
+    FR: ['FACTURE PRO FORMA', 'N° pro forma', 'Date', "Valable jusqu'au", 'Vendeur', 'Acheteur', 'Désignation', 'Qté', 'Prix unitaire', 'Montant', 'Total produits', 'Emballage export', 'Palettisation', 'Fret', 'Pose', 'Sous-total', 'Remise', 'TVA', 'TOTAL GÉNÉRAL', 'Conditions', 'Coordonnées bancaires', 'Signature / Cachet', 'Surface / poids total', 'PLAN TECHNIQUE · VALIDATION'],
+    NL: ['PROFORMAFACTUUR', 'Proforma nr.', 'Datum', 'Geldig tot', 'Verkoper', 'Koper', 'Omschrijving', 'Aantal', 'Eenheidsprijs', 'Bedrag', 'Totaal producten', 'Exportverpakking', 'Palletisering', 'Vracht', 'Montage', 'Subtotaal', 'Korting', 'Btw', 'TOTAAL', 'Voorwaarden', 'Bankgegevens', 'Handtekening / Stempel', 'Totale oppervlakte / gewicht', 'TECHNISCHE TEKENING · GOEDKEURING'],
+    IT: ['FATTURA PROFORMA', 'N. proforma', 'Data', 'Valida fino al', 'Venditore', 'Acquirente', 'Descrizione', 'Q.tà', 'Prezzo unitario', 'Importo', 'Totale prodotti', 'Imballo export', 'Pallettizzazione', 'Trasporto', 'Posa', 'Subtotale', 'Sconto', 'IVA', 'TOTALE', 'Condizioni', 'Coordinate bancarie', 'Firma / Timbro', 'Superficie / peso totale', 'DISEGNO TECNICO · APPROVAZIONE'],
+    RU: ['ПРОФОРМА-ИНВОЙС', '№ проформы', 'Дата', 'Действительно до', 'Продавец', 'Покупатель', 'Описание', 'Кол-во', 'Цена за ед.', 'Сумма', 'Итого продукция', 'Экспортная упаковка', 'Паллетирование', 'Доставка', 'Монтаж', 'Промежуточный итог', 'Скидка', 'НДС', 'ИТОГО', 'Условия', 'Банковские реквизиты', 'Подпись / Печать', 'Общая площадь / вес', 'ТЕХНИЧЕСКИЙ ЧЕРТЁЖ · СОГЛАСОВАНИЕ'],
+    AR: ['فاتورة مبدئية', 'رقم الفاتورة المبدئية', 'التاريخ', 'صالحة حتى', 'البائع', 'المشتري', 'الوصف', 'الكمية', 'سعر الوحدة', 'المبلغ', 'إجمالي المنتجات', 'تغليف التصدير', 'التحميل على المنصات', 'الشحن', 'التركيب', 'المجموع الفرعي', 'الخصم', 'ضريبة القيمة المضافة', 'الإجمالي العام', 'الشروط', 'البيانات المصرفية', 'التوقيع / الختم', 'المساحة / الوزن الإجمالي', 'رسم فني · موافقة'],
+    ES: ['FACTURA PROFORMA', 'N.º proforma', 'Fecha', 'Válida hasta', 'Vendedor', 'Comprador', 'Descripción', 'Cant.', 'Precio unitario', 'Importe', 'Total productos', 'Embalaje de exportación', 'Paletizado', 'Flete', 'Instalación', 'Subtotal', 'Descuento', 'IVA', 'TOTAL', 'Condiciones', 'Datos bancarios', 'Firma / Sello', 'Superficie / peso total', 'PLANO TÉCNICO · APROBACIÓN'],
+    PT: ['FATURA PROFORMA', 'N.º proforma', 'Data', 'Válida até', 'Vendedor', 'Comprador', 'Descrição', 'Qtd.', 'Preço unitário', 'Valor', 'Total produtos', 'Embalagem de exportação', 'Paletização', 'Frete', 'Instalação', 'Subtotal', 'Desconto', 'IVA', 'TOTAL', 'Condições', 'Dados bancários', 'Assinatura / Carimbo', 'Área / peso total', 'DESENHO TÉCNICO · APROVAÇÃO'],
+  }
+  var MONEY_RX = /\d[\d.,\s]*\s?(?:€|\$|₺|£|₽|CHF)|(?:€|\$|₺|£|₽)\s?\d/
+  function docLang() {
+    var l = quoteLang()
+    return DOC_L[l] ? l : 'EN'
+  }
+  function docDate(d, lang) {
+    try {
+      return d.toLocaleDateString(DOC_LOC[lang] || 'en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' })
+    } catch (e) {
+      return d.toISOString().slice(0, 10)
+    }
+  }
+  // dosya adı: TEKLİF şablonunun aynısı, baştaki kelime değişir (ÇİZİM-… / PROFORMA-…)
+  function docFileName(word) {
+    var nm = pdfName('quote') || ''
+    var w0 = (PDF_WORD[quoteLang()] || PDF_WORD.EN)[0]
+    return nm.indexOf(w0) === 0 ? word + nm.slice(w0.length) : word + (nm ? '-' + nm : '')
+  }
+  async function ensureQuote() {
+    var sel = '.print-sheet:not(.print-only)'
+    if (!document.querySelector(sel) || !document.querySelector(sel).offsetParent) {
+      clickNav(/^Müşteri/)
+      for (var k = 0; k < 40 && !(document.querySelector(sel) && document.querySelector(sel).offsetParent); k++) await sleep(100)
+      await sleep(300)
+    }
+    try {
+      i18nApply()
+    } catch (e) {}
+    return document.querySelector(sel)
+  }
+  function docClose() {
+    var d = document.getElementById('ozk-doc')
+    if (d) d.remove()
+    var b = document.getElementById('ozk-npbar')
+    if (b) b.remove()
+    document.documentElement.classList.remove('ozk-docprint', 'ozk-np')
+    clearInterval(DOC.timer)
+    DOC.kind = ''
+  }
+  function docPrint() {
+    if (DOC.kind === 'draw') npMark()
+    try {
+      window.print()
+    } catch (e) {}
+  }
+  // #ozk-doc: kendi sayfası (önizleme + yazdır); baskıda yalnız bu sayfa çıkar
+  function docOpen(kind, title, html, extraBtn) {
+    docClose()
+    DOC.kind = kind
+    DOC.title = title
+    var d = document.createElement('div')
+    d.id = 'ozk-doc'
+    d.innerHTML =
+      '<div class="ozk-doc-bar"><b>' + esc(title) + '</b><span></span>' + (extraBtn || '') + '<button data-dp>🖨 Yazdır / PDF</button><button data-dx>✕ Kapat</button></div>' + html
+    document.body.appendChild(d)
+    document.documentElement.classList.add('ozk-docprint')
+    d.querySelector('[data-dp]').onclick = docPrint
+    d.querySelector('[data-dx]').onclick = docClose
+    return d
+  }
+  function docsPop() {
+    var m = aiModal(
+      '<div class="ozk-ai-h"><b>📄 Çıktılar</b><button data-x>✕</button></div>' +
+        '<p class="ozk-ai-p">Fiyatlara dokunulmaz; program ne hesaplıyorsa o yazılır.</p>' +
+        '<div class="ozk-docs-pick">' +
+        '<button data-k="cat"><b>💶 Birim fiyat listesi</b><span>Katalogdaki profil, cam, aksesuar ve ek ürün fiyatları — tikle ya da hepsi</span></button>' +
+        '<button data-k="draw"><b>📐 Fiyatsız çizim</b><span>Teklifin aynısı, fiyatlar ve ticari özet olmadan (müşteri / imalat onayı)</span></button>' +
+        '<button data-k="pi"><b>🧾 Proforma fatura</b><span>Bu projenin pozları, teklifteki fiyatlarla, teklif dilinde</span></button>' +
+        '</div>',
+    )
+    m.querySelector('[data-x]').onclick = aiClose
+    m.querySelector('.ozk-docs-pick').onclick = function (e) {
+      var b = e.target.closest('[data-k]')
+      if (!b) return
+      var k = b.getAttribute('data-k')
+      aiClose()
+      if (k === 'cat') priceListOpen()
+      else if (k === 'draw') noPriceOpen()
+      else if (k === 'pi') proformaOpen()
+    }
+  }
+  /* ---- C3 Birim fiyat listesi: katalog fiyatları (EUR tabanlı; seçilen para birimine programın kendi biçimiyle çevrilir) */
+  var HW_CAT = { yerli: 'Yerli aksesuar', kilit: 'Kilit', surme_hst: 'Sürme / HST', ithal_roto: 'İthal (Roto)', volkswagen: 'Volkswagen' }
+  function priceGroups(cat) {
+    var G = []
+    var pr = { k: 'pr', name: 'Profiller (m)', subs: [] }
+    Object.keys(cat.series || {}).forEach(function (sk) {
+      var se = cat.series[sk]
+      var items = Object.keys(se.profiles || {}).map(function (pk) {
+        var x = se.profiles[pk]
+        return { code: x.code || pk, name: x.name || pk, unit: 'm', a: x.white, b: x.colored }
+      })
+      if (items.length) pr.subs.push({ name: se.name || sk, items: items })
+    })
+    G.push(pr)
+    function byCat(k, name, obj, unit, catName) {
+      var g = { k: k, name: name, subs: [] },
+        idx = {}
+      Object.keys(obj || {}).forEach(function (ik) {
+        var x = obj[ik]
+        var c = catName(x.category) || 'Diğer'
+        if (!idx[c]) g.subs.push((idx[c] = { name: c, items: [] }))
+        idx[c].items.push({ code: x.code || ik, name: x.name || ik, unit: x.unit || unit, a: x.price, b: x.colored })
+      })
+      G.push(g)
+    }
+    byCat('gl', 'Camlar (m²)', cat.glasses, 'm²', function (c) {
+      return c
+    })
+    byCat('hw', 'Aksesuarlar (set)', cat.hardware, 'set', function (c) {
+      return HW_CAT[c] || c
+    })
+    byCat('ex', 'Ek ürünler', cat.extras, '', function () {
+      return 'Ek ürünler (eşik, panjur, karolaj, denizlik…)'
+    })
+    return G
+  }
+  function priceListOpen() {
+    if (!APP) return toast('Önce bir proje açın')
+    var cat = APP.getCatalog()
+    var G = priceGroups(cat)
+    var curs = Object.keys(cat.exchangeRates || { EUR: 1 })
+    var cur0 = (APP.getProject().commercial || {}).currency || 'EUR'
+    var tree = G.map(function (g, gi) {
+      var n = g.subs.reduce(function (s, x) {
+        return s + x.items.length
+      }, 0)
+      return (
+        '<details class="ozk-pl-g"><summary><label><input type="checkbox" data-g="' + gi + '"> <b>' + esc(g.name) + '</b></label> <i>' + n + '</i></summary>' +
+        g.subs
+          .map(function (s, si) {
+            return (
+              '<details class="ozk-pl-s"><summary><label><input type="checkbox" data-s="' + gi + '.' + si + '"> ' + esc(s.name) + '</label> <i>' + s.items.length + '</i></summary>' +
+              s.items
+                .map(function (it, ii) {
+                  return '<label class="ozk-pl-i"><input type="checkbox" data-i="' + gi + '.' + si + '.' + ii + '"> ' + esc(it.name) + ' <small>' + esc(it.code) + '</small></label>'
+                })
+                .join('') +
+              '</details>'
+            )
+          })
+          .join('') +
+        '</details>'
+      )
+    })
+    var m = aiModal(
+      '<div class="ozk-ai-h"><b>💶 Birim fiyat listesi</b><button data-x>✕</button></div>' +
+        '<div class="ozk-pl-top"><label class="ozk-ai-chk"><input type="checkbox" data-all> <b>Hepsi</b></label>' +
+        '<input data-q placeholder="Ara (ad / kod)…">' +
+        '<select data-cur>' +
+        curs
+          .map(function (c) {
+            return '<option' + (c === cur0 ? ' selected' : '') + '>' + esc(c) + '</option>'
+          })
+          .join('') +
+        '</select></div>' +
+        '<div class="ozk-pl-tree">' + tree.join('') + '</div>' +
+        '<div class="ozk-ai-f"><span data-msg></span><button class="ozk-ai-go" data-csv>⬇ Excel</button><button class="ozk-ai-go" data-go>📄 Listeyi aç</button></div>',
+    )
+    m.querySelector('[data-x]').onclick = aiClose
+    var box = m.querySelector('.ozk-pl-tree')
+    function all(sel) {
+      return Array.prototype.slice.call(m.querySelectorAll(sel))
+    }
+    function sync() {
+      all('[data-s]').forEach(function (s) {
+        var k = s.getAttribute('data-s')
+        var it = all('[data-i^="' + k + '."]')
+        var on = it.filter(function (x) {
+          return x.checked
+        }).length
+        s.checked = on === it.length && on > 0
+        s.indeterminate = on > 0 && on < it.length
+      })
+      all('[data-g]').forEach(function (g) {
+        var k = g.getAttribute('data-g')
+        var it = all('[data-i^="' + k + '."]')
+        var on = it.filter(function (x) {
+          return x.checked
+        }).length
+        g.checked = on === it.length && on > 0
+        g.indeterminate = on > 0 && on < it.length
+      })
+      var it = all('[data-i]'),
+        on = it.filter(function (x) {
+          return x.checked
+        }).length
+      var a = m.querySelector('[data-all]')
+      a.checked = on === it.length
+      a.indeterminate = on > 0 && on < it.length
+      m.querySelector('[data-msg]').textContent = on ? on + ' ürün seçili' : 'Ürün seçin ya da Hepsi'
+    }
+    m.addEventListener('change', function (e) {
+      var t = e.target
+      if (t.hasAttribute('data-all'))
+        all('[data-i]').forEach(function (x) {
+          x.checked = t.checked
+        })
+      else if (t.hasAttribute('data-g'))
+        all('[data-i^="' + t.getAttribute('data-g') + '."]').forEach(function (x) {
+          x.checked = t.checked
+        })
+      else if (t.hasAttribute('data-s'))
+        all('[data-i^="' + t.getAttribute('data-s') + '."]').forEach(function (x) {
+          x.checked = t.checked
+        })
+      if (t.type === 'checkbox') sync()
+    })
+    // özetteki kutuya tıklayınca açılıp kapanmasın
+    box.addEventListener('click', function (e) {
+      if (e.target.tagName === 'INPUT' && e.target.closest('summary')) e.stopPropagation()
+    })
+    m.querySelector('[data-q]').oninput = function () {
+      var q = this.value.trim().toLocaleLowerCase('tr')
+      all('.ozk-pl-i').forEach(function (l) {
+        l.style.display = !q || l.textContent.toLocaleLowerCase('tr').indexOf(q) >= 0 ? '' : 'none'
+      })
+      all('.ozk-pl-s,.ozk-pl-g').forEach(function (d) {
+        if (q) d.open = !!d.querySelector('.ozk-pl-i:not([style*="none"])')
+      })
+    }
+    sync()
+    function picked() {
+      var out = []
+      G.forEach(function (g, gi) {
+        var subs = []
+        g.subs.forEach(function (s, si) {
+          var items = s.items.filter(function (it, ii) {
+            var x = m.querySelector('[data-i="' + gi + '.' + si + '.' + ii + '"]')
+            return x && x.checked
+          })
+          if (items.length) subs.push({ name: s.name, items: items })
+        })
+        if (subs.length) out.push({ name: g.name, subs: subs })
+      })
+      return out
+    }
+    function go(csv) {
+      var P = picked()
+      if (!P.length) return (m.querySelector('[data-msg]').textContent = '⚠ Önce ürün seçin (ya da Hepsi)')
+      var cur = m.querySelector('[data-cur]').value
+      aiClose()
+      if (csv) priceCsv(P, cur, cat)
+      else priceDoc(P, cur, cat)
+    }
+    m.querySelector('[data-go]').onclick = function () {
+      go(false)
+    }
+    m.querySelector('[data-csv]').onclick = function () {
+      go(true)
+    }
+  }
+  function money2(v, cur, cat) {
+    if (v == null || v === '' || isNaN(+v)) return '–'
+    return OZKV.fmt ? OZKV.fmt(+v, cur, cat) : (+v).toFixed(2)
+  }
+  function priceDoc(P, cur, cat) {
+    var st = APP.getSettings() || {},
+      co = st.company || {}
+    var today = new Date()
+    var n = 0
+    var body = P.map(function (g) {
+      return (
+        '<h3>' + esc(g.name) + '</h3>' +
+        g.subs
+          .map(function (s) {
+            var two = s.items.some(function (it) {
+              return it.b != null
+            })
+            return (
+              '<table class="ozk-doc-t"><thead><tr><th colspan="' + (two ? 5 : 4) + '" class="ozk-doc-sub">' + esc(s.name) + '</th></tr><tr><th>Kod</th><th>Ürün</th><th>Birim</th><th class="r">' + (two ? 'Beyaz / Standart' : 'Birim Fiyat') + '</th>' + (two ? '<th class="r">Renkli</th>' : '') + '</tr></thead><tbody>' +
+              s.items
+                .map(function (it) {
+                  n++
+                  return '<tr><td class="c">' + esc(it.code) + '</td><td>' + esc(it.name) + '</td><td>' + esc(it.unit) + '</td><td class="r">' + money2(it.a, cur, cat) + '</td>' + (two ? '<td class="r">' + (it.b != null ? money2(it.b, cur, cat) : '–') + '</td>' : '') + '</tr>'
+                })
+                .join('') +
+              '</tbody></table>'
+            )
+          })
+          .join('')
+      )
+    }).join('')
+    var head =
+      '<div class="ozk-doc-page"><div class="ozk-doc-h"><div><b>' + esc(co.name || 'ÖZKANOĞLU') + '</b><small>' + esc(co.legalName || '') + '</small></div><div class="r"><b>BİRİM FİYAT LİSTESİ</b><small>' +
+      esc(docDate(today, 'TR')) + ' · ' + esc(cur) + ' · ' + n + ' ürün</small></div></div>' +
+      '<p class="ozk-doc-note">Katalog liste fiyatlarıdır (KDV hariç, iskonto / kâr marjı / fire uygulanmamış). Profiller metre, camlar m², aksesuarlar set fiyatıdır.' +
+      (cur !== 'EUR' ? ' Kur: 1 EUR = ' + esc(String((cat.exchangeRates || {})[cur] || '')) + ' ' + esc(cur) + (cat.ratesDate ? ' (' + esc(cat.ratesDate) + ')' : '') + '.' : '') +
+      '</p>'
+    docOpen('cat', 'BİRİM-FİYAT-LİSTESİ-' + today.toISOString().slice(0, 10), head + body + '</div>')
+  }
+  function priceCsv(P, cur, cat) {
+    var rate = +((cat.exchangeRates || {})[cur] || 1)
+    function num(v) {
+      return v == null || isNaN(+v) ? '' : (Math.round(+v * rate * 100) / 100).toFixed(2).replace('.', ',')
+    }
+    function q(s) {
+      return '"' + String(s == null ? '' : s).replace(/"/g, '""') + '"'
+    }
+    var rows = [['Grup', 'Alt grup', 'Kod', 'Ürün', 'Birim', 'Fiyat (' + cur + ')', 'Renkli (' + cur + ')'].map(q).join(';')]
+    P.forEach(function (g) {
+      g.subs.forEach(function (s) {
+        s.items.forEach(function (it) {
+          rows.push([q(g.name), q(s.name), q(it.code), q(it.name), q(it.unit), num(it.a), num(it.b)].join(';'))
+        })
+      })
+    })
+    var blob = new Blob(['﻿' + rows.join('\r\n')], { type: 'text/csv;charset=utf-8' })
+    var a = document.createElement('a')
+    a.href = URL.createObjectURL(blob)
+    a.download = 'BIRIM-FIYAT-LISTESI-' + cur + '-' + new Date().toISOString().slice(0, 10) + '.csv'
+    document.body.appendChild(a)
+    a.click()
+    setTimeout(function () {
+      URL.revokeObjectURL(a.href)
+      a.remove()
+    }, 1500)
+    toast('⬇ Birim fiyat listesi indirildi (' + (rows.length - 1) + ' ürün, ' + cur + ')')
+  }
+  /* ---- C5 Fiyatsız çizim: teklif sayfası olduğu gibi; poz fiyat kutuları ve ticari özet / şartlar bloğu gizlenir */
+  function npMark() {
+    var sh = document.querySelector('.print-sheet:not(.print-only)')
+    if (!sh) return 0
+    var hid = 0
+    // başlık "… TEKLİFİ" yerine teklif dilinde "TEKNİK ÇİZİM · ONAY" (yalnız fiyatsız görünümde; kapatınca eski başlık)
+    var ti = sh.firstElementChild && sh.firstElementChild.querySelector('.font-extrabold.uppercase')
+    if (ti && DOC.npTitle) ti.setAttribute('data-ozk-npt', DOC.npTitle)
+    function hide(el) {
+      if (el && !el.hasAttribute('data-ozk-np')) {
+        el.setAttribute('data-ozk-np', '1')
+        hid++
+      }
+    }
+    Array.prototype.slice.call(sh.children).forEach(function (c) {
+      if (c.classList.contains('border-t-2') && c.classList.contains('grid') && MONEY_RX.test(c.textContent || '')) hide(c)
+    })
+    Array.prototype.slice.call(sh.querySelectorAll('.space-y-4 .mt-2.rounded-lg.border')).forEach(function (b) {
+      if (MONEY_RX.test(b.textContent || '')) hide(b)
+    })
+    // emniyet: görünür kalan her para yazısının satırı da gizlenir
+    var w = document.createTreeWalker(sh, NodeFilter.SHOW_TEXT, null),
+      nd
+    while ((nd = w.nextNode())) {
+      if (!MONEY_RX.test(nd.nodeValue || '')) continue
+      var el = nd.parentElement
+      if (!el || el.closest('[data-ozk-np]')) continue
+      hide(el.closest('.flex.justify-between') || el)
+    }
+    return hid
+  }
+  async function noPriceOpen() {
+    if (!APP) return toast('Önce bir proje açın')
+    docClose()
+    var sh = await ensureQuote()
+    if (!sh) return toast('Teklif sayfası açılamadı')
+    var lang = docLang()
+    DOC.kind = 'draw'
+    DOC.title = docFileName((PDF_WORD[quoteLang()] || PDF_WORD.EN)[2])
+    document.documentElement.classList.add('ozk-np')
+    DOC.npTitle = DOC_L[lang][23]
+    npMark()
+    DOC.timer = setInterval(npMark, 800) // teklif yeniden çizilirse fiyatlar geri gelmesin
+    var b = document.createElement('div')
+    b.id = 'ozk-npbar'
+    b.innerHTML = '<b>📐 Fiyatsız çizim</b><span>Teklifin fiyatsız hâli · dil: ' + esc(quoteLang()) + '</span><button data-dp>🖨 Yazdır / PDF</button><button data-dx>✕ Kapat</button>'
+    document.body.appendChild(b)
+    b.querySelector('[data-dp]').onclick = docPrint
+    b.querySelector('[data-dx]').onclick = docClose
+    window.scrollTo(0, 0)
+  }
+  /* ---- C4 Proforma fatura: calcTotals (teklifle aynı hesap) — satır ve toplamlar olduğu gibi */
+  async function proformaOpen() {
+    if (!APP) return toast('Önce bir proje açın')
+    var pr = APP.getProject(),
+      cat = APP.getCatalog(),
+      st = APP.getSettings() || {}
+    if (!(pr.positions || []).length) return toast('Projede poz yok')
+    var c = pr.commercial || {},
+      cur = c.currency || 'EUR',
+      cu = pr.customer || {},
+      co = st.company || {}
+    var lang = docLang(),
+      L = DOC_L[lang],
+      P = quoteLang() === 'TR' ? null : i18nPrep(quoteLang())
+    var t = OZKV.calcTotals(pr.positions, cat, c, st, pr.priceOverrides || {})
+    // şartlar: teklif sayfasındaki şartlar kutusu (teklif dilinde, zaten çevrilmiş)
+    var terms = ''
+    var sh = await ensureQuote()
+    if (sh) {
+      var blk = Array.prototype.slice.call(sh.children).filter(function (x) {
+        return x.classList.contains('border-t-2') && x.classList.contains('grid')
+      })[0]
+      var col = blk && blk.firstElementChild
+      var tb = col && col.firstElementChild
+      if (tb && !MONEY_RX.test(tb.textContent || '')) {
+        var cl = tb.cloneNode(true)
+        cl.removeAttribute('class')
+        terms = cl.innerHTML
+      }
+    }
+    function tr(s) {
+      return P ? i18nText(s, P) : s
+    }
+    function fm(v) {
+      return OZKV.fmt(v, cur, cat)
+    }
+    var today = new Date(),
+      until = new Date(today.getTime() + (+c.validityDays || 30) * 864e5)
+    var rows = (t.lines || [])
+      .map(function (l, i) {
+        var p = l.pos || pr.positions[i] || {}
+        var se = (cat.series || {})[p.series] || {}
+        var ci = (cat.colors || {})[p.color] || {},
+          co2 = (cat.colors || {})[p.colorOutside || p.color] || {}
+        var col = ci.name && co2.name && ci.name !== co2.name ? ci.name + ' / ' + co2.name : ci.name || ''
+        var d1 = [p.title || '', String(se.name || se.shortName || '').replace(/\s*\(.*$/, '')].filter(Boolean).join(' — ')
+        var d2 = [p.width && p.height ? p.width + ' × ' + p.height + ' mm' : '', col].filter(Boolean).join(' · ')
+        return (
+          '<tr><td class="c">' + esc(posLabel(p, i)) + '</td><td><b>' + esc(tr(d1)) + '</b><small>' + esc(tr(d2)) + '</small></td><td class="r">' + esc(String(p.qty || 1)) + '</td><td class="r">' + fm(l.priceUnit) + '</td><td class="r">' + fm(l.priceLine) + '</td></tr>'
+        )
+      })
+      .join('')
+    function row(lbl, v, cls) {
+      return '<tr' + (cls ? ' class="' + cls + '"' : '') + '><td>' + esc(lbl) + '</td><td class="r">' + v + '</td></tr>'
+    }
+    var tot =
+      row(L[10], fm(t.products)) +
+      (t.packaging ? row(L[11], fm(t.packaging)) : '') +
+      (t.pallet ? row(L[12], fm(t.pallet)) : '') +
+      (t.freight ? row(L[13], fm(t.freight)) : '') +
+      (t.installation ? row(L[14], fm(t.installation)) : '') +
+      (t.subtotal !== t.products ? row(L[15], fm(t.subtotal)) : '') +
+      (t.discount ? row(L[16] + (c.discountPercent ? ' (%' + c.discountPercent + ')' : ''), '− ' + fm(t.discount)) : '') +
+      row(L[17] + ' (%' + (+c.vatPercent || 0) + ')', fm(t.vat)) +
+      row(L[18], fm(t.grand), 'g')
+    var no = 'PI-' + (pr.quoteNo || today.toISOString().slice(2, 10).replace(/-/g, ''))
+    var html =
+      '<div class="ozk-doc-page" dir="' + (lang === 'AR' ? 'rtl' : 'ltr') + '" lang="' + lang.toLowerCase() + '">' +
+      '<div class="ozk-doc-h"><div><b>' + esc(co.name || 'ÖZKANOĞLU') + '</b><small>' + esc(co.legalName || '') + '</small></div><div class="r"><b>' + esc(L[0]) + '</b><small>' +
+      esc(L[1]) + ': <b>' + esc(no) + '</b><br>' + esc(L[2]) + ': ' + esc(docDate(today, lang)) + '<br>' + esc(L[3]) + ': ' + esc(docDate(until, lang)) + '</small></div></div>' +
+      '<div class="ozk-doc-parties"><div><i>' + esc(L[4]) + '</i><b>' + esc(co.legalName || co.name || '') + '</b><span>' + esc(co.address || '') + '</span><span>' + esc([co.phone, co.email, co.web].filter(Boolean).join(' · ')) + '</span></div>' +
+      '<div><i>' + esc(L[5]) + '</i><b>' + esc(cu.company || cu.name || '') + '</b>' + (cu.company && cu.name ? '<span>' + esc(cu.name) + '</span>' : '') + '<span>' + esc([cu.address, cu.country].filter(Boolean).join(', ')) + '</span><span>' + esc([cu.phone, cu.email].filter(Boolean).join(' · ')) + '</span></div></div>' +
+      '<table class="ozk-doc-t ozk-pi"><thead><tr><th>#</th><th>' + esc(L[6]) + '</th><th class="r">' + esc(L[7]) + '</th><th class="r">' + esc(L[8]) + '</th><th class="r">' + esc(L[9]) + '</th></tr></thead><tbody>' + rows + '</tbody></table>' +
+      '<div class="ozk-doc-foot"><div class="ozk-doc-terms">' +
+      (c.incoterm && !terms ? '<p><b>Incoterms®:</b> ' + esc(c.incoterm + (c.incotermPlace ? ' — ' + c.incotermPlace : '')) + '</p>' : '') +
+      '<p><b>' + esc(L[22]) + ':</b> ' + esc(String(Math.round((t.totalArea || 0) * 100) / 100).replace('.', lang === 'EN' ? '.' : ',')) + ' m² · ' + esc(String(Math.round(t.totalWeightKg || 0))) + ' kg</p>' +
+      (terms ? '<div class="ozk-doc-tb">' + terms + '</div>' : '') +
+      '<div class="ozk-doc-bank"><b>' + esc(L[20]) + '</b><span>' + esc(co.bankName || '') + '</span><span>' + esc(co.bankAccountName || '') + '</span><span class="m">IBAN (' + esc(cur) + '): ' + esc(co.iban || '') + (co.swift ? ' · SWIFT: ' + esc(co.swift) : '') + '</span></div>' +
+      '</div><table class="ozk-doc-tot">' + tot + '</table></div>' +
+      '<div class="ozk-doc-sign"><span>' + esc(L[21]) + '</span></div></div>'
+    docOpen('pi', docFileName('PROFORMA-' + no), html)
   }
   function currentTab() {
     var b = Array.prototype.slice.call(document.querySelectorAll('header button')).filter(function (x) {
