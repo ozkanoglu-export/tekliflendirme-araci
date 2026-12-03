@@ -1451,3 +1451,11 @@ html.ozk-np [data-ozk-np] { display: none !important; }
 .ozk-pl-tree summary label { cursor: pointer; }
 html.ozk-np .print-sheet [data-ozk-npt] { font-size: 0 !important; }
 html.ozk-np .print-sheet [data-ozk-npt]::after { content: attr(data-ozk-npt); font-size: 13.5px; }
+/* GlassTool camı tamamlama penceresi */
+.ozk-gt-info { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
+.ozk-gt-info span { border: 1px solid rgba(148,163,184,.3); border-radius: 999px; padding: 2px 9px; font-size: 12px; color: #cbd5e1; }
+.ozk-gt-sty { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 6px; margin-top: 5px; }
+.ozk-gt-sty label { display: flex; align-items: center; gap: 7px; border: 1px solid rgba(148,163,184,.25); border-radius: 9px; padding: 5px 8px; cursor: pointer; font-size: 12.5px; }
+.ozk-gt-sty label:has(input:checked) { border-color: #7aa7d8; background: rgba(122,167,216,.14); }
+#ozk-ai .ozk-gt-sty input[type='radio'] { width: auto; margin: 0; accent-color: #7aa7d8; }
+.ozk-gt-sty i { width: 22px; height: 16px; border-radius: 4px; border: 1px solid rgba(255,255,255,.35); flex: none; }

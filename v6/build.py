@@ -271,6 +271,15 @@ sub(rf'(K\.muntin\?\.enabled&&![^{{]{{0,40}}\)\{{const {ID}=new Pn\(\{{color:xr\
     lambda m: m.group(1) + '(' + OZ + '&&OZKV.muntinHex?OZKV.muntinHex(K,Je.fill):Je.fill)' + m.group(2), '3D: karolaj kendi renginde', expected=2)
 sub(E('_.muntin.enabled&&` · Karolaj (${_.muntin.cols}D×${_.muntin.rows}Y, ${_.muntin.widthMm}mm)`'),
     '_.muntin.enabled&&` · Karolaj (${_.muntin.cols}D×${_.muntin.rows}Y, ${_.muntin.widthMm}mm${' + OZ + '&&OZKV.colorName?OZKV.colorName(_.muntin.color):""})`', 'teklif: karolaj rengi')
+# GlassTool camı eksiksiz kaydedilsin (kullanıcı: "adı, rengi, fiyatı düzgün girilmeden kaydetmesin; diğer camlar gibi olsun"):
+# "Sadece Kataloğa Ekle" ve "Kaydet & Aktif Poza Uygula" önce tamamlama penceresini açar; cam onaydan sonra kaydedilir.
+mgt = find1(r'const l=([\w$]+)\[o\.productId\]\?\?\1\.CLEAR;.{0,400}?\(([\w$]+)\[o\.pvbType\]\?\?\2\.std_076\)', 'GlassTool ürün + PVB tabloları')
+GT_IR, GT_MR = mgt.group(1), mgt.group(2)
+sub(E('J=()=>{const Y=ud(x||A.autoName,k,A);l(Y),h(`"${Y.name}" Şişecam kombinasyonu kataloğa kaydedildi`,"ok")},he=()=>{const Y=ud(x||A.autoName,k,A);c(Y,w?y.spacer:void 0)}'),
+    (f'J=()=>{{const Y0=ud(x||A.autoName,k,A),__f=Y=>{{l(Y),h(`"${{Y.name}}" Şişecam kombinasyonu kataloğa kaydedildi`,"ok")}};{OZ}&&OZKV.gtSave?OZKV.gtSave(Y0,{{config:y,perf:A,catalog:i,typed:x,products:{GT_IR},pvb:{GT_MR}}},__f):__f(Y0)}},'
+     f'he=()=>{{const Y0=ud(x||A.autoName,k,A),__f=Y=>c(Y,w?y.spacer:void 0);{OZ}&&OZKV.gtSave?OZKV.gtSave(Y0,{{config:y,perf:A,catalog:i,typed:x,products:{GT_IR},pvb:{GT_MR}}},__f):__f(Y0)}}'),
+    'GlassTool camı: kayıttan önce ad / kategori / görünüm / fiyat zorunlu')
+
 # Teklif bileşeni değişkenleri
 mq = find1(rf'\(\{{project:({ID}),totals:({ID}),catalog:({ID}),settings:({ID}),onUpdateProject:({ID}),notify:({ID})\}}\)=>\{{const ({ID})=\1\.commercial,({ID})=({ID})\[\7\.language\]\?\?\9\.TR', 'teklif bileşeni')
 QP, QE, QC, QCOM, QH = mq.group(1), mq.group(2), mq.group(3), mq.group(7), mq.group(8)

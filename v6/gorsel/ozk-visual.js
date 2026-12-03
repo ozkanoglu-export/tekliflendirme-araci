@@ -198,12 +198,194 @@
     } catch (e) {}
   }
 
+  /* ===== Şişecam GlassTool camı: eksiksiz kayıt (kullanıcı: "camı oluştururken rengi, adı, fiyatı düzgün girilsin;
+     diğer camlar gibi olsun, olmadan kaydetmesin" · "teklifteki görsellerinde cam çıkmıyor")
+     GlassTool'un adı ("Şişecam 4(#2) + 16 Ar + 4 …") cam dizilimi olarak okunamıyordu → tek cam sanılıyor, ısıcam çıtası ve
+     rengi çizilmiyordu. Kayıttan önce tamamlama penceresi: ad, kategori, görünüm (renk) ve fiyat zorunlu; dizilim (4+16+4),
+     ısıcam / üçlü bilgisi camın üstüne yazılır. Fiyat GlassTool'un önerisiyle gelir, kullanıcı ne yazarsa o kaydedilir. */
+  var GT_STYLE = [
+    ['clear', 'Şeffaf (düzcam / klasik ısıcam)'],
+    ['lowe', 'Low-E · Sinerji'],
+    ['solar', 'Solar Low-E · Konfor'],
+    ['triple', 'Üçlü cam'],
+    ['reflect', 'Reflekte (aynalı)'],
+    ['tint', 'Renkli / füme / bronz'],
+    ['lam', 'Lamine (güvenlik)'],
+    ['lamAc', 'Akustik lamine'],
+    ['satin', 'Satina (mat)'],
+    ['pattern', 'Buzlu (desenli)'],
+  ]
+  var GT_CAT = { clear: 'Standart Çift Isıcam', lowe: 'Isıcam Sinerji (Low-E)', solar: 'Isıcam Konfor (Solar Low-E)', triple: 'Üçlü Camlar (Triple)', reflect: 'Reflekte & Renkli Camlar', tint: 'Reflekte & Renkli Camlar', lam: 'Lamine & Akustik Güvenlik', lamAc: 'Lamine & Akustik Güvenlik', satin: 'Buzlu / Satina Camlar', pattern: 'Buzlu / Satina Camlar' }
+  function gtNum(v) {
+    var n = Math.round((+v || 0) * 10) / 10
+    return String(n).replace('.', ',')
+  }
+  // GlassTool yapılandırmasından dizilim + görünüm
+  function gtInfo(ctx) {
+    var perf = ctx.perf || {},
+      P = ctx.products || {},
+      M = ctx.pvb || {}
+    var panes = perf.activePanes || [],
+      cav = perf.activeCavities || []
+    var parts = []
+    panes.forEach(function (p, i) {
+      parts.push(p.isLaminated ? gtNum(p.thicknessMm) + gtNum(p.thickness2Mm) : gtNum(p.thicknessMm))
+      if (cav[i]) parts.push(gtNum(cav[i].widthMm))
+    })
+    var fam = panes.map(function (p) {
+      var pr = P[p.productId] || {}
+      return { id: p.productId || '', fam: String(pr.family || ''), short: String(pr.shortName || '') }
+    })
+    var has = function (re) {
+      return fam.some(function (f) {
+        return re.test(f.fam + ' ' + f.id + ' ' + f.short)
+      })
+    }
+    var lam = panes.some(function (p) {
+        return p.isLaminated
+      }),
+      ac = panes.some(function (p) {
+        return p.isLaminated && (M[p.pvbType] || {}).acoustic
+      }),
+      temp = panes.some(function (p) {
+        return p.heatTreatment === 'tempered'
+      })
+    var n = panes.length,
+      triple = n >= 3,
+      igu = n >= 2
+    var style = 'clear'
+    if (has(/SATINA/)) style = 'satin'
+    else if (has(/Reflektif|TENTESOL/)) style = 'reflect'
+    else if (has(/TINTED/)) style = 'tint'
+    else if (ac) style = 'lamAc'
+    else if (lam) style = 'lam'
+    else if (triple) style = 'triple'
+    else if (has(/Solar Low-E|NEUTRAL|DEEP_BLUE/)) style = 'solar'
+    else if (has(/Low-E/)) style = 'lowe'
+    // ad: katalogdaki camlarla aynı düzen ("4+16+4 Isıcam Sinerji")
+    var w = []
+    var sol = has(/Solar Low-E|NEUTRAL|DEEP_BLUE/),
+      low = has(/^Isı Kontrol/)
+    if (triple) w.push(sol && low ? 'İç Sinerji Dış Konfor' : sol ? 'Konfor' : low ? 'Sinerji' : '', 'Üçlü Cam')
+    else if (igu) w.push(style === 'satin' ? 'Satina Isıcam' : 'Isıcam', sol ? 'Konfor' : low ? 'Sinerji' : '')
+    else w.push(lam ? 'Lamine Cam' : style === 'satin' ? 'Satina Cam' : 'Düzcam')
+    if (style === 'reflect') w.push('Reflekte')
+    if (style === 'tint') w.push('Dış Cam Renkli')
+    if (lam && (igu || triple)) w.push('Lamine')
+    if (ac) w.push('Akustik')
+    if (temp) w.push('Temperli')
+    var comp = parts.join('+')
+    var name = (comp + (igu ? ' ' : 'mm ') + w.filter(Boolean).join(' ')).replace(/\s+/g, ' ').trim()
+    return { comp: comp, igu: igu, triple: triple, style: style, name: name, cat: igu || lam ? GT_CAT[style] : 'Tek Camlar' }
+  }
+  function gtSave(Y, ctx, done) {
+    var info
+    try {
+      info = gtInfo(ctx || {})
+    } catch (e) {
+      info = { comp: '', igu: true, triple: false, style: 'clear', name: Y.name, cat: 'Şişecam GlassTool Özel' }
+    }
+    var cat = (ctx && ctx.catalog) || {},
+      G = cat.glasses || {}
+    var typed = String((ctx && ctx.typed) || '').trim()
+    var name0 = typed && !/^Şişecam\s/.test(typed) ? typed : info.name
+    var taken = function (nm) {
+      return Object.keys(G).some(function (k) {
+        return G[k] && String(G[k].name).toLocaleLowerCase('tr') === String(nm).toLocaleLowerCase('tr')
+      })
+    }
+    // katalogda aynı adlı cam varsa öneri ayrışsın (kayıtta aynı ad kabul edilmez)
+    if (taken(name0)) name0 = name0 + ' Şişecam'
+    for (var nn = 2; taken(name0) && nn < 50; nn++) name0 = name0.replace(/ \(\d+\)$/, '') + ' (' + nn + ')'
+    var cats = []
+    Object.keys(G).forEach(function (k) {
+      var c = G[k] && G[k].category
+      if (c && cats.indexOf(c) < 0 && !G[k].panel) cats.push(c)
+    })
+    if (cats.indexOf('Şişecam GlassTool Özel') < 0) cats.push('Şişecam GlassTool Özel')
+    var sw = function (s) {
+      var p = PAPER[s] || PAPER.clear
+      return 'linear-gradient(135deg,' + p[0][0] + ',' + p[1][0] + ',' + p[2][0] + ')'
+    }
+    var m = aiModal(
+      '<div class="ozk-ai-h"><b>🪟 Camı kataloğa ekle — bilgileri tamamla</b><button data-x>✕</button></div>' +
+        '<p class="ozk-ai-p">Cam, katalogdaki diğer camlar gibi kaydedilir: çizimde, 3D\'de ve teklif görselinde bu görünümle çıkar. Ad, kategori, görünüm ve fiyat girilmeden kaydedilmez.</p>' +
+        '<div class="ozk-gt-info"><span>Dizilim <b>' + esc(info.comp || '–') + '</b></span><span>' + (info.triple ? 'Üçlü ısıcam' : info.igu ? 'Çift ısıcam' : 'Tek cam') + '</span><span>Ug <b>' + esc(String(Y.ug)) + '</b></span><span>' + esc(String(Y.thicknessMm)) + ' mm</span><span>' + esc(String(Y.weightKgPerM2)) + ' kg/m²</span>' + (Y.rwDb ? '<span>Rw ' + esc(String(Y.rwDb)) + ' dB</span>' : '') + '</div>' +
+        '<label class="ozk-ai-lbl">Cam adı (teklifte bu ad görünür)<input data-n value="' + esc(name0) + '"></label>' +
+        '<label class="ozk-ai-lbl">Kategori<select data-c>' +
+        cats
+          .map(function (c) {
+            return '<option' + (c === info.cat ? ' selected' : '') + '>' + esc(c) + '</option>'
+          })
+          .join('') +
+        '</select></label>' +
+        '<div class="ozk-ai-lbl">Görünüm / renk (çizim, 3D ve teklif görseli)<div class="ozk-gt-sty">' +
+        GT_STYLE.map(function (s) {
+          return '<label><input type="radio" name="ozk-gt-s" value="' + s[0] + '"' + (s[0] === info.style ? ' checked' : '') + '><i style="background:' + sw(s[0]) + '"></i>' + esc(s[1]) + '</label>'
+        }).join('') +
+        '</div></div>' +
+        '<label class="ozk-ai-lbl">Fiyat (€ / m², KDV hariç)<input data-p type="number" min="0" step="0.01" value="' + esc(String(Y.price || '')) + '"></label>' +
+        '<p class="ozk-ai-p" style="margin-top:-4px">GlassTool önerisi: ' + esc(String(Y.price)) + ' € / m² (cam zammı dahil). Değiştirirsen yazdığın fiyat kaydedilir.</p>' +
+        '<div class="ozk-ai-f"><span data-msg></span><button class="ozk-ai-go" data-ok>Kaydet</button></div>',
+    )
+    m.querySelector('[data-x]').onclick = aiClose
+    m.querySelector('[data-ok]').onclick = function () {
+      var nm = m.querySelector('[data-n]').value.replace(/\s+/g, ' ').trim()
+      var c = m.querySelector('[data-c]').value
+      var sr = m.querySelector('input[name="ozk-gt-s"]:checked')
+      var pr = +String(m.querySelector('[data-p]').value).replace(',', '.')
+      var msg = m.querySelector('[data-msg]')
+      if (nm.length < 3) return (msg.textContent = '⚠ Cam adını yazın')
+      var dup = Object.keys(G).some(function (k) {
+        return G[k] && String(G[k].name).toLocaleLowerCase('tr') === nm.toLocaleLowerCase('tr')
+      })
+      if (dup) return (msg.textContent = '⚠ Bu adla bir cam zaten var — farklı bir ad yazın')
+      if (!c) return (msg.textContent = '⚠ Kategori seçin')
+      if (!sr) return (msg.textContent = '⚠ Görünüm / renk seçin')
+      if (!(pr > 0)) return (msg.textContent = '⚠ Fiyatı girin (0\'dan büyük)')
+      var st = sr.value
+      var Y2 = Object.assign({}, Y, {
+        name: nm,
+        category: c,
+        price: Math.round(pr * 100) / 100,
+        ozkStyle: st,
+        ozkComp: info.comp || undefined,
+        ozkIgu: !!info.igu,
+        ozkTriple: !!info.triple,
+        frosted: st === 'satin' || st === 'pattern' ? true : !!Y.frosted,
+      })
+      aiClose()
+      done(Y2)
+    }
+    setTimeout(function () {
+      var i = m.querySelector('[data-n]')
+      if (i) i.focus()
+    }, 50)
+  }
+  // Eski (bu düzeltmeden önce kaydedilmiş) GlassTool camları: dizilimi adından / spec'inden çıkar
+  function gtLegacy(g) {
+    if (!g || !/^SISECAM_/.test(String(g.key || '')) || g.ozkComp) return null
+    var s = String(g.sisecamSpec || g.name || '').split(' · ')[0].replace(/^Şişecam\s*/, '')
+    var seg = s.split('+')
+    var nums = seg.map(function (x) {
+      var m = x.match(/(\d+(?:[.,]\d+)?)/)
+      return m ? m[1] : ''
+    })
+    if (nums.some(function (x) {
+      return !x
+    }))
+      return null
+    return { comp: nums.join('+'), igu: seg.length >= 3, triple: seg.length >= 5 }
+  }
   /* ------------------------------------------------------- cam sınıflandırma */
   var G_CACHE = {}
   function classify(g) {
     if (!g) return { style: 'clear', igu: true, triple: false }
-    var ck = g.key + '|' + g.name
+    var ck = g.key + '|' + g.name + '|' + (g.ozkStyle || '')
     if (G_CACHE[ck]) return G_CACHE[ck]
+    // GlassTool'dan eksiksiz kaydedilen cam: görünüm ve dizilim camın kendisinde
+    if (g.ozkStyle && PAPER[g.ozkStyle]) return (G_CACHE[ck] = { style: g.panel ? 'panel' : g.ozkStyle, igu: !!g.ozkIgu && !g.panel, triple: !!g.ozkTriple })
+    var lg = gtLegacy(g)
     // Tür, kategoriden değil camın kendi adından/kodundan belirlenir (kategoriler birden çok türü kapsar)
     var n = (String(g.name || '') + ' ' + String(g.key || '')).toLocaleLowerCase('tr')
     var cat = String(g.category || '')
@@ -211,6 +393,10 @@
     if (/^LMN/.test(g.key) || /^STN/.test(g.key)) single = true
     var compM = String(g.name || '').match(/^\s*(\d+(?:[.,]\d+)?(?:\s*lamine)?(?:\s*\+\s*\d+(?:[.,]\d+)?)+)/i)
     var triple = /üçlü|triple/.test(n) || (compM ? (compM[1].match(/\+/g) || []).length >= 4 : false)
+    if (lg) {
+      single = !lg.igu
+      triple = lg.triple
+    }
     var style = 'clear'
     if (g.panel) style = 'panel'
     else if (/jaluzi/.test(n)) style = 'blinds'
@@ -731,7 +917,9 @@
       }
       var comp = ''
       var m = name.match(/^\s*(\d+(?:[.,]\d+)?(?:\s*lamine)?(?:\s*\+\s*\d+(?:[.,]\d+)?)+)/i)
+      var lgc = g.ozkComp || (gtLegacy(g) || {}).comp
       if (m) comp = m[1].replace(/\s*lamine/i, '').replace(/\s+/g, '')
+      else if (lgc) comp = lgc
       else {
         var m2 = name.match(/^\s*(\d+(?:[.,]\d+)?)\s*mm/i)
         if (m2) comp = m2[1] + ' mm'
@@ -8027,6 +8215,7 @@
       })
     },
     g6Suggest: g6Suggest,
+    gtSave: gtSave,
     g6Open: g6Open,
     isLambri: isLambri,
     camPatch: camPatch,
