@@ -449,24 +449,16 @@ __OZK_CANVAS_DAY__
 /* =====================================================================
    PREMİUM TEKLİF (6.2): antet, profil sistemleri, cam özeti
    ===================================================================== */
-/* Antet açıkken teklifteki logo tekrar etmesin (antette zaten var) */
-html[data-ozk-antet='1'] .print-sheet img[alt^='Özkanoğlu —'] {
-  display: none !important;
+/* Antet: teklifin en sonunda bir kez (adresler + logo); baştaki kendi logosu + yazısı kalır */
+.print-sheet .ozk-antet-end {
+  margin-top: 22px;
+  break-inside: avoid;
+  page-break-inside: avoid;
 }
-html[data-ozk-antet='1'] .print-sheet img[alt^='Özkanoğlu —'] + div {
-  border-inline-start: 0 !important;
-  padding-inline-start: 0 !important;
-}
-/* Ekranda: antetin üst ve alt bandı teklif kâğıdında görünür (baskı önizlemesi gibi) */
-@media screen {
-  html[data-ozk-antet='1'] .print-sheet:not(.print-only) {
-    background-image: var(--ozk-antet-top), var(--ozk-antet-bottom);
-    background-repeat: no-repeat, no-repeat;
-    background-position: top center, bottom center;
-    background-size: 100% auto, 100% auto;
-    padding-top: 16.5% !important;
-    padding-bottom: 33% !important;
-  }
+.print-sheet .ozk-antet-end img {
+  display: block;
+  width: 100%;
+  height: auto;
 }
 .ozk-spec {
   border-top: 2px solid #002b5c;
@@ -1335,3 +1327,42 @@ html[data-ozk-theme='day'] #ozk-mbar button.on { color: #1f1d19; background: rgb
   html[data-ozk-m] #ozk-theme-ui.open [data-fab] { display: none !important; }
 }
 @media screen and (max-width: 820px) { html.ozk-modal-open #ozk-mbar { display: none !important; } html.ozk-modal-open[data-ozk-m] #root { height: 100dvh !important; } }
+
+/* Teklif sadeleştirme: ikincil teknik satırlar + cam sipariş listesi (Teknik ayrıntı: Sade) */
+html:not([data-ozk-qfull]) .print-sheet .ozk-q2 { display: none !important; }
+.ozk-qdetail { display: flex; align-items: center; gap: 6px; margin-top: 8px; font-size: 11px; color: #64748b; }
+.ozk-qdetail span { flex: 1; font-weight: 600; letter-spacing: .02em; }
+
+/* ---------- Teklif poz görselleri (kullanıcı isteği: görseller küçük ve boşluklu kalıyordu) ----------
+   Yalnız yerleşim: hiçbir yazı / fiyat değişmez. Çizimler vektör (SVG); en-boy oranıyla büyür, üst-alt boşluk kalmaz. */
+.print-sheet .h-\[185px\] { height: auto !important; }
+.print-sheet .h-\[185px\] > svg.ozk-paper { height: auto !important; max-height: 340px; }
+/* Sığdır: çizim sütunu 290 → 320 px */
+@media (min-width: 768px) {
+  html[data-ozk-qlay='fit'] .print-sheet .md\:grid-cols-\[290px_1fr\] { grid-template-columns: 320px 1fr !important; }
+}
+@media print {
+  html[data-ozk-qlay='fit'] body .print-sheet .md\:grid-cols-\[290px_1fr\] { grid-template-columns: 320px 1fr !important; }
+}
+/* Her sayfaya 1 poz: çizimler tam genişlikte üstte, tablo altta; baskıda her poz yeni sayfada */
+html[data-ozk-qlay='page'] .print-sheet .md\:grid-cols-\[290px_1fr\],
+html[data-ozk-qlay='page'] body .print-sheet .md\:grid-cols-\[290px_1fr\] { grid-template-columns: 1fr !important; }
+html[data-ozk-qlay='page'] .print-sheet .md\:grid-cols-\[290px_1fr\] > :first-child { border-inline-end: 0 !important; border-bottom: 1px solid #e0e7ff !important; }
+html[data-ozk-qlay='page'] .print-sheet .h-\[185px\] > svg.ozk-paper { max-height: 420px; }
+@media print {
+  html[data-ozk-qlay='page'] .print-sheet .print-avoid-break.border-indigo-200 { break-inside: avoid !important; page-break-inside: avoid !important; }
+  html[data-ozk-qlay='page'] .print-sheet .print-avoid-break.border-indigo-200 ~ .print-avoid-break.border-indigo-200 { break-before: page !important; page-break-before: always !important; }
+}
+
+/* Garanti dışı notu (poz kartının altında, küçük) */
+.print-sheet [data-ozk-wn]::after {
+  content: attr(data-ozk-wn);
+  display: block;
+  white-space: pre-line;
+  border-top: 1px solid #fecaca;
+  background: #fef2f2;
+  color: #991b1b;
+  font-size: 9px;
+  line-height: 1.4;
+  padding: 5px 12px;
+}

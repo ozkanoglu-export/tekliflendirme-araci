@@ -152,6 +152,36 @@ sub(rf'(function {ID}\(({ID}),({ID}),({ID})\)\{{const ({ID})=\2/\(1\+Math\.max\(
 sub(rf'(packaging:{ID},pallet:{ID},freight:{ID},)(subtotal:)', r'\1installation:__oI,\2', 'toplam: montaj alanı')
 sub(rf'(grossProfit:{ID}-{ID}-{ID}-{ID}-{ID}-{ID})\}}', r'\1-__oI}', 'toplam: brüt kâr montaj düşümü')
 
+# Poz başlığı "Sistem / Seri": yalnız marka + seri adı (parantezli ray / mm / odacık ayrıntısı müşteri teklifinde kalabalık — kullanıcı isteği)
+sub(rf'({ID})=({ID})\?({ID})\.map\(({ID})=>`\$\{{\4\.brand\}} \$\{{\4\.name\}}`\)\.join\(" \+ "\):`\$\{{({ID})\.brand\}} \$\{{\5\.name\}} \(\$\{{\5\.thickness\}} mm\$\{{\5\.chambers\?`, \$\{{\5\.chambers\}} \$\{{({ID})\.chambers\}}`:""\}}\)`',
+    lambda m: (f'{m.group(1)}={m.group(2)}?{m.group(3)}.map({m.group(4)}=>{OZ}?OZKV.seriesLabel({m.group(4)}):`${{{m.group(4)}.brand}} ${{{m.group(4)}.name}}`).join(" + "):'
+               f'{OZ}?OZKV.seriesLabel({m.group(5)}):`${{{m.group(5)}.brand}} ${{{m.group(5)}.name}} (${{{m.group(5)}.thickness}} mm${{{m.group(5)}.chambers?`, ${{{m.group(5)}.chambers}} ${{{m.group(6)}.chambers}}`:""}})`'),
+    'teklif: poz başlığında yalnız seri adı')
+
+# Garanti dışı notu (kullanıcı isteği): çizimde ENGEL / UYARI veren poz teklife girerse kartın altında küçük not + sebep.
+# Fiyat / tutar değişmez; yalnız kart kutusuna data-ozk-wn özniteliği eklenir (CSS ::after ile basılır).
+mw = find1(rf'const ({ID})=({ID})\.coupledUnits&&\2\.coupledUnits\.length>0\?{ID}\(\2,{ID}\):null,', 'teklif kartı: birleşik birimler')
+mg = find1(rf',{ID}=({ID})\.sashes\.filter\(({ID})=>\2\.active&&\2\.handleMode==="custom_bottom"\)', 'teklif kartı: geometri')
+sub(r'return n\.jsxs\("div",\{className:"print-avoid-break overflow-hidden rounded-xl border border-indigo-200 bg-white shadow-sm",children:\[',
+    f'return n.jsxs("div",{{className:"print-avoid-break overflow-hidden rounded-xl border border-indigo-200 bg-white shadow-sm",...({OZ}?OZKV.warrantyAttrs({mg.group(1)},{mw.group(1)}):{{}}),children:[',
+    'teklif kartı: garanti dışı notu')
+
+# Cam fiyatları +%7 (kullanıcı isteği, 12.2026): tüm camlar (panel / dolgu hariç), tüm para birimleri (fiyat EUR tabanlı,
+# diğer kurlar bundan çevrilir). Tek seferlik: varsayılanlar + kayıtlı katalog bir kez artar (katalogda ozkGlassHike işareti),
+# sonradan eklenen / elle değiştirilen fiyatlara bir daha dokunulmaz. GlassTool'un önerdiği cam fiyatı da +%7.
+mck = find1(rf'({ID})="ozkanoglu_pencad60_catalog"', 'katalog anahtarı')
+mcat = find1(rf'function ({ID})\(\)\{{try\{{const ({ID})=localStorage\.getItem\(({E(mck.group(1))})\);if\(!\2\)return ({ID});', 'katalog yükleme')
+CATF, CATD = mcat.group(1), mcat.group(4)
+sub(E(f'function {CATF}(){{try{{const {mcat.group(2)}=localStorage.getItem({mcat.group(3)});'),
+    f'function {CATF}(){{const __c={CATF}0();return {OZ}?OZKV.glassHike(__c,{CATD}):__c}}function {CATF}0(){{try{{const {mcat.group(2)}=localStorage.getItem({mcat.group(3)});',
+    'katalog: cam fiyatları +%7 (tek seferlik)')
+mimp = find1(rf'function ({ID})\(({ID}),({ID})\)\{{if\(!\2\|\|typeof \2!="object"\)return \3;const {ID}=\{{\.\.\.{E(CATD)}\.series', 'katalog içe aktarma')
+IMPF = mimp.group(1)
+sub(E(f'function {IMPF}({mimp.group(2)},{mimp.group(3)}){{if(!'),
+    f'function {IMPF}(a,b){{const __r={IMPF}0(a,b);return {OZ}&&__r!==b?OZKV.glassHike(__r,{CATD}):__r}}function {IMPF}0({mimp.group(2)},{mimp.group(3)}){{if(!',
+    'katalog içe aktarma: eski dosyadaki camlar da +%7 (işaretsizse)')
+sub(r'(r\+=4\.5:[\w$]+\.spacer==="stainless"&&\(r\+=2\.5\),Math\.round\(r)\*100\)/100\}',
+    rf'\1*({OZ}?OZKV.GLASS_HIKE:1)*100)/100}}', 'GlassTool önerilen cam fiyatı +%7')
 # Teklif bileşeni değişkenleri
 mq = find1(rf'\(\{{project:({ID}),totals:({ID}),catalog:({ID}),settings:({ID}),onUpdateProject:({ID}),notify:({ID})\}}\)=>\{{const ({ID})=\1\.commercial,({ID})=({ID})\[\7\.language\]\?\?\9\.TR', 'teklif bileşeni')
 QP, QE, QC, QCOM, QH = mq.group(1), mq.group(2), mq.group(3), mq.group(7), mq.group(8)

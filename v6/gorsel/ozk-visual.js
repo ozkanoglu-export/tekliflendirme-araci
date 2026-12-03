@@ -1590,44 +1590,37 @@
     var q = document.querySelector('.print-sheet:not(.print-only)')
     return !!(q && q.offsetParent !== null)
   }
+  // Antet (kullanıcı kararı): teklifin kendi logosu + yazısı yalnız başta kalır; antet bandı (adresler + logo)
+  // her sayfaya basılmaz, yalnız teklifin EN SONUNA bir kez eklenir — ekranda da PDF'te de.
   function applyAntet(forPrint) {
     try {
       var on = antetOn()
       document.documentElement.setAttribute('data-ozk-antet', on ? '1' : '0')
-      if (ASSETS.antet_ust) {
-        document.documentElement.style.setProperty('--ozk-antet-top', 'url(' + ASSETS.antet_ust + ')')
-        document.documentElement.style.setProperty('--ozk-antet-bottom', 'url(' + ASSETS.antet_alt + ')')
-      }
+      // eski "her sayfaya tam antet" baskı kuralı ve resmi kalksın
       var st = document.getElementById('ozk-antet-print')
-      if (!st && ASSETS.antet) {
-        st = document.createElement('style')
-        st.id = 'ozk-antet-print'
-        // @page arka planı her basılı sayfada tekrar eder; konum içerik alanına göre (kenar boşluğu kadar geri)
-        // Antet her basılı sayfaya GERÇEK RESİM olarak basılır ("Arka plan grafikleri" kapalı olsa da çıkar):
-        // sayfa kenarı 0, antet sabit konumlu tam sayfa resim (Chrome her sayfada tekrarlar), içerik boşluğu
-        // her sayfada tekrar eden iç boşlukla (box-decoration-break: clone) bırakılır. Zoom .9 → boşluklar /0,9.
-        st.textContent =
-          '@page{size:A4 portrait;margin:0 !important}' +
-          'html,body{margin:0!important;filter:none!important;transform:none!important}' +
-          'html,body,#root,#root *:has(.print-sheet),.print-sheet{background:transparent!important}' +
-          '.print-sheet:not(.print-only){zoom:.9;padding:34.45mm 13.35mm 58.9mm!important;-webkit-box-decoration-break:clone;box-decoration-break:clone}' +
-          '#ozk-antet-img{display:block!important;position:fixed;top:0;left:0;width:210mm;height:297mm;z-index:-1;pointer-events:none;object-fit:fill}' +
-          'html,body,.print-sheet,.print-sheet *{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}'
-      }
-      if (ASSETS.antet && document.body && !document.getElementById('ozk-antet-img')) {
-        var im = document.createElement('img')
-        im.id = 'ozk-antet-img'
-        im.alt = ''
-        im.src = ASSETS.antet
-        im.style.display = 'none'
-        document.body.appendChild(im)
-      }
-      // en sona taşı: uygulamanın kendi @page kuralından sonra gelmeli
-      if (st && document.body && st.parentNode !== document.body) document.body.appendChild(st)
-      else if (st && !st.parentNode) document.head.appendChild(st)
-      // Antet sadece müşteri teklifi basılırken (kesim listesi vb. baskılarda değil)
-      if (st) st.media = on && (forPrint ? quoteVisible() : true) ? 'print' : 'not all'
+      if (st) st.remove()
+      var oi = document.getElementById('ozk-antet-img')
+      if (oi) oi.remove()
+      placeAntetEnd()
     } catch (e) {}
+  }
+  function placeAntetEnd() {
+    var sh = document.querySelector('.print-sheet:not(.print-only)')
+    var ex = document.getElementById('ozk-antet-end')
+    if (!antetOn() || !sh || !ASSETS.antet_alt) {
+      if (ex) ex.remove()
+      return
+    }
+    if (!ex) {
+      ex = document.createElement('div')
+      ex.id = 'ozk-antet-end'
+      ex.className = 'ozk-antet-end'
+      var im = document.createElement('img')
+      im.alt = ''
+      im.src = ASSETS.antet_alt
+      ex.appendChild(im)
+    }
+    if (ex.parentNode !== sh || sh.lastElementChild !== ex) sh.appendChild(ex)
   }
   /* PDF dosya adı: kaydederken Chrome sayfa başlığını dosya adı yapar.
      Teklif → TEKLİF-MÜŞTERİ-ÜLKE-SERİ, Maliyet (birim fiyatlar) → BİRİM-FİYAT-…; ilk kelime teklif diline göre. */
@@ -1810,7 +1803,7 @@
                 },
                 className: 'h-4 w-4 rounded accent-brand-500',
               }),
-              n.jsx('span', { children: '📄 Antetli kâğıt (PDF / baskı arka planı)' }),
+              n.jsx('span', { children: '📄 Antet (teklifin sonunda adres + logo)' }),
             ],
           }),
           ctx ? issueButton(n, Object.assign({ totals: e, fmt: g }, ctx)) : null,
@@ -3646,6 +3639,13 @@
     var first = !APP
     APP = a
     if (ERP.on) scheduleSave(first)
+    // Açılışta yarım kalan projenin içine değil Projeler ekranına gelinsin (kullanıcı isteği): oradan yeni proje ya da devam
+    if (first && !bindApp._home) {
+      bindApp._home = true
+      setTimeout(function () {
+        if (!ERP.openReq) clickNav(/^Projeler/)
+      }, 250)
+    }
     if (!bindApp._raf)
       bindApp._raf = requestAnimationFrame(function () {
         bindApp._raf = 0
@@ -4094,6 +4094,7 @@
     if (d.type === 'oie:takeover-req') return onTakeoverReq(d)
     if (d.type === 'oie:takeover-rep') return onTakeoverRep(d)
     if (d.type === 'oie:open' && d.localId) {
+      ERP.openReq = true
       // ERP → Teklifler → Düzenle: o projeyi çizimde aç (açık proje önce kaydedilir)
       saveNow()
       erpCall('pcd:load', { localId: d.localId })
@@ -4213,6 +4214,9 @@
         ERP.status = 'ok'
         ERP.savedAt = Date.now()
         erpBadge()
+        try {
+          window.dispatchEvent(new Event('ozk:erp-saved'))
+        } catch (e) {}
       })
       .catch(function (e) {
         ERP.lastSig = ''
@@ -4533,7 +4537,16 @@
       var t = setInterval(function () {
         if (!document.hidden) load()
       }, 30000)
+      // kayıt olunca liste tazelensin (yeni taslak hemen görünsün)
+      var tl = 0
+      function onSaved() {
+        clearTimeout(tl)
+        tl = setTimeout(load, 400)
+      }
+      window.addEventListener('ozk:erp-saved', onSaved)
       return function () {
+        clearTimeout(tl)
+        window.removeEventListener('ozk:erp-saved', onSaved)
         clearInterval(t)
       }
     }, [])
@@ -5357,6 +5370,7 @@
     try {
       for (var i = 0; i < sheets.length; i++) {
         var sh = sheets[i]
+        qSimplify(sh)
         var want = lang.toLowerCase()
         if (sh.getAttribute('lang') !== want) sh.setAttribute('lang', want) // büyük harf başlıklar dile göre (PROFILE, İ değil)
         var P = lang === 'TR' ? null : i18nPrep(lang)
@@ -5400,6 +5414,105 @@
       i18nBusy = false
     }
   }
+  /* Teklif sadeleştirme (kullanıcı: "yan taraftaki detaylar çok kalabalık, makul oranda sadeleşsin"):
+     poz kartında müşteriyi ilgilendirmeyen ikincil satırlar (destek sacı, kol rengi, ağırlık/çevre; ölçü satırları kalır) ve
+     cam sipariş listesi gizlenir. Fiyat / hesap değişmez; yan panelde "Teknik ayrıntı: Sade / Tam" ile geri açılır. */
+  var QFULL = 'ozk.quote.full'
+  function qFull() {
+    try {
+      return localStorage.getItem(QFULL) === '1'
+    } catch (e) {
+      return false
+    }
+  }
+  function qSimplify(sh) {
+    var rows = sh.querySelectorAll('tr')
+    for (var k = 0; k < rows.length; k++) {
+      var td = rows[k].firstElementChild
+      if (!td || td.tagName !== 'TD') continue
+      var c = td.className || ''
+      var dims = /\d\s*×\s*\d/.test((td.nextElementSibling && td.nextElementSibling.textContent) || '') // ölçü satırı (net kasa) kalır
+      if (!dims && (/\bitalic\b/.test(c) || /font-bold text-slate-700/.test(c))) rows[k].classList.add('ozk-q2')
+    }
+    var ths = sh.querySelectorAll('thead th:first-child')
+    for (var j = 0; j < ths.length; j++) if ((ths[j].textContent || '').trim() === '#') ths[j].closest('table').classList.add('ozk-q2')
+  }
+  // Poz görselleri: 'fit' = teklifi sığdır (çizim sütunu geniş, boşluk yok) · 'page' = her sayfaya bir poz (büyük görsel)
+  var QLAY = 'ozk.quote.layout'
+  function qLayout() {
+    try {
+      return localStorage.getItem(QLAY) === 'page' ? 'page' : 'fit'
+    } catch (e) {
+      return 'fit'
+    }
+  }
+  function qRow(id, label, opts, onPick) {
+    var t = document.createElement('div')
+    t.id = id
+    t.className = 'ozk-qdetail'
+    t.innerHTML =
+      '<span>' + label + '</span>' +
+      opts
+        .map(function (o) {
+          return '<button type="button" data-v="' + o[0] + '">' + o[1] + '</button>'
+        })
+        .join('')
+    t.addEventListener('click', function (e) {
+      var b = e.target.closest('button')
+      if (!b) return
+      onPick(b.getAttribute('data-v'))
+      qToggleUi()
+    })
+    return t
+  }
+  function qToggleUi() {
+    var root = document.documentElement
+    if (qFull()) root.setAttribute('data-ozk-qfull', '1')
+    else root.removeAttribute('data-ozk-qfull')
+    root.setAttribute('data-ozk-qlay', qLayout())
+    var kb = Array.prototype.slice.call(document.querySelectorAll('aside button')).filter(function (b) {
+      return /Kompakt/.test(b.textContent || '')
+    })[0]
+    if (!kb) return
+    var host = kb.parentElement
+    var t = document.getElementById('ozk-qdetail')
+    if (!t) {
+      t = qRow('ozk-qdetail', 'Teknik ayrıntı', [['0', 'Sade'], ['1', 'Tam']], function (v) {
+        try {
+          localStorage.setItem(QFULL, v)
+        } catch (er) {}
+      })
+      host.parentNode.insertBefore(t, host.nextSibling)
+    }
+    var l = document.getElementById('ozk-qlay')
+    if (!l) {
+      l = qRow('ozk-qlay', 'Poz görseli', [['fit', 'Sığdır'], ['page', 'Her sayfaya 1 poz']], function (v) {
+        try {
+          localStorage.setItem(QLAY, v)
+        } catch (er) {}
+      })
+      t.parentNode.insertBefore(l, t.nextSibling)
+    }
+    // uygulamanın kendi seçili / seçili değil düğme stili (gece/gündüz temasıyla birlikte doğru renk)
+    var ON = 'rounded-lg border px-3 py-1 text-[11px] font-semibold border-brand-400 bg-brand-600 text-white on'
+    var OFF = 'rounded-lg border px-3 py-1 text-[11px] font-semibold border-ink-800 bg-ink-950 text-ink-400'
+    function mark(el, on) {
+      var c = on ? ON : OFF
+      if (el.className !== c) el.className = c
+    }
+    var full = qFull()
+    mark(t.querySelector('[data-v="0"]'), !full)
+    mark(t.querySelector('[data-v="1"]'), full)
+    var lay = qLayout()
+    mark(l.querySelector('[data-v="fit"]'), lay === 'fit')
+    mark(l.querySelector('[data-v="page"]'), lay === 'page')
+  }
+  setInterval(function () {
+    qToggleUi()
+    try {
+      placeAntetEnd()
+    } catch (e) {}
+  }, 800)
   var i18nQ = 0
   function i18nSchedule() {
     if (i18nQ) return
@@ -6376,7 +6489,84 @@
   else buildUI()
   setInterval(applyTheme, 5 * 60 * 1000)
 
+  // Teklif poz başlığı: "ADOPEN Perge 232 Çift Sliding" — parantezli ray / mm / odacık ayrıntısı yazılmaz
+  function seriesLabel(sr) {
+    if (!sr) return ''
+    var nm = String(sr.name || sr.shortName || '').replace(/\s*\([^)]*\)/g, '').replace(/\s{2,}/g, ' ').trim()
+    var br = String(sr.brand || '').trim()
+    return (br && nm.toUpperCase().indexOf(br.toUpperCase()) !== 0 ? br + ' ' : '') + nm
+  }
+  // Garanti dışı notu: çizimde ENGEL / UYARI (sistem sınırı vb.) olan poz teklife girerse kartın altında küçük not + sebep
+  var WN = {
+    TR: ['GARANTİ DIŞI', 'Bu poz, çizimde uyarı verilen teknik sınırların dışında hazırlanmıştır; üretici garantisi kapsamında değildir.', 'Sebep'],
+    EN: ['NOT COVERED BY WARRANTY', 'This item was drawn outside the technical limits flagged by the system; it is not covered by the manufacturer warranty.', 'Reason'],
+    DE: ['KEINE GEWÄHRLEISTUNG', 'Diese Position liegt außerhalb der vom System gemeldeten technischen Grenzen und fällt nicht unter die Herstellergarantie.', 'Grund'],
+    NL: ['BUITEN GARANTIE', 'Deze positie valt buiten de door het systeem gemelde technische grenzen en valt niet onder de fabrieksgarantie.', 'Reden'],
+    FR: ['HORS GARANTIE', 'Cette position dépasse les limites techniques signalées par le système ; elle n’est pas couverte par la garantie du fabricant.', 'Motif'],
+    IT: ['FUORI GARANZIA', 'Questa posizione è fuori dai limiti tecnici segnalati dal sistema; non è coperta dalla garanzia del produttore.', 'Motivo'],
+    RU: ['БЕЗ ГАРАНТИИ', 'Эта позиция выходит за технические пределы, отмеченные системой; гарантия производителя на неё не распространяется.', 'Причина'],
+    AR: ['خارج الضمان', 'هذا البند خارج الحدود الفنية التي نبّه إليها النظام، ولا يشمله ضمان الشركة المصنّعة.', 'السبب'],
+    ES: ['FUERA DE GARANTÍA', 'Esta posición está fuera de los límites técnicos señalados por el sistema; no está cubierta por la garantía del fabricante.', 'Motivo'],
+    PT: ['FORA DA GARANTIA', 'Esta posição está fora dos limites técnicos assinalados pelo sistema; não está coberta pela garantia do fabricante.', 'Motivo'],
+  }
+  function warrantyAttrs(geo, coupled) {
+    try {
+      var ds = []
+      var add = function (g) {
+        ;((g && g.diagnostics) || []).forEach(function (d) {
+          if (d && (d.severity === 'error' || d.severity === 'warn')) {
+            var t = String(d.title || d.reason || '').trim()
+            if (t && ds.indexOf(t) < 0) ds.push(t)
+          }
+        })
+      }
+      add(geo)
+      if (coupled && coupled.units)
+        coupled.units.forEach(function (u) {
+          add(u.geo)
+        })
+      if (!ds.length) return {}
+      var w = WN[quoteLang()] || WN.EN
+      return { 'data-ozk-wn': '⚠ ' + w[0] + ' — ' + w[1] + '\n' + w[2] + ': ' + ds.join(' · ') }
+    } catch (e) {
+      return {}
+    }
+  }
+  // Cam fiyatları +%7 (kullanıcı isteği 12.2026) — panel / dolgu hariç tüm camlar; fiyat EUR tabanlı, tüm para birimlerine yansır.
+  // Tek seferlik: her cam "ozkHk" işareti alır, katalog "ozkGlassHike" işareti alır; işaretli olana bir daha dokunulmaz.
+  var GLASS_HIKE = 1.07
+  function glassIsPanel(g) {
+    return !g || g.panel || g.category === 'Panel / Dolgu'
+  }
+  function hikedPrice(p) {
+    return Math.round((+p || 0) * GLASS_HIKE * 100) / 100
+  }
+  function glassHike(cat, defs) {
+    try {
+      if (defs && defs.glasses)
+        Object.keys(defs.glasses).forEach(function (k) {
+          var g = defs.glasses[k]
+          if (!glassIsPanel(g) && !g.ozkHk) {
+            g.price = hikedPrice(g.price)
+            g.ozkHk = 1
+          }
+        })
+      if (!cat || !cat.glasses || cat.ozkGlassHike) return cat
+      var gl = {}
+      Object.keys(cat.glasses).forEach(function (k) {
+        var g = cat.glasses[k]
+        gl[k] = glassIsPanel(g) || g.ozkHk ? g : Object.assign({}, g, { price: hikedPrice(g.price), ozkHk: 1 })
+      })
+      return Object.assign({}, cat, { glasses: gl, ozkGlassHike: 1 })
+    } catch (e) {
+      return cat
+    }
+  }
   window.OZKV = {
+    seriesLabel: seriesLabel,
+    glassHike: glassHike,
+    GLASS_HIKE: GLASS_HIKE,
+    warrantyAttrs: warrantyAttrs,
     version: '6.2',
     rehauColors: rehauColors,
     extraColors: extraColors,
