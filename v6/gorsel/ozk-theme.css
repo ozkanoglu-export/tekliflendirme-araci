@@ -1365,7 +1365,32 @@ html[data-ozk-qlay='page'] .print-sheet .h-\[185px\] > svg.ozk-paper { max-heigh
 @media print {
   html[data-ozk-qlay='page'] .print-sheet .print-avoid-break.border-indigo-200 { break-inside: avoid !important; page-break-inside: avoid !important; }
   html[data-ozk-qlay='page'] .print-sheet .print-avoid-break.border-indigo-200 ~ .print-avoid-break.border-indigo-200 { break-before: page !important; page-break-before: always !important; }
+  /* kapak varsa ilk poz da yeni sayfada; kat başlığı pozuyla aynı sayfada kalır */
+  html[data-ozk-qlay='page'] #ozk-qcover ~ .space-y-4 > .print-avoid-break.border-indigo-200 { break-before: page !important; page-break-before: always !important; }
+  html[data-ozk-qlay='page'] #ozk-qcover ~ .space-y-4 > .ozk-floor-h { break-before: page !important; page-break-before: always !important; break-after: avoid !important; }
+  html[data-ozk-qlay='page'] #ozk-qcover ~ .space-y-4 > .ozk-floor-h + .print-avoid-break.border-indigo-200 { break-before: auto !important; page-break-before: auto !important; }
 }
+/* Kapak (yalnız "Her sayfaya 1 poz"): firma tanıtımı + kullanılan sistemler; asıl ürün bölümü kapağa taşındığı için sonda gizli */
+html[data-ozk-qlay='page'] #ozk-qcover ~ .ozk-spec { display: none !important; }
+.ozk-qcover { color: #0f172a; }
+.ozk-qc-about { border-top: 2px solid #002b5c; padding-top: 12px; margin-bottom: 14px; }
+.ozk-qc-about > p { margin: 0 0 5px; font-size: 9.5px; line-height: 1.5; color: #334155; }
+.ozk-qc-about > p.ozk-qc-lead { font-size: 13px; font-weight: 800; color: #002b5c; margin-bottom: 6px; line-height: 1.3; }
+.ozk-qc-vals { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 9px 0; }
+.ozk-qc-vals > div { border: 1px solid #dbe3ef; border-radius: 12px; background: linear-gradient(160deg, #ffffff 0%, #f5f8fc 100%); padding: 7px 10px; break-inside: avoid; }
+.ozk-qc-vals span { display: block; font-size: 9px; font-weight: 800; letter-spacing: 0.14em; color: #b08d3c; }
+.ozk-qc-vals b { display: block; font-size: 11.5px; font-weight: 800; color: #002b5c; margin: 2px 0 3px; }
+.ozk-qc-vals p { margin: 0; font-size: 9.5px; line-height: 1.45; color: #475569; }
+.ozk-qc-steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px 8px; font-size: 9.5px; }
+.ozk-qc-steps i { grid-column: 1 / -1; font-style: normal; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; font-size: 9px; color: #002b5c; }
+.ozk-qc-steps span { display: flex; align-items: center; gap: 6px; border: 1px solid #dbe3ef; border-radius: 10px; padding: 5px 8px 5px 5px; background: #f8fafc; color: #0f172a; font-weight: 600; line-height: 1.3; }
+.ozk-qc-steps em { flex: none; font-style: normal; width: 17px; height: 17px; border-radius: 50%; background: #002b5c; color: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: 8.5px; font-weight: 800; }
+.ozk-qc-spec:empty { display: none; }
+.ozk-qc-t1 .ozk-qc-about > p:nth-of-type(3), .ozk-qc-t1 .ozk-qc-steps, .ozk-qc-t2 .ozk-qc-vals { display: none !important; }
+/* kapaktaki ürün bölümü sayfaya sığmazsa kart / satır bütün kalarak sonraki sayfaya akar (boşluk bırakmaz) */
+.ozk-qc-spec .ozk-spec { break-inside: auto !important; page-break-inside: auto !important; }
+.ozk-qc-spec .ozk-spec-glass tr { break-inside: avoid; }
+.ozk-qc-spec .ozk-spec-title { break-after: avoid; page-break-after: avoid; }
 
 /* Garanti dışı notu (poz kartının altında, küçük) */
 .print-sheet [data-ozk-wn]::after {
