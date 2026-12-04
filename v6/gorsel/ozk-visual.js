@@ -6961,6 +6961,48 @@
     mark(l.querySelector('[data-v="fit"]'), lay === 'fit')
     mark(l.querySelector('[data-v="page"]'), lay === 'page')
   }
+  // "Her sayfaya 1 poz": poz kartı sayfaya sığmazsa bütünüyle sonraki sayfaya atlıyordu (ilk sayfada yalnız başlık kalıyordu).
+  // Baskıdan önce kart sayfadan uzunsa yalnız çizimleri küçültülür; yazı / fiyat / tablo aynı kalır. Baskıdan sonra geri alınır.
+  var PH = 1062 // A4 dikey, 8 mm kenar boşluğu → yazdırılabilir yükseklik (CSS px)
+  function qFitPages() {
+    qFitUndo()
+    if (qLayout() !== 'page') return
+    var sh = document.querySelector('.print-sheet')
+    if (!sh) return
+    var top0 = sh.getBoundingClientRect().top
+    var cards = sh.querySelectorAll('.print-avoid-break.border-indigo-200')
+    for (var i = 0; i < cards.length; i++) {
+      var r = cards[i].getBoundingClientRect()
+      // ilk poz başlığın altında başlar; diğerleri yeni sayfanın başında (baskıda kart ~90 px aşağıda ve ~20 px uzun çıkar → pay)
+      var avail = i === 0 ? PH - (r.top - top0) - 140 : PH - 70
+      var over = r.height - avail
+      if (over <= 0) continue
+      var svgs = cards[i].querySelectorAll('svg.ozk-paper')
+      for (var j = 0; j < svgs.length; j++) {
+        var h = svgs[j].getBoundingClientRect().height
+        if (!h) continue
+        svgs[j].setAttribute('data-ozk-fit', '1')
+        svgs[j].style.setProperty('max-height', Math.max(200, Math.floor(h - over)) + 'px', 'important')
+      }
+    }
+  }
+  function qFitUndo() {
+    var a = document.querySelectorAll('svg[data-ozk-fit]')
+    for (var i = 0; i < a.length; i++) {
+      a[i].style.removeProperty('max-height')
+      a[i].removeAttribute('data-ozk-fit')
+    }
+  }
+  window.addEventListener('beforeprint', function () {
+    try {
+      qFitPages()
+    } catch (e) {}
+  })
+  window.addEventListener('afterprint', function () {
+    try {
+      qFitUndo()
+    } catch (e) {}
+  })
   setInterval(function () {
     qToggleUi()
     try {

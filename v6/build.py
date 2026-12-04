@@ -541,6 +541,21 @@ _wt = find1(rf'({ID})\.isAluPanelDoor\|\|({ID})\(({ID})=>\(\{{\.\.\.\3,\[\1\.kin
 js = js[:_wt.start()] + f'{OZ}&&OZKV.takeScheme&&OZKV.takeScheme({_wt.group(5)}),' + js[_wt.start():]
 print('  ✓ yeni poz: seçilen şema pozda')
 
+# Donanım seti adedi: leaf.hwQty (yalnız yeni sürme şemalarında = hareketli kanat sayısı; yoksa 1 → orijinal fiyat aynen)
+sub(rf'({ID})\.hardwareKey&&({ID})\.set\(\1\.hardwareKey,\(\2\.get\(\1\.hardwareKey\)\?\?0\)\+1\)',
+    lambda m: f'{m.group(1)}.hardwareKey&&{m.group(2)}.set({m.group(1)}.hardwareKey,({m.group(2)}.get({m.group(1)}.hardwareKey)??0)+({m.group(1)}.hwQty||1))',
+    'donanım fiyatı: kanat başına set (hwQty)')
+_pk = find1(rf'for\(const ({ID}) of ({ID})\.leaves\)\{{if\(!\1\.hardwareKey\)continue;', 'depo listesi donanım döngüsü')
+_pke = js.index('}', js.index('pozMap.set(', _pk.end()))
+_pseg = js[_pk.end():_pke]
+_pq = re.search(rf'({ID})\.qty\+=({ID}),', _pseg)
+if not _pq:
+    sys.exit('DESEN BULUNAMADI: depo listesi donanım adedi')
+_E, _y = _pk.group(1), _pq.group(2)
+_pseg2, _n5 = re.subn(rf'(?<![\w$]){re.escape(_y)}(?![\w$])(?=[,):])', f'{_y}*({_E}.hwQty||1)', _pseg[_pq.start():])
+js = js[:_pk.end()] + _pseg[:_pq.start()] + _pseg2 + js[_pke:]
+print(f'  ✓ depo listesi: kanat başına set ({_n5} yer)')
+
 # ------------------------------------------------------------ tema CSS
 CANVAS_TO_PAPER = {
     '#94a3b8': '#475569', '#38bdf8': '#0284c7', '#7dd3fc': '#0369a1', '#334155': '#94a3b8', '#fbbf24': '#b45309',

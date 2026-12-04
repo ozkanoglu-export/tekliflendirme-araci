@@ -107,8 +107,10 @@
     }
     var R = (e.root.kind === 'leaf' && e.root.hardware ? e.root.hardware : null) ||
       (hs ? (REH ? 'ROTO_HST_160KG' : 'HEBESCHIEBE_160KG')
-        : INO ? 'REHAU_INOVA_PISTONLU' : REH ? 'REHAU_SYNEGO_SLIDE_SET' : nS >= 2 ? 'THERMO_SLIDE_4_SET' : 'THERMO_SLIDE_SET')
-    i.leaves.push({ id: l, fill: 'sash', rect: { x: 0, y: 0, w: W, h: H }, edges: { l: 'frame', t: 'frame', r: 'frame', b: 'frame' }, hardwareKey: R, handleMode: m, handleHeightMm: f })
+        : INO ? 'REHAU_INOVA_PISTONLU' : REH ? 'REHAU_SYNEGO_SLIDE_SET' : 'THERMO_SLIDE_SET')
+    // Donanım: her hareketli kanat için bir set (kullanıcı 04.12: "kaç adet aksesuar arttığımız kanat var ise o kadar fiyat").
+    // hwQty fiyat ve depo listesinde set adedi olarak sayılır (build.py yaması); orijinal şemalarda hwQty yok → 1 (değişmez).
+    i.leaves.push({ id: l, fill: 'sash', rect: { x: 0, y: 0, w: W, h: H }, edges: { l: 'frame', t: 'frame', r: 'frame', b: 'frame' }, hardwareKey: R, hwQty: Math.max(1, nS), handleMode: m, handleHeightMm: f })
 
     // üst sabit (Şema A Üst Sabitli): üstte yatay orta kayıt + sabit cam, altta sürme bölümü
     var y0 = 0, Hh = H
