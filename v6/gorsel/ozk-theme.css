@@ -1514,3 +1514,12 @@ html.ozk-np .print-sheet [data-ozk-npt]::after { content: attr(data-ozk-npt); fo
   html[data-ozk-tab='projects'] #root header nav, html[data-ozk-tab='projects'] #root > div > nav.no-print { display: none !important; } /* üst sekmeler + telefondaki sekme şeridi */
   html[data-ozk-tab='projects'] #ozk-theme-ui { display: none !important; }
 }
+
+/* ============ 🏭 Üretim föyü · iş emri (ozk-uretim.js) ============ */
+.ozk-uf .ozk-uf-poz { break-inside: auto; border-top: 1px solid #cbd5e1; margin-top: 10px; }
+.ozk-uf .ozk-uf-poz h3 { margin-top: 10px; }
+.ozk-uf .ozk-uf-bars { font-family: ui-monospace, monospace; font-size: 9.5px; }
+.ozk-uf .ozk-uf-bars i { color: #64748b; font-style: normal; }
+.ozk-uf .ozk-uf-bars sub { color: #0055a5; font-size: 8px; }
+.ozk-uf-sign { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 26px; break-inside: avoid; }
+.ozk-uf-sign > div { border-top: 1px solid #94a3b8; padding-top: 4px; font-size: 10px; color: #475569; text-align: center; min-height: 40px; }

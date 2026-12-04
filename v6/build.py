@@ -465,6 +465,35 @@ sub(E(mn1.group(0)), (f'window.OZKV&&(OZKV.orderData=function(t,c,s){{return{{hw
 mfs = find1(rf'function ({ID})\(({ID}),({ID}),({ID}),({ID})=2\)\{{const ({ID})=\4\.exchangeRates\[\3\]\?\?1', 'para biçimi fonksiyonu')
 sub(E(mfs.group(0)), (f'window.OZKV&&(OZKV.fmt=function(a,b,c){{return {mfs.group(1)}(a,b,c)}});' + mfs.group(0)).replace('\\', '\\\\'), 'para biçimi katmana açıldı')
 
+# ------------------------------------------------------------ üretim föyü (fabrika Excel'leri): optimizasyon parçaları + cam net ölçüleri
+# Yalnız kesim optimizasyonu (U2) ve cam sipariş listesi (zE) okur; fiyat / maliyet / teklif hesabı bunları kullanmaz.
+# OZKV.xlPieces / xlPanes null dönerse (Excel'i olmayan seri / şema) Vinesso'nun kendi parçaları aynen kullanılır.
+_u2 = find1(rf'function ({ID})\(({ID}),({ID}),({ID}),({ID})="all"\)\{{const ({ID})=new Map;\2\.forEach\(\(({ID}),({ID})\)=>\{{', 'optimizasyon parça toplayıcı')
+_u2s = _u2.start()
+_u2e = js.index('return l.sort(', _u2s)
+_seg = js[_u2s:_u2e]
+_c, _e = _u2.group(7), _u2.group(3)
+_seg2, _n1 = re.subn(rf'for\(const ({ID}) of {re.escape(_c)}\.pieces\)', lambda m: f'for(const {m.group(1)} of ({OZ}&&OZKV.xlPieces&&OZKV.xlPieces({_c},{_e})||{_c}.pieces))', _seg)
+_seg2, _n2 = re.subn(rf'(seriesKey:({ID})\.seriesKey\?\?{re.escape(_c)}\.pos\.series,items:\[\])', lambda m: f'{m.group(1)},xbar:{m.group(2)}.barLength', _seg2)
+_seg2, _n3 = re.subn(rf'(({ID})=({ID})\.profileBarOverrides\?\.\[({ID})\.code\])\|\|({ID}),', lambda m: f'{m.group(1)}||{m.group(4)}.xbar||{m.group(5)},', _seg2)
+if (_n1, _n2, _n3) != (1, 1, 1):
+    sys.exit(f'DESEN BULUNAMADI: optimizasyon Excel kancası {(_n1, _n2, _n3)}')
+js = js[:_u2s] + _seg2 + js[_u2e:]
+print('  ✓ optimizasyon: fabrika Excel parçaları + boy')
+_ze = find1(rf'function ({ID})\(({ID}),({ID})\)\{{const ({ID})=\[\],({ID})=\[\];let ({ID})=1;\2\.lines\.forEach', 'cam sipariş listesi (Excel)')
+_zs = _ze.start()
+_zend = js.index('summaryByGlass', _zs)
+_zseg = js[_zs:_zend]
+_mu = re.search(rf'const ({ID})=({ID})\.unitPos,({ID})=\2\.geo,', _zseg)
+if not _mu:
+    sys.exit('DESEN BULUNAMADI: cam listesi birim')
+_T, _k = _mu.group(1), _mu.group(3)
+_zseg2, _n4 = re.subn(rf'for\(const ({ID}) of {re.escape(_k)}\.panes\)', lambda m: f'for(const {m.group(1)} of ({OZ}&&OZKV.xlPanes&&OZKV.xlPanes({_T},{_k},{_ze.group(3)})||{_k}.panes))', _zseg)
+if _n4 != 1:
+    sys.exit(f'DESEN BULUNAMADI: cam listesi Excel kancası {_n4}')
+js = js[:_zs] + _zseg2 + js[_zend:]
+print('  ✓ cam listesi: fabrika Excel net ölçüleri')
+
 # ------------------------------------------------------------ tema CSS
 CANVAS_TO_PAPER = {
     '#94a3b8': '#475569', '#38bdf8': '#0284c7', '#7dd3fc': '#0369a1', '#334155': '#94a3b8', '#fbbf24': '#b45309',
@@ -535,10 +564,19 @@ if '</script' in viewer_js.lower() or '<!--' in viewer_js:
     sys.exit('görüntüleyici paketinde </script var')
 if '<!--' in ozkv or '</script' in ozkv.lower():
     sys.exit('ozk-visual.js içinde <!-- veya </script var')
+xl_js = (GOR / 'ozk-xl.js').read_text(encoding='utf-8')
+uretim_js = (GOR / 'ozk-uretim.js').read_text(encoding='utf-8')
+excel_model = (ROOT / 'v6' / 'excel' / 'model.json').read_text(encoding='utf-8')
+if uretim_js.count('var M = __OZK_EXCEL__') != 1:
+    sys.exit('ozk-uretim.js: Excel modeli yeri bulunamadı')
+uretim_js = uretim_js.replace('var M = __OZK_EXCEL__', 'var M = ' + excel_model.replace('</', '<\\/'))
+for _nm, _t in (('ozk-xl.js', xl_js), ('ozk-uretim.js', uretim_js)):
+    if '</script' in _t.lower() or '<!--' in _t:
+        sys.exit(f'{_nm} içinde </script veya <!-- var')
 ai_js = (GOR / 'vendor' / 'ozkai.min.js').read_text(encoding='utf-8')
 if '</script' in ai_js.lower() or '<!--' in ai_js:
     sys.exit('AI paketinde </script veya <!-- var')
-inject = f'<style id="ozk-theme">\n{theme_css}\n</style>\n<script type="text/plain" id="ozk3-src">{viewer_js}</script>\n<script type="text/plain" id="ozkai-src">{ai_js}</script>\n<script>\n{ozkv}\n</script>\n'
+inject = f'<style id="ozk-theme">\n{theme_css}\n</style>\n<script type="text/plain" id="ozk3-src">{viewer_js}</script>\n<script type="text/plain" id="ozkai-src">{ai_js}</script>\n<script>\n{ozkv}\n</script>\n<script>\n{xl_js}\n{uretim_js}\n</script>\n'
 k = out.index(MOD_OPEN)
 out = out[:k] + inject + out[k:]
 OUT.parent.mkdir(parents=True, exist_ok=True)

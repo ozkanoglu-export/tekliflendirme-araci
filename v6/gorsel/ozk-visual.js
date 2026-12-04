@@ -7491,6 +7491,7 @@
         '<button data-k="cat"><b>💶 Birim fiyat listesi</b><span>Katalogdaki profil, cam, aksesuar ve ek ürün fiyatları — tikle ya da hepsi</span></button>' +
         '<button data-k="draw"><b>📐 Fiyatsız çizim</b><span>Teklifin aynısı, fiyatlar ve ticari özet olmadan (müşteri / imalat onayı)</span></button>' +
         '<button data-k="pi"><b>🧾 Proforma fatura</b><span>Bu projenin pozları, teklifteki fiyatlarla, teklif dilinde</span></button>' +
+        '<button data-k="uf"><b>🏭 Üretim föyü · İş emri</b><span>Kesim listesi, cam net ölçüleri, kaplama, bar optimizasyonu — fabrika Excel\'i olan serilerde Excel\'den; yazdır / xlsx</span></button>' +
         '</div>',
     )
     m.querySelector('[data-x]').onclick = aiClose
@@ -7502,6 +7503,7 @@
       if (k === 'cat') priceListOpen()
       else if (k === 'draw') noPriceOpen()
       else if (k === 'pi') proformaOpen()
+      else if (k === 'uf' && window.OZKU) window.OZKU.open()
     }
   }
   /* ---- C3 Birim fiyat listesi: katalog fiyatları (EUR tabanlı; seçilen para birimine programın kendi biçimiyle çevrilir) */
@@ -8725,6 +8727,10 @@
     return null
   }
   window.OZKV = {
+    app: function () {
+      return APP
+    },
+    docOpen: docOpen,
     roBlock: roBlock,
     slidePair: slidePair,
     isRO: isRO,
