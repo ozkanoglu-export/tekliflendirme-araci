@@ -1428,7 +1428,32 @@ html[data-ozk-qlay='page'] .print-sheet .h-\[185px\] > svg.ozk-paper { max-heigh
 @media print {
   html[data-ozk-qlay='page'] .print-sheet .print-avoid-break.border-indigo-200 { break-inside: avoid !important; page-break-inside: avoid !important; }
   html[data-ozk-qlay='page'] .print-sheet .print-avoid-break.border-indigo-200 ~ .print-avoid-break.border-indigo-200 { break-before: page !important; page-break-before: always !important; }
+  /* kapak varsa ilk poz da yeni sayfada; kat başlığı pozuyla aynı sayfada kalır */
+  html[data-ozk-qlay='page'] #ozk-qcover ~ .space-y-4 > .print-avoid-break.border-indigo-200 { break-before: page !important; page-break-before: always !important; }
+  html[data-ozk-qlay='page'] #ozk-qcover ~ .space-y-4 > .ozk-floor-h { break-before: page !important; page-break-before: always !important; break-after: avoid !important; }
+  html[data-ozk-qlay='page'] #ozk-qcover ~ .space-y-4 > .ozk-floor-h + .print-avoid-break.border-indigo-200 { break-before: auto !important; page-break-before: auto !important; }
 }
+/* Kapak (yalnız "Her sayfaya 1 poz"): firma tanıtımı + kullanılan sistemler; asıl ürün bölümü kapağa taşındığı için sonda gizli */
+html[data-ozk-qlay='page'] #ozk-qcover ~ .ozk-spec { display: none !important; }
+.ozk-qcover { color: #0f172a; }
+.ozk-qc-about { border-top: 2px solid #002b5c; padding-top: 12px; margin-bottom: 14px; }
+.ozk-qc-about > p { margin: 0 0 5px; font-size: 9.5px; line-height: 1.5; color: #334155; }
+.ozk-qc-about > p.ozk-qc-lead { font-size: 13px; font-weight: 800; color: #002b5c; margin-bottom: 6px; line-height: 1.3; }
+.ozk-qc-vals { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 9px 0; }
+.ozk-qc-vals > div { border: 1px solid #dbe3ef; border-radius: 12px; background: linear-gradient(160deg, #ffffff 0%, #f5f8fc 100%); padding: 7px 10px; break-inside: avoid; }
+.ozk-qc-vals span { display: block; font-size: 9px; font-weight: 800; letter-spacing: 0.14em; color: #b08d3c; }
+.ozk-qc-vals b { display: block; font-size: 11.5px; font-weight: 800; color: #002b5c; margin: 2px 0 3px; }
+.ozk-qc-vals p { margin: 0; font-size: 9.5px; line-height: 1.45; color: #475569; }
+.ozk-qc-steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px 8px; font-size: 9.5px; }
+.ozk-qc-steps i { grid-column: 1 / -1; font-style: normal; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; font-size: 9px; color: #002b5c; }
+.ozk-qc-steps span { display: flex; align-items: center; gap: 6px; border: 1px solid #dbe3ef; border-radius: 10px; padding: 5px 8px 5px 5px; background: #f8fafc; color: #0f172a; font-weight: 600; line-height: 1.3; }
+.ozk-qc-steps em { flex: none; font-style: normal; width: 17px; height: 17px; border-radius: 50%; background: #002b5c; color: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: 8.5px; font-weight: 800; }
+.ozk-qc-spec:empty { display: none; }
+.ozk-qc-t1 .ozk-qc-about > p:nth-of-type(3), .ozk-qc-t1 .ozk-qc-steps, .ozk-qc-t2 .ozk-qc-vals { display: none !important; }
+/* kapaktaki ürün bölümü sayfaya sığmazsa kart / satır bütün kalarak sonraki sayfaya akar (boşluk bırakmaz) */
+.ozk-qc-spec .ozk-spec { break-inside: auto !important; page-break-inside: auto !important; }
+.ozk-qc-spec .ozk-spec-glass tr { break-inside: avoid; }
+.ozk-qc-spec .ozk-spec-title { break-after: avoid; page-break-after: avoid; }
 
 /* Garanti dışı notu (poz kartının altında, küçük) */
 .print-sheet [data-ozk-wn]::after {
@@ -12709,7 +12734,7 @@ new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
           var rec = I18N_ORIG.get(nd)
           var s = rec && nd.nodeValue === rec.out ? rec.orig : nd.nodeValue
           if (!s || s.length < 2) continue
-          if (nd.parentNode && nd.parentNode.closest && nd.parentNode.closest('[data-ozk-floor]')) continue // kat başlıkları zaten teklif dilinde
+          if (nd.parentNode && nd.parentNode.closest && nd.parentNode.closest('[data-ozk-floor],[data-ozk-qc]')) continue // kat başlıkları / kapak zaten teklif dilinde
           // katalogda adının içinde fiyat yazan aksesuarlar ("… PİSTONLU (2.000 €)") müşteri teklifinde fiyatsız görünür
           var s0 = s.indexOf('(') >= 0 ? s.replace(Q_NAME_PRICE, '') : s
           var t
@@ -12832,17 +12857,136 @@ new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
   // "Her sayfaya 1 poz": poz kartı sayfaya sığmazsa bütünüyle sonraki sayfaya atlıyordu (ilk sayfada yalnız başlık kalıyordu).
   // Baskıdan önce kart sayfadan uzunsa yalnız çizimleri küçültülür; yazı / fiyat / tablo aynı kalır. Baskıdan sonra geri alınır.
   var PH = 1062 // A4 dikey, 8 mm kenar boşluğu → yazdırılabilir yükseklik (CSS px)
+  // "Her sayfaya 1 poz" kapak sayfası (kullanıcı 04.12: "ilk sayfa boş geçmesin, şirket ve ürün hakkında bilgilendirme koy"):
+  // başlık + müşteri satırının altına firma tanıtımı (ozkanoglu.com.tr kurumsal metni) + kullanılan profil sistemleri / camlar.
+  // Her poz kendi sayfasında başlar. Yalnız görünüm: fiyat, ölçü, toplam ve kayıtlı veri değişmez.
+  var QC_TXT = {
+    TR: ['Özkanoğlu Hakkında', 'Yapının dış kabuğunda üretimden uygulamaya.',
+      'Özkanoğlu; PVC ve alüminyum pencere, kapı, sürme ve cephe sistemlerinde ürün seçimi, üretim ve uygulama ihtiyaçlarını birlikte değerlendirir. Ankara ve Çankırı’daki ekiplerimizle her projeyi kendi ihtiyaçları içinde ele alıyor; tasarımdan uygulamaya kadar şeffaf, ölçülebilir ve kalıcı çözümler geliştiriyoruz.',
+      'REHAU, ADOPEN, Reynaers Aluminium ve ASAŞ sistemlerini; cam, donanım, renk, üretilebilirlik ve montaj detaylarıyla birlikte ele alıyoruz. Yurt dışı projelerinde ürün seçimini, teknik gereksinimleri, paketleme ve teslim beklentilerini teklif aşamasında birlikte netleştiriyoruz.',
+      [['Güven', 'Söz verdiğimiz kaliteyi, zamanı ve desteği her projede aynı özenle sunarız.'], ['Ustalık', 'Teknik bilgi, hassas üretim ve temiz uygulama ayrıntılarda kendini gösterir.'], ['Sorumluluk', 'Enerjiyi verimli kullanan, uzun ömürlü ve çevreye duyarlı çözümleri tercih ederiz.']],
+      'Çalışma sürecimiz', ['Sistem, cam ve donanım seçimi', 'Ölçü ve teknik detay onayı', 'Kontrollü üretim', 'Sevkiyat, uygulama ve teslim']],
+    EN: ['About Özkanoğlu', 'From production to installation, for the building envelope.',
+      'Özkanoğlu evaluates product selection, production and installation needs together for PVC and aluminium windows, doors, sliding and façade systems. With our teams in Ankara and Çankırı, we approach every project on its own requirements and develop transparent, measurable and lasting solutions from design to installation.',
+      'We handle REHAU, ADOPEN, Reynaers Aluminium and ASAŞ systems together with glazing, hardware, colour, manufacturability and installation details. For export projects, product selection, technical requirements, packaging and delivery expectations are clarified together at the quotation stage.',
+      [['Trust', 'We deliver the quality, timing and support we promise with the same care on every project.'], ['Craftsmanship', 'Technical knowledge, precise manufacturing and clean installation show in the details.'], ['Responsibility', 'We prefer energy-efficient, long-lasting and environmentally conscious solutions.']],
+      'How we work', ['System, glazing and hardware selection', 'Dimension and technical detail approval', 'Controlled production', 'Shipping, installation and delivery']],
+    DE: ['Über Özkanoğlu', 'Von der Fertigung bis zur Montage – für die Gebäudehülle.',
+      'Özkanoğlu betrachtet Produktauswahl, Fertigung und Montage von PVC- und Aluminiumfenstern, Türen, Schiebe- und Fassadensystemen als Ganzes. Mit unseren Teams in Ankara und Çankırı bewerten wir jedes Projekt nach seinen eigenen Anforderungen und entwickeln transparente, messbare und dauerhafte Lösungen – vom Entwurf bis zur Montage.',
+      'Wir verarbeiten Systeme von REHAU, ADOPEN, Reynaers Aluminium und ASAŞ unter Berücksichtigung von Verglasung, Beschlag, Farbe, Fertigbarkeit und Montagedetails. Bei Exportprojekten klären wir Produktauswahl, technische Anforderungen, Verpackung und Lieferung bereits in der Angebotsphase gemeinsam.',
+      [['Vertrauen', 'Die zugesagte Qualität, Termintreue und Unterstützung liefern wir bei jedem Projekt mit derselben Sorgfalt.'], ['Handwerk', 'Fachwissen, präzise Fertigung und saubere Montage zeigen sich im Detail.'], ['Verantwortung', 'Wir bevorzugen energieeffiziente, langlebige und umweltbewusste Lösungen.']],
+      'So arbeiten wir', ['Auswahl von System, Glas und Beschlag', 'Freigabe von Maßen und technischen Details', 'Kontrollierte Fertigung', 'Versand, Montage und Übergabe']],
+    NL: ['Over Özkanoğlu', 'Van productie tot montage – voor de gebouwschil.',
+      'Özkanoğlu bekijkt productkeuze, productie en montage van PVC- en aluminium ramen, deuren, schuif- en gevelsystemen als één geheel. Met onze teams in Ankara en Çankırı benaderen we elk project vanuit zijn eigen behoeften en ontwikkelen we transparante, meetbare en duurzame oplossingen, van ontwerp tot montage.',
+      'Wij werken met systemen van REHAU, ADOPEN, Reynaers Aluminium en ASAŞ, inclusief beglazing, beslag, kleur, maakbaarheid en montagedetails. Bij exportprojecten stemmen we productkeuze, technische eisen, verpakking en levering al in de offertefase samen af.',
+      [['Vertrouwen', 'De kwaliteit, timing en ondersteuning die we beloven, leveren we bij elk project met dezelfde zorg.'], ['Vakmanschap', 'Vakkennis, nauwkeurige productie en nette montage zie je terug in de details.'], ['Verantwoordelijkheid', 'Wij kiezen voor energiezuinige, duurzame en milieubewuste oplossingen.']],
+      'Onze werkwijze', ['Keuze van systeem, glas en beslag', 'Goedkeuring van maten en technische details', 'Gecontroleerde productie', 'Verzending, montage en oplevering']],
+    FR: ['À propos d’Özkanoğlu', 'De la fabrication à la pose, pour l’enveloppe du bâtiment.',
+      'Özkanoğlu étudie ensemble le choix des produits, la fabrication et la pose des fenêtres, portes, systèmes coulissants et façades en PVC et en aluminium. Avec nos équipes d’Ankara et de Çankırı, nous traitons chaque projet selon ses propres besoins et développons des solutions transparentes, mesurables et durables, de la conception à la pose.',
+      'Nous mettons en œuvre les systèmes REHAU, ADOPEN, Reynaers Aluminium et ASAŞ en tenant compte du vitrage, de la quincaillerie, de la couleur, de la faisabilité et des détails de pose. Pour les projets à l’export, le choix des produits, les exigences techniques, l’emballage et la livraison sont définis ensemble dès l’offre.',
+      [['Confiance', 'Nous offrons la qualité, les délais et le suivi promis avec le même soin sur chaque projet.'], ['Savoir-faire', 'Le savoir technique, une fabrication précise et une pose soignée se voient dans les détails.'], ['Responsabilité', 'Nous privilégions des solutions économes en énergie, durables et respectueuses de l’environnement.']],
+      'Notre démarche', ['Choix du système, du vitrage et de la quincaillerie', 'Validation des cotes et des détails techniques', 'Fabrication contrôlée', 'Expédition, pose et livraison']],
+    IT: ['Chi è Özkanoğlu', 'Dalla produzione alla posa, per l’involucro edilizio.',
+      'Özkanoğlu valuta insieme scelta del prodotto, produzione e posa di finestre, porte, sistemi scorrevoli e facciate in PVC e alluminio. Con i nostri team di Ankara e Çankırı affrontiamo ogni progetto in base alle sue esigenze e sviluppiamo soluzioni trasparenti, misurabili e durature, dal progetto alla posa.',
+      'Lavoriamo con i sistemi REHAU, ADOPEN, Reynaers Aluminium e ASAŞ, considerando vetro, ferramenta, colore, producibilità e dettagli di posa. Nei progetti di esportazione definiamo insieme già in fase di offerta la scelta dei prodotti, i requisiti tecnici, l’imballaggio e la consegna.',
+      [['Affidabilità', 'Garantiamo la qualità, i tempi e l’assistenza promessi con la stessa cura in ogni progetto.'], ['Maestria', 'Competenza tecnica, produzione precisa e posa accurata si vedono nei dettagli.'], ['Responsabilità', 'Preferiamo soluzioni efficienti dal punto di vista energetico, durature e rispettose dell’ambiente.']],
+      'Il nostro metodo', ['Scelta di sistema, vetro e ferramenta', 'Approvazione di misure e dettagli tecnici', 'Produzione controllata', 'Spedizione, posa e consegna']],
+    RU: ['О компании Özkanoğlu', 'От производства до монтажа — для оболочки здания.',
+      'Özkanoğlu комплексно подходит к выбору изделий, производству и монтажу ПВХ и алюминиевых окон, дверей, раздвижных и фасадных систем. Наши команды в Анкаре и Чанкыры рассматривают каждый проект с учётом его собственных требований и разрабатывают прозрачные, измеримые и долговечные решения — от проекта до монтажа.',
+      'Мы работаем с системами REHAU, ADOPEN, Reynaers Aluminium и ASAŞ, учитывая остекление, фурнитуру, цвет, технологичность и детали монтажа. В экспортных проектах выбор изделий, технические требования, упаковка и условия поставки согласовываются совместно уже на этапе предложения.',
+      [['Надёжность', 'Обещанное качество, сроки и поддержку мы обеспечиваем в каждом проекте с одинаковой тщательностью.'], ['Мастерство', 'Технические знания, точное производство и аккуратный монтаж видны в деталях.'], ['Ответственность', 'Мы выбираем энергоэффективные, долговечные и экологичные решения.']],
+      'Как мы работаем', ['Выбор системы, стекла и фурнитуры', 'Согласование размеров и технических деталей', 'Контролируемое производство', 'Отгрузка, монтаж и сдача']],
+    AR: ['نبذة عن Özkanoğlu', 'من التصنيع إلى التركيب، لغلاف المبنى.',
+      'تدرس Özkanoğlu اختيار المنتج والتصنيع والتركيب معًا لأنظمة النوافذ والأبواب والأنظمة المنزلقة والواجهات من PVC والألمنيوم. ومع فرقنا في أنقرة وتشانقري نتعامل مع كل مشروع وفق احتياجاته الخاصة، ونطوّر حلولًا شفافة وقابلة للقياس ودائمة من التصميم حتى التركيب.',
+      'نعمل بأنظمة REHAU وADOPEN وReynaers Aluminium وASAŞ مع مراعاة الزجاج والإكسسوارات واللون وقابلية التصنيع وتفاصيل التركيب. وفي مشاريع التصدير نحدد معًا اختيار المنتج والمتطلبات الفنية والتغليف والتسليم منذ مرحلة العرض.',
+      [['الثقة', 'نقدّم الجودة والمواعيد والدعم التي نعد بها بالعناية نفسها في كل مشروع.'], ['الإتقان', 'تظهر المعرفة الفنية والتصنيع الدقيق والتركيب النظيف في التفاصيل.'], ['المسؤولية', 'نفضّل الحلول الموفرة للطاقة وطويلة العمر والصديقة للبيئة.']],
+      'طريقة عملنا', ['اختيار النظام والزجاج والإكسسوارات', 'اعتماد المقاسات والتفاصيل الفنية', 'تصنيع مُراقَب', 'الشحن والتركيب والتسليم']],
+    ES: ['Sobre Özkanoğlu', 'De la fabricación a la instalación, para la envolvente del edificio.',
+      'Özkanoğlu estudia de forma conjunta la selección de producto, la fabricación y la instalación de ventanas, puertas, sistemas correderos y fachadas de PVC y aluminio. Con nuestros equipos de Ankara y Çankırı abordamos cada proyecto según sus propias necesidades y desarrollamos soluciones transparentes, medibles y duraderas, desde el diseño hasta la instalación.',
+      'Trabajamos con sistemas REHAU, ADOPEN, Reynaers Aluminium y ASAŞ, teniendo en cuenta el vidrio, los herrajes, el color, la fabricabilidad y los detalles de instalación. En los proyectos de exportación definimos juntos, ya en la fase de oferta, la selección de producto, los requisitos técnicos, el embalaje y la entrega.',
+      [['Confianza', 'Ofrecemos la calidad, los plazos y el soporte prometidos con el mismo cuidado en cada proyecto.'], ['Oficio', 'El conocimiento técnico, la fabricación precisa y una instalación limpia se notan en los detalles.'], ['Responsabilidad', 'Preferimos soluciones eficientes, duraderas y respetuosas con el medio ambiente.']],
+      'Cómo trabajamos', ['Selección de sistema, vidrio y herrajes', 'Aprobación de medidas y detalles técnicos', 'Fabricación controlada', 'Envío, instalación y entrega']],
+    PT: ['Sobre a Özkanoğlu', 'Da produção à instalação, para a envolvente do edifício.',
+      'A Özkanoğlu avalia em conjunto a seleção de produto, a produção e a instalação de janelas, portas, sistemas de correr e fachadas em PVC e alumínio. Com as nossas equipas em Ancara e Çankırı, tratamos cada projeto de acordo com as suas necessidades e desenvolvemos soluções transparentes, mensuráveis e duradouras, do projeto à instalação.',
+      'Trabalhamos com sistemas REHAU, ADOPEN, Reynaers Aluminium e ASAŞ, considerando vidro, ferragens, cor, viabilidade de produção e detalhes de instalação. Nos projetos de exportação, definimos em conjunto, logo na fase de proposta, a seleção de produto, os requisitos técnicos, a embalagem e a entrega.',
+      [['Confiança', 'Entregamos a qualidade, os prazos e o apoio prometidos com o mesmo cuidado em cada projeto.'], ['Mestria', 'Conhecimento técnico, produção precisa e instalação limpa notam-se nos detalhes.'], ['Responsabilidade', 'Preferimos soluções energeticamente eficientes, duradouras e amigas do ambiente.']],
+      'Como trabalhamos', ['Seleção de sistema, vidro e ferragens', 'Aprovação de medidas e detalhes técnicos', 'Produção controlada', 'Envio, instalação e entrega']],
+  }
+  function qcAboutHTML(lang) {
+    var T = QC_TXT[lang] || QC_TXT.EN
+    return (
+      '<div class="ozk-qc-about">' +
+      '<h4 class="ozk-spec-title">' + esc(T[0]) + '</h4>' +
+      '<p class="ozk-qc-lead">' + esc(T[1]) + '</p>' +
+      '<p>' + esc(T[2]) + '</p><p>' + esc(T[3]) + '</p>' +
+      '<div class="ozk-qc-vals">' +
+      T[4].map(function (v, i) {
+        return '<div><span>0' + (i + 1) + '</span><b>' + esc(v[0]) + '</b><p>' + esc(v[1]) + '</p></div>'
+      }).join('') +
+      '</div><div class="ozk-qc-steps"><i>' + esc(T[5]) + '</i>' +
+      T[6].map(function (s, i) {
+        return '<span><em>' + (i + 1) + '</em>' + esc(s) + '</span>'
+      }).join('') +
+      '</div></div>'
+    )
+  }
+  function placeQCover() {
+    var sh = document.querySelector('.print-sheet:not(.print-only)')
+    var ex = document.getElementById('ozk-qcover')
+    var list = sh && Array.prototype.slice.call(sh.children).filter(function (d) {
+      return d.classList.contains('space-y-4')
+    })[0]
+    if (qLayout() !== 'page' || !sh || !list) {
+      if (ex) ex.remove()
+      return
+    }
+    if (!ex) {
+      ex = document.createElement('div')
+      ex.id = 'ozk-qcover'
+      ex.className = 'ozk-qcover'
+      ex.setAttribute('data-ozk-qc', '1') // çeviri katmanı dokunmaz: metin zaten teklif dilinde, ürün bölümü asıldan kopyalanır
+    }
+    var lang = quoteLang()
+    if (ex.__lang !== lang) {
+      ex.__lang = lang
+      ex.__spec = null
+      ex.innerHTML = qcAboutHTML(lang) + '<div class="ozk-qc-spec"></div>'
+    }
+    // ürün bilgisi: teklifin kendi "Kullanılan Profil Sistemleri & Ürün Detayları" bölümü (çevrilmiş hâli) kapağa kopyalanır; asıl bölüm bu görünümde gizlenir
+    var src = Array.prototype.slice.call(sh.children).filter(function (d) {
+      return d.classList.contains('ozk-spec')
+    })[0]
+    var html = src ? src.outerHTML : ''
+    if (ex.__spec !== html) {
+      ex.__spec = html
+      ex.querySelector('.ozk-qc-spec').innerHTML = html
+    }
+    // sıra: başlık · müşteri · (kat özeti) · kapak · pozlar
+    if (ex.parentNode !== sh || ex.nextElementSibling !== list) sh.insertBefore(ex, list)
+  }
   function qFitPages() {
     qFitUndo()
     if (qLayout() !== 'page') return
     var sh = document.querySelector('.print-sheet')
     if (!sh) return
     var top0 = sh.getBoundingClientRect().top
+    var cv = document.getElementById('ozk-qcover')
+    var cover = !!cv
+    // kapak tek sayfaya sığmazsa (kat özeti, çok seri) önce 2. paragraf + süreç satırı, gerekirse değer kutuları baskıda gizlenir
+    if (cv) {
+      var over0 = function () {
+        return cv.getBoundingClientRect().bottom - top0 > PH - 110
+      }
+      if (over0()) cv.classList.add('ozk-qc-t1')
+      if (over0()) cv.classList.add('ozk-qc-t2')
+    }
     var cards = sh.querySelectorAll('.print-avoid-break.border-indigo-200')
     for (var i = 0; i < cards.length; i++) {
       var r = cards[i].getBoundingClientRect()
-      // ilk poz başlığın altında başlar; diğerleri yeni sayfanın başında (baskıda kart ~90 px aşağıda ve ~20 px uzun çıkar → pay)
-      var avail = i === 0 ? PH - (r.top - top0) - 140 : PH - 70
+      // kapak varsa her poz yeni sayfanın başında; yoksa ilk poz başlığın altında (baskıda kart ~90 px aşağıda ve ~20 px uzun çıkar → pay)
+      var avail = i === 0 && !cover ? PH - (r.top - top0) - 140 : PH - 70
+      var pv = cards[i].previousElementSibling
+      if (cover && pv && pv.classList.contains('ozk-floor-h')) avail -= pv.getBoundingClientRect().height + 16 // kat başlığı pozla aynı sayfada
       var over = r.height - avail
       if (over <= 0) continue
       var svgs = cards[i].querySelectorAll('svg.ozk-paper')
@@ -12855,6 +12999,8 @@ new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
     }
   }
   function qFitUndo() {
+    var cv = document.getElementById('ozk-qcover')
+    if (cv) cv.classList.remove('ozk-qc-t1', 'ozk-qc-t2')
     var a = document.querySelectorAll('svg[data-ozk-fit]')
     for (var i = 0; i < a.length; i++) {
       a[i].style.removeProperty('max-height')
@@ -12862,6 +13008,9 @@ new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
     }
   }
   window.addEventListener('beforeprint', function () {
+    try {
+      placeQCover()
+    } catch (e) {}
     try {
       qFitPages()
     } catch (e) {}
@@ -12875,6 +13024,9 @@ new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
     qToggleUi()
     try {
       placeAntetEnd()
+    } catch (e) {}
+    try {
+      placeQCover()
     } catch (e) {}
   }, 800)
   var i18nQ = 0
