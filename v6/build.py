@@ -125,6 +125,9 @@ sub(rf'({ID})\.drawnBy\|\|"Özkanoğlu CAD"', rf'({OZ}?OZKV.fixDrawn(\1.drawnBy)
 # yeni çizim penceresi: "Çizen" açık olan (başkasının) projeden değil, GİRİŞ YAPAN kişiden gelir (kullanıcı: "herkesin kendi adı yazsın")
 _nd = find1(rf'const ({ID})=({ID})==="new"\|\|\2==="welcome".{{0,900}}?useState\(\({E(OZ)}\?OZKV\.fixDrawn\(({ID})\.drawnBy\)', 'yeni çizim: çizen alanı')
 sub(E(f'useState(({OZ}?OZKV.fixDrawn({_nd.group(3)}.drawnBy)'), f'useState(({OZ}?({_nd.group(1)}?OZKV.userName():OZKV.fixDrawn({_nd.group(3)}.drawnBy))', 'yeni çizim: çizen = giriş yapan kişi')
+# pencere her açılışta alanları sıfırlayan useEffect de "yeni"de açık projenin çizenini (ör. Furkan) geri yazıyordu → yeni/hoş geldin'de giriş yapan kişi
+_ne = find1(rf'const ({ID})=({ID})==="new"\|\|\2==="welcome";({ID})\(\1\?({ID})\(\):({ID})\.quoteNo\),({ID})\(\1\?"":\5\.projectName\),({ID})\(\({E(OZ)}\?OZKV\.fixDrawn\(\5\.drawnBy\)', 'yeni çizim: açılışta çizen sıfırlama')
+sub(E(_ne.group(0)), _ne.group(0)[:-len(f'({OZ}?OZKV.fixDrawn({_ne.group(5)}.drawnBy)')] + f'({OZ}?({_ne.group(1)}?OZKV.userName():OZKV.fixDrawn({_ne.group(5)}.drawnBy))', 'yeni çizim: açılışta çizen = giriş yapan kişi')
 sub(rf'({ID})\.trim\(\)\|\|"Özkanoğlu CAD"', rf'\1.trim()||({OZ}?OZKV.userName():"Özkanoğlu CAD")', 'yeni proje: çizen kişi')
 sub(r'address:"Yapraklı Bulvarı Şht\. A\.Kadir Acar Sok\. No: 8 / ÇANKIRI — TÜRKİYE"',
     'address:"Fatih Mah. Şht. A.Kadir Acar Sok. No: 8/A Merkez / ÇANKIRI — TÜRKİYE"', 'firma adresi güncellendi')
