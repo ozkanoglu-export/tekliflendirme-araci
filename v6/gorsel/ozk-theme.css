@@ -489,7 +489,7 @@ __OZK_CANVAS_DAY__
   break-inside: avoid;
 }
 .ozk-spec-img {
-  width: 74px;
+  width: 104px; /* REHAU kesitleri kare/yatay: geniş kutu; dikey ADOPEN kesitleri yükseklikle sınırlı, aynı kalır */
   height: 128px;
   object-fit: contain;
   flex: none;
