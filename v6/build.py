@@ -494,6 +494,53 @@ if _n4 != 1:
 js = js[:_zs] + _zseg2 + js[_zend:]
 print('  ✓ cam listesi: fabrika Excel net ölçüleri')
 
+# ------------------------------------------------------------ sürme şemaları (ozk-sema.js) — Şema A / C orijinal kodla aynen kalır
+# Yeni şemalar (b_mid, b_side, c_side, k2, k3, k4, f4, a_top, a_kc) Zv / qv'nin başında OZKV.slideX ile çizilir;
+# slideX yalnız seri o şemayı destekliyorsa true döner, aksi halde orijinal kod hiç değişmeden çalışır.
+_sl_head = rf'function ({ID})\(({ID}),({ID}),({ID})\)\{{const\{{W:{ID},H:{ID}\}}=\2,{ID}=\3\.root\.id,{ID}=\3\.slideScheme==="4_panel",{ID}=\3\.activeSide!=="left",\{{handleMode:{ID},handleHeightMm:{ID}\}}=({ID})\(\3,1050\)'
+for _kind, _tail in (('ts', rf',{ID}=\3\.slideLeftHandle\?\?"flush_pull"'), ('hs', rf',{ID}=\(\4\.brand\|\|""\)')):
+    _m = find1(_sl_head + _tail, f'sürme geometrisi ({_kind})')
+    _fn, _a, _b, _c, _k0 = _m.group(1), _m.group(2), _m.group(3), _m.group(4), _m.group(5)
+    _old = f'function {_fn}({_a},{_b},{_c}){{const{{'
+    if js.count(_old) != 1:
+        sys.exit(f'DESEN BULUNAMADI: sürme geometrisi başı {_fn}')
+    js = js.replace(_old, f'function {_fn}({_a},{_b},{_c}){{if({OZ}&&OZKV.slideX&&OZKV.slideX({_a},{_b},{_c},"{_kind}",{_k0}))return;const{{')
+    print(f'  ✓ sürme şemaları: {_kind} geometrisi ({_fn})')
+
+_mt = find1(rf'if\(({ID})\.kind==="slide2"\)\{{const ({ID})=({ID})\|\|"Sürme";return ({ID})\+\(({ID})\.slideScheme==="4_panel"\?', 'poz açıklaması (sürme)')
+js = js[:_mt.start()] + f'{{const _oz={OZ}&&OZKV.slideTitle&&OZKV.slideTitle({_mt.group(5)},{_mt.group(1)},{_mt.group(3)});if(_oz)return {_mt.group(4)}+_oz}}' + js[_mt.start():]
+print('  ✓ sürme şemaları: poz açıklaması (yalnız yeni şemalar)')
+
+_su = find1(rf'({ID})\.jsxs\("div",\{{className:"grid grid-cols-2 gap-1\.5",children:\[\1\.jsx\("button",\{{onClick:\(\)=>({ID})\(\{{slideScheme:"2_panel"\}}\)', 'sağ panel şema düğmeleri')
+_sue = js.index('children:"4 Kanat (Sabit+2 Orta+Sabit)"})]})', _su.start()) + len('children:"4 Kanat (Sabit+2 Orta+Sabit)"})]})')
+_sseg = js[_su.start():_sue]
+_ke = re.search(rf'\(({ID})\.slideScheme\?\?"2_panel"\)==="2_panel"', _sseg).group(1)
+_qe = re.search(rf'children:({ID})\.kind==="slide2"\?', _sseg).group(1)
+js = js[:_su.start()] + f'({OZ}&&OZKV.schemeUI&&OZKV.schemeUI({_su.group(1)},{_ke},{_qe},{_su.group(2)}))||' + _sseg + js[_sue:]
+print('  ✓ sürme şemaları: sağ panel seçici (A ve C üstte, diğerleri altta)')
+
+_pg = find1(rf'children:({ID})\.map\(({ID})=>\{{const ({ID})=\2\.icon;return ({ID})\.jsxs\("button",\{{type:"button",onClick:\(\)=>({ID})\(\2\.id\)', 'yeni poz ızgarası')
+js = js[:_pg.start()] + (f'children:({OZ}&&OZKV.presetRows?OZKV.presetRows({_pg.group(1)}):{_pg.group(1)}).map({_pg.group(2)}=>{{if({_pg.group(2)}.__h)return {_pg.group(4)}.jsx("div",{{className:"ozk-preset-h",children:{_pg.group(2)}.__h}},"h-"+{_pg.group(2)}.__h);const {_pg.group(3)}={_pg.group(2)}.icon;return {_pg.group(4)}.jsxs("button",{{type:"button",onClick:()=>{_pg.group(5)}({_pg.group(2)}.id)') + js[_pg.end():]
+print('  ✓ yeni poz ızgarası: ana başlıklar (Pencereler / Kapılar / Sürme Sistemler)')
+
+_t1 = find1(rf'({ID})=\(\{{presetId:({ID}),catalog:{ID},lastSeriesByKind:{ID},onSelectSeries:({ID}),onClose:{ID}\}}\)=>', 'seri seçici')
+_t1e = js.index('Vazgeç (Esc)', _t1.start())
+_tseg = js[_t1.start():_t1e]
+_tj = re.search(rf'({ID})\.jsxs\("button",\{{type:"button",onClick:\(\)=>{re.escape(_t1.group(3))}\(', _tseg).group(1)
+_cnt = 0
+for _br in ('rehau', 'adopen', 'other'):
+    _tseg, _n = re.subn(rf'({ID})\.map\(({ID})=>({ID})\(\2,"{_br}"\)\)',
+                        lambda m: f'{m.group(1)}.map({m.group(2)}=>{OZ}&&OZKV.seriesCard?OZKV.seriesCard({_tj},{m.group(3)}({m.group(2)},"{_br}"),{m.group(2)},{_t1.group(2)},{_t1.group(3)}):{m.group(3)}({m.group(2)},"{_br}"))', _tseg)
+    _cnt += _n
+if _cnt != 3:
+    sys.exit(f'DESEN BULUNAMADI: seri seçici kartları ({_cnt})')
+js = js[:_t1.start()] + _tseg + js[_t1e:]
+print('  ✓ seri seçici: sürme serilerinin altında şema düğmeleri (ADOPEN / REHAU)')
+
+_wt = find1(rf'({ID})\.isAluPanelDoor\|\|({ID})\(({ID})=>\(\{{\.\.\.\3,\[\1\.kind\]:\1\.key\}}\)\),({ID})\(({ID})\)', 'yeni poz oluşturma (şema)')
+js = js[:_wt.start()] + f'{OZ}&&OZKV.takeScheme&&OZKV.takeScheme({_wt.group(5)}),' + js[_wt.start():]
+print('  ✓ yeni poz: seçilen şema pozda')
+
 # ------------------------------------------------------------ tema CSS
 CANVAS_TO_PAPER = {
     '#94a3b8': '#475569', '#38bdf8': '#0284c7', '#7dd3fc': '#0369a1', '#334155': '#94a3b8', '#fbbf24': '#b45309',
@@ -570,13 +617,14 @@ excel_model = (ROOT / 'v6' / 'excel' / 'model.json').read_text(encoding='utf-8')
 if uretim_js.count('var M = __OZK_EXCEL__') != 1:
     sys.exit('ozk-uretim.js: Excel modeli yeri bulunamadı')
 uretim_js = uretim_js.replace('var M = __OZK_EXCEL__', 'var M = ' + excel_model.replace('</', '<\\/'))
-for _nm, _t in (('ozk-xl.js', xl_js), ('ozk-uretim.js', uretim_js)):
+sema_js = (GOR / 'ozk-sema.js').read_text(encoding='utf-8')
+for _nm, _t in (('ozk-xl.js', xl_js), ('ozk-uretim.js', uretim_js), ('ozk-sema.js', sema_js)):
     if '</script' in _t.lower() or '<!--' in _t:
         sys.exit(f'{_nm} içinde </script veya <!-- var')
 ai_js = (GOR / 'vendor' / 'ozkai.min.js').read_text(encoding='utf-8')
 if '</script' in ai_js.lower() or '<!--' in ai_js:
     sys.exit('AI paketinde </script veya <!-- var')
-inject = f'<style id="ozk-theme">\n{theme_css}\n</style>\n<script type="text/plain" id="ozk3-src">{viewer_js}</script>\n<script type="text/plain" id="ozkai-src">{ai_js}</script>\n<script>\n{ozkv}\n</script>\n<script>\n{xl_js}\n{uretim_js}\n</script>\n'
+inject = f'<style id="ozk-theme">\n{theme_css}\n</style>\n<script type="text/plain" id="ozk3-src">{viewer_js}</script>\n<script type="text/plain" id="ozkai-src">{ai_js}</script>\n<script>\n{ozkv}\n</script>\n<script>\n{xl_js}\n{uretim_js}\n{sema_js}\n</script>\n'
 k = out.index(MOD_OPEN)
 out = out[:k] + inject + out[k:]
 OUT.parent.mkdir(parents=True, exist_ok=True)

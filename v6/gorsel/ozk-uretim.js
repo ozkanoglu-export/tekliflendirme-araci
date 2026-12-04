@@ -18,23 +18,49 @@
   function hbsb(sheet) {
     return { s: sheet, inp: function (W, H) { var o = {}; o[sheet + '!F3'] = W; o[sheet + '!F4'] = H; o[sheet + '!F6'] = 36.5; o[sheet + '!F9'] = 1; return o } }
   }
+  function hst3(sheet) {
+    return { s: sheet, inp: function (W, H) { var o = {}; o[sheet + '!E18'] = W / 3; o[sheet + '!G18'] = W / 3; o[sheet + '!I18'] = W / 3; o[sheet + '!C24'] = H; return o } }
+  }
   var SER = {
-    THERMO_SLIDE_770: { x: '770', ado: true, name: 'ADOPEN 770 Thermo Slide', hw: 'Roto', sch: { '2_panel': ado770('Şema A Normal O.K'), '4_panel': ado770('Şema C Çift Kanat') } },
-    AKDENIZ_HEBESCHIEBE: { x: 'HBSB', ado: true, name: 'ADOPEN 880 Hebeschiebe', hw: 'Roto', sch: { '2_panel': hbsb('Şema A1-A2 Tek Kanat Hareketli'), '4_panel': hbsb('Şema D1 ( 2 Sabit 2 Hareket ') } },
+    THERMO_SLIDE_770: {
+      x: '770', ado: true, name: 'ADOPEN 770 Thermo Slide', hw: 'Roto',
+      sch: {
+        '2_panel': ado770('Şema A Normal O.K'), '4_panel': ado770('Şema C Çift Kanat'),
+        // a_top (' Şema A Üst Sabitli') bağlanmadı: Excel'de kanat dikey L21 '=I5-44+29+6' yatay ölçüyü kullanıyor (fabrikaya sorulacak)
+        b_mid: ado770('Şema B Orta Hareketli'), b_side: ado770('Şema B Tek Hreketli 2 Sabit'), c_side: ado770('Şema C Yanlar Çift Kanat'),
+      },
+    },
+    AKDENIZ_HEBESCHIEBE: {
+      x: 'HBSB', ado: true, name: 'ADOPEN 880 Hebeschiebe', hw: 'Roto',
+      sch: { '2_panel': hbsb('Şema A1-A2 Tek Kanat Hareketli'), '4_panel': hbsb('Şema D1 ( 2 Sabit 2 Hareket '), k2: hbsb('Şema B1-B2 Çift Kanat Hareketli'), b_mid: hbsb('Şema C1(2 Sabit 1 hareketli )') },
+    },
     REHAU_SYNEGO_HST: {
       x: 'HST', name: 'REHAU SYNEGO HST', hw: 'Siegenia',
       col: function (ic, oc) { return { 'BASISDATEN!C19': !ic && !oc ? 1 : ic ? 3 : 2 } },
       sch: {
         '2_panel': { s: 'SI - A ', inp: function (W, H) { return { 'SI - A !E19': W / 2, 'SI - A !G19': W / 2, 'SI - A !C25': H } } },
         '4_panel': { s: 'SI - C', inp: function (W, H) { return { 'SI - C!E20': W / 4, 'SI - C!G20': W / 4, 'SI - C!I20': W / 4, 'SI - C!K20': W / 4, 'SI - C!C26': H } } },
+        b_side: hst3('SI - A 3-teilig'), b_mid: hst3('SI - GA'), k3: hst3('SI - K 3-teilig'),
+        k4: { s: 'SI - K', inp: function (W, H) { return { 'SI - K!E18': W / 4, 'SI - K!G18': W / 4, 'SI - K!I18': W / 4, 'SI - K!K18': W / 4, 'SI - K!C24': H } } },
+        k2: { s: 'SI - D', inp: function (W, H) { return { 'SI - D!G31': W, 'SI - D!C23': H } } },
+        f4: { s: 'SI - F', inp: function (W, H) { return { 'SI - F!G33': W, 'SI - F!C25': H } } },
       },
     },
     REHAU_SYNEGO_SLIDE: {
       x: 'SLIDE', name: 'REHAU SYNEGO SLIDE', hw: 'Roto',
       col: function (ic, oc, s) { var o = {}; o[s + '!D1'] = !ic && !oc ? 1 : ic && oc ? 3 : oc ? 2 : 4; return o },
-      sch: { '2_panel': { s: 'ROTO - A', inp: function (W, H) { return { 'ROTO - A!E28': W / 2, 'ROTO - A!G28': W / 2, 'ROTO - A!C34': H } } } },
+      sch: {
+        '2_panel': { s: 'ROTO - A', inp: function (W, H) { return { 'ROTO - A!E28': W / 2, 'ROTO - A!G28': W / 2, 'ROTO - A!C34': H } } },
+        a_kc: { s: 'ROTO - A mit KC', inp: function (W, H) { return { 'ROTO - A mit KC!E26': W / 2, 'ROTO - A mit KC!G26': W / 2, 'ROTO - A mit KC!C32': H } } },
+      },
     },
-    REHAU_INOVA: { x: 'INOVA', name: 'REHAU INOVA', hw: 'Roto', sch: { '2_panel': { s: '2 BÖLMELİ', inp: function (W, H) { return { '2 BÖLMELİ!B6': W, '2 BÖLMELİ!B7': H } } } } },
+    REHAU_INOVA: {
+      x: 'INOVA', name: 'REHAU INOVA', hw: 'Roto',
+      sch: {
+        '2_panel': { s: '2 BÖLMELİ', inp: function (W, H) { return { '2 BÖLMELİ!B6': W, '2 BÖLMELİ!B7': H } } },
+        c_side: { s: '3 BÖLMELİ', inp: function (W, H) { return { '3 BÖLMELİ!B6': W, '3 BÖLMELİ!B7': H } } },
+      },
+    },
   }
 
   function isWhite(cat, k) {
@@ -61,7 +87,7 @@
     if (!(W > 0 && H > 0)) return null
     var inK = pos.color || 'WHITE', outK = pos.colorOutside || pos.color || 'WHITE'
     var ic = !isWhite(cat, inK), oc = !isWhite(cat, outK)
-    var inp = sc.inp(W, H)
+    var inp = sc.inp(W, H, pos)
     if (cfg.col) { var cc = cfg.col(ic, oc, sc.s); for (var k in cc) inp[k] = cc[k] }
     return { cfg: cfg, key: cfg.x, sheet: sc.s, scheme: scheme, W: W, H: H, inp: inp, ic: ic, oc: oc, inName: colName(cat, inK), outName: colName(cat, outK), series: pos.series }
   }
