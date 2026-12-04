@@ -119,8 +119,99 @@
     var k = color.key
     if (texByColorKey[k] && TEX[texByColorKey[k]]) return { id: texByColorKey[k], mode: 'replace' }
     if (LEGACY_TEX[k] && TEX[LEGACY_TEX[k]]) return { id: LEGACY_TEX[k], mode: 'replace' }
-    if (color.woodgrain) return { id: 'grain', mode: 'blend' }
+    if (color.woodgrain) {
+      var tid = tintTex(color.fill)
+      if (tid) return { id: tid, mode: 'replace' }
+      return { id: 'grain', mode: 'blend' }
+    }
     return null
+  }
+
+  /* Kendi kartela dokusu olmayan ahşap renkler (Fındık, Sheffield, kullanıcının eklediği ahşaplar):
+     kullanıcı 04.12 "cevizdeki desen müthiş, hepsi onun gibi olsun" → Ceviz (REHAU 2050L, p10) damarı o rengin tonuna boyanır.
+     Yalnız görünüm; renk adı / kodu / fiyat sınıfı değişmez. */
+  var WSRC = null
+  function loadWSrc() {
+    if (WSRC || !TEX.p10) return
+    WSRC = 'yükleniyor'
+    try {
+      var im = new Image()
+      im.onload = function () {
+        try {
+          var c = document.createElement('canvas')
+          c.width = im.width
+          c.height = im.height
+          var x = c.getContext('2d')
+          x.drawImage(im, 0, 0)
+          var d = x.getImageData(0, 0, c.width, c.height).data
+          var n = d.length / 4,
+            L = new Float32Array(n),
+            s = 0,
+            s2 = 0
+          for (var i = 0; i < n; i++) {
+            var l = d[i * 4] * 0.3 + d[i * 4 + 1] * 0.59 + d[i * 4 + 2] * 0.11
+            L[i] = l
+            s += l
+            s2 += l * l
+          }
+          var m = s / n
+          WSRC = { w: c.width, h: c.height, L: L, mean: m, sd: Math.sqrt(Math.max(1, s2 / n - m * m)) }
+        } catch (e) {
+          WSRC = null
+        }
+      }
+      im.src = TEX.p10
+    } catch (e) {
+      WSRC = null
+    }
+  }
+  function tintTex(hex) {
+    var h = String(hex || '').replace('#', '').toLowerCase()
+    if (!/^[0-9a-f]{6}$/.test(h)) return null
+    var id = 'wt' + h
+    if (TEX[id]) return id
+    if (!WSRC || typeof WSRC === 'string') {
+      loadWSrc()
+      return null
+    }
+    try {
+      var r = parseInt(h.slice(0, 2), 16),
+        g = parseInt(h.slice(2, 4), 16),
+        b = parseInt(h.slice(4, 6), 16)
+      var c = document.createElement('canvas')
+      c.width = WSRC.w
+      c.height = WSRC.h
+      var x = c.getContext('2d')
+      var img = x.createImageData(c.width, c.height)
+      var o = img.data,
+        L = WSRC.L,
+        m = WSRC.mean,
+        sd = WSRC.sd
+      for (var i = 0; i < L.length; i++) {
+        var z = (L[i] - m) / sd
+        var k = Math.max(0.35, Math.min(1.8, 1 + z * 0.24)) // ceviz damar kontrastı: ±%24 (1 sapma)
+        o[i * 4] = Math.min(255, r * k)
+        o[i * 4 + 1] = Math.min(255, g * k)
+        o[i * 4 + 2] = Math.min(255, b * k)
+        o[i * 4 + 3] = 255
+      }
+      x.putImageData(img, 0, 0)
+      TEX[id] = c.toDataURL('image/jpeg', 0.85)
+      return id
+    } catch (e) {
+      return null
+    }
+  }
+  // Renk düğmesi / küçük örnek: gerçek doku (ahşap, hareli, metalik) ya da düz renk üzerinde hafif ışık
+  function swatchBg(color) {
+    try {
+      if (!color) return null
+      var t = texFor(color)
+      if (t && t.mode === 'replace' && TEX[t.id]) return color.fill + ' url(' + TEX[t.id] + ') center / cover'
+      return 'linear-gradient(145deg, rgba(255,255,255,.22), rgba(255,255,255,0) 45%, rgba(0,0,0,.18)), ' + color.fill
+    } catch (e) {
+      return null
+    }
   }
 
   /* ---------------------------------------------- çalışma anı dokuları (cam) */
@@ -6965,75 +7056,79 @@
   // Baskıdan önce kart sayfadan uzunsa yalnız çizimleri küçültülür; yazı / fiyat / tablo aynı kalır. Baskıdan sonra geri alınır.
   var PH = 1062 // A4 dikey, 8 mm kenar boşluğu → yazdırılabilir yükseklik (CSS px)
   // "Her sayfaya 1 poz" kapak sayfası (kullanıcı 04.12: "ilk sayfa boş geçmesin, şirket ve ürün hakkında bilgilendirme koy"):
-  // başlık + müşteri satırının altına firma tanıtımı (ozkanoglu.com.tr kurumsal metni) + kullanılan profil sistemleri / camlar.
-  // Her poz kendi sayfasında başlar. Yalnız görünüm: fiyat, ölçü, toplam ve kayıtlı veri değişmez.
+  // başlık + müşteri satırının altına firma tarihçesi + kullanılan profil sistemleri / camlar. Her poz kendi sayfasında başlar.
+  // Metin (kullanıcı 04.12): 1985 kuruluş · 1996'dan beri kapı-pencere · inşaat + müteahhitlik + kapı-pencere · 10+ yıl ihracat ·
+  // 26 ülke · Avrupa ve Amerika. Değer kutuları ve "çalışma sürecimiz" kaldırıldı. Yalnız görünüm: fiyat / ölçü / kayıt değişmez.
+  // [başlık, öncü cümle, paragraf, [[sayı, etiket]×4], [faaliyet×3], pazar başlığı, pazarlar]
   var QC_TXT = {
-    TR: ['Özkanoğlu Hakkında', 'Yapının dış kabuğunda üretimden uygulamaya.',
-      'Özkanoğlu; PVC ve alüminyum pencere, kapı, sürme ve cephe sistemlerinde ürün seçimi, üretim ve uygulama ihtiyaçlarını birlikte değerlendirir. Ankara ve Çankırı’daki ekiplerimizle her projeyi kendi ihtiyaçları içinde ele alıyor; tasarımdan uygulamaya kadar şeffaf, ölçülebilir ve kalıcı çözümler geliştiriyoruz.',
-      'REHAU, ADOPEN, Reynaers Aluminium ve ASAŞ sistemlerini; cam, donanım, renk, üretilebilirlik ve montaj detaylarıyla birlikte ele alıyoruz. Yurt dışı projelerinde ürün seçimini, teknik gereksinimleri, paketleme ve teslim beklentilerini teklif aşamasında birlikte netleştiriyoruz.',
-      [['Güven', 'Söz verdiğimiz kaliteyi, zamanı ve desteği her projede aynı özenle sunarız.'], ['Ustalık', 'Teknik bilgi, hassas üretim ve temiz uygulama ayrıntılarda kendini gösterir.'], ['Sorumluluk', 'Enerjiyi verimli kullanan, uzun ömürlü ve çevreye duyarlı çözümleri tercih ederiz.']],
-      'Çalışma sürecimiz', ['Sistem, cam ve donanım seçimi', 'Ölçü ve teknik detay onayı', 'Kontrollü üretim', 'Sevkiyat, uygulama ve teslim']],
-    EN: ['About Özkanoğlu', 'From production to installation, for the building envelope.',
-      'Özkanoğlu evaluates product selection, production and installation needs together for PVC and aluminium windows, doors, sliding and façade systems. With our teams in Ankara and Çankırı, we approach every project on its own requirements and develop transparent, measurable and lasting solutions from design to installation.',
-      'We handle REHAU, ADOPEN, Reynaers Aluminium and ASAŞ systems together with glazing, hardware, colour, manufacturability and installation details. For export projects, product selection, technical requirements, packaging and delivery expectations are clarified together at the quotation stage.',
-      [['Trust', 'We deliver the quality, timing and support we promise with the same care on every project.'], ['Craftsmanship', 'Technical knowledge, precise manufacturing and clean installation show in the details.'], ['Responsibility', 'We prefer energy-efficient, long-lasting and environmentally conscious solutions.']],
-      'How we work', ['System, glazing and hardware selection', 'Dimension and technical detail approval', 'Controlled production', 'Shipping, installation and delivery']],
-    DE: ['Über Özkanoğlu', 'Von der Fertigung bis zur Montage – für die Gebäudehülle.',
-      'Özkanoğlu betrachtet Produktauswahl, Fertigung und Montage von PVC- und Aluminiumfenstern, Türen, Schiebe- und Fassadensystemen als Ganzes. Mit unseren Teams in Ankara und Çankırı bewerten wir jedes Projekt nach seinen eigenen Anforderungen und entwickeln transparente, messbare und dauerhafte Lösungen – vom Entwurf bis zur Montage.',
-      'Wir verarbeiten Systeme von REHAU, ADOPEN, Reynaers Aluminium und ASAŞ unter Berücksichtigung von Verglasung, Beschlag, Farbe, Fertigbarkeit und Montagedetails. Bei Exportprojekten klären wir Produktauswahl, technische Anforderungen, Verpackung und Lieferung bereits in der Angebotsphase gemeinsam.',
-      [['Vertrauen', 'Die zugesagte Qualität, Termintreue und Unterstützung liefern wir bei jedem Projekt mit derselben Sorgfalt.'], ['Handwerk', 'Fachwissen, präzise Fertigung und saubere Montage zeigen sich im Detail.'], ['Verantwortung', 'Wir bevorzugen energieeffiziente, langlebige und umweltbewusste Lösungen.']],
-      'So arbeiten wir', ['Auswahl von System, Glas und Beschlag', 'Freigabe von Maßen und technischen Details', 'Kontrollierte Fertigung', 'Versand, Montage und Übergabe']],
-    NL: ['Over Özkanoğlu', 'Van productie tot montage – voor de gebouwschil.',
-      'Özkanoğlu bekijkt productkeuze, productie en montage van PVC- en aluminium ramen, deuren, schuif- en gevelsystemen als één geheel. Met onze teams in Ankara en Çankırı benaderen we elk project vanuit zijn eigen behoeften en ontwikkelen we transparante, meetbare en duurzame oplossingen, van ontwerp tot montage.',
-      'Wij werken met systemen van REHAU, ADOPEN, Reynaers Aluminium en ASAŞ, inclusief beglazing, beslag, kleur, maakbaarheid en montagedetails. Bij exportprojecten stemmen we productkeuze, technische eisen, verpakking en levering al in de offertefase samen af.',
-      [['Vertrouwen', 'De kwaliteit, timing en ondersteuning die we beloven, leveren we bij elk project met dezelfde zorg.'], ['Vakmanschap', 'Vakkennis, nauwkeurige productie en nette montage zie je terug in de details.'], ['Verantwoordelijkheid', 'Wij kiezen voor energiezuinige, duurzame en milieubewuste oplossingen.']],
-      'Onze werkwijze', ['Keuze van systeem, glas en beslag', 'Goedkeuring van maten en technische details', 'Gecontroleerde productie', 'Verzending, montage en oplevering']],
-    FR: ['À propos d’Özkanoğlu', 'De la fabrication à la pose, pour l’enveloppe du bâtiment.',
-      'Özkanoğlu étudie ensemble le choix des produits, la fabrication et la pose des fenêtres, portes, systèmes coulissants et façades en PVC et en aluminium. Avec nos équipes d’Ankara et de Çankırı, nous traitons chaque projet selon ses propres besoins et développons des solutions transparentes, mesurables et durables, de la conception à la pose.',
-      'Nous mettons en œuvre les systèmes REHAU, ADOPEN, Reynaers Aluminium et ASAŞ en tenant compte du vitrage, de la quincaillerie, de la couleur, de la faisabilité et des détails de pose. Pour les projets à l’export, le choix des produits, les exigences techniques, l’emballage et la livraison sont définis ensemble dès l’offre.',
-      [['Confiance', 'Nous offrons la qualité, les délais et le suivi promis avec le même soin sur chaque projet.'], ['Savoir-faire', 'Le savoir technique, une fabrication précise et une pose soignée se voient dans les détails.'], ['Responsabilité', 'Nous privilégions des solutions économes en énergie, durables et respectueuses de l’environnement.']],
-      'Notre démarche', ['Choix du système, du vitrage et de la quincaillerie', 'Validation des cotes et des détails techniques', 'Fabrication contrôlée', 'Expédition, pose et livraison']],
-    IT: ['Chi è Özkanoğlu', 'Dalla produzione alla posa, per l’involucro edilizio.',
-      'Özkanoğlu valuta insieme scelta del prodotto, produzione e posa di finestre, porte, sistemi scorrevoli e facciate in PVC e alluminio. Con i nostri team di Ankara e Çankırı affrontiamo ogni progetto in base alle sue esigenze e sviluppiamo soluzioni trasparenti, misurabili e durature, dal progetto alla posa.',
-      'Lavoriamo con i sistemi REHAU, ADOPEN, Reynaers Aluminium e ASAŞ, considerando vetro, ferramenta, colore, producibilità e dettagli di posa. Nei progetti di esportazione definiamo insieme già in fase di offerta la scelta dei prodotti, i requisiti tecnici, l’imballaggio e la consegna.',
-      [['Affidabilità', 'Garantiamo la qualità, i tempi e l’assistenza promessi con la stessa cura in ogni progetto.'], ['Maestria', 'Competenza tecnica, produzione precisa e posa accurata si vedono nei dettagli.'], ['Responsabilità', 'Preferiamo soluzioni efficienti dal punto di vista energetico, durature e rispettose dell’ambiente.']],
-      'Il nostro metodo', ['Scelta di sistema, vetro e ferramenta', 'Approvazione di misure e dettagli tecnici', 'Produzione controllata', 'Spedizione, posa e consegna']],
-    RU: ['О компании Özkanoğlu', 'От производства до монтажа — для оболочки здания.',
-      'Özkanoğlu комплексно подходит к выбору изделий, производству и монтажу ПВХ и алюминиевых окон, дверей, раздвижных и фасадных систем. Наши команды в Анкаре и Чанкыры рассматривают каждый проект с учётом его собственных требований и разрабатывают прозрачные, измеримые и долговечные решения — от проекта до монтажа.',
-      'Мы работаем с системами REHAU, ADOPEN, Reynaers Aluminium и ASAŞ, учитывая остекление, фурнитуру, цвет, технологичность и детали монтажа. В экспортных проектах выбор изделий, технические требования, упаковка и условия поставки согласовываются совместно уже на этапе предложения.',
-      [['Надёжность', 'Обещанное качество, сроки и поддержку мы обеспечиваем в каждом проекте с одинаковой тщательностью.'], ['Мастерство', 'Технические знания, точное производство и аккуратный монтаж видны в деталях.'], ['Ответственность', 'Мы выбираем энергоэффективные, долговечные и экологичные решения.']],
-      'Как мы работаем', ['Выбор системы, стекла и фурнитуры', 'Согласование размеров и технических деталей', 'Контролируемое производство', 'Отгрузка, монтаж и сдача']],
-    AR: ['نبذة عن Özkanoğlu', 'من التصنيع إلى التركيب، لغلاف المبنى.',
-      'تدرس Özkanoğlu اختيار المنتج والتصنيع والتركيب معًا لأنظمة النوافذ والأبواب والأنظمة المنزلقة والواجهات من PVC والألمنيوم. ومع فرقنا في أنقرة وتشانقري نتعامل مع كل مشروع وفق احتياجاته الخاصة، ونطوّر حلولًا شفافة وقابلة للقياس ودائمة من التصميم حتى التركيب.',
-      'نعمل بأنظمة REHAU وADOPEN وReynaers Aluminium وASAŞ مع مراعاة الزجاج والإكسسوارات واللون وقابلية التصنيع وتفاصيل التركيب. وفي مشاريع التصدير نحدد معًا اختيار المنتج والمتطلبات الفنية والتغليف والتسليم منذ مرحلة العرض.',
-      [['الثقة', 'نقدّم الجودة والمواعيد والدعم التي نعد بها بالعناية نفسها في كل مشروع.'], ['الإتقان', 'تظهر المعرفة الفنية والتصنيع الدقيق والتركيب النظيف في التفاصيل.'], ['المسؤولية', 'نفضّل الحلول الموفرة للطاقة وطويلة العمر والصديقة للبيئة.']],
-      'طريقة عملنا', ['اختيار النظام والزجاج والإكسسوارات', 'اعتماد المقاسات والتفاصيل الفنية', 'تصنيع مُراقَب', 'الشحن والتركيب والتسليم']],
-    ES: ['Sobre Özkanoğlu', 'De la fabricación a la instalación, para la envolvente del edificio.',
-      'Özkanoğlu estudia de forma conjunta la selección de producto, la fabricación y la instalación de ventanas, puertas, sistemas correderos y fachadas de PVC y aluminio. Con nuestros equipos de Ankara y Çankırı abordamos cada proyecto según sus propias necesidades y desarrollamos soluciones transparentes, medibles y duraderas, desde el diseño hasta la instalación.',
-      'Trabajamos con sistemas REHAU, ADOPEN, Reynaers Aluminium y ASAŞ, teniendo en cuenta el vidrio, los herrajes, el color, la fabricabilidad y los detalles de instalación. En los proyectos de exportación definimos juntos, ya en la fase de oferta, la selección de producto, los requisitos técnicos, el embalaje y la entrega.',
-      [['Confianza', 'Ofrecemos la calidad, los plazos y el soporte prometidos con el mismo cuidado en cada proyecto.'], ['Oficio', 'El conocimiento técnico, la fabricación precisa y una instalación limpia se notan en los detalles.'], ['Responsabilidad', 'Preferimos soluciones eficientes, duraderas y respetuosas con el medio ambiente.']],
-      'Cómo trabajamos', ['Selección de sistema, vidrio y herrajes', 'Aprobación de medidas y detalles técnicos', 'Fabricación controlada', 'Envío, instalación y entrega']],
-    PT: ['Sobre a Özkanoğlu', 'Da produção à instalação, para a envolvente do edifício.',
-      'A Özkanoğlu avalia em conjunto a seleção de produto, a produção e a instalação de janelas, portas, sistemas de correr e fachadas em PVC e alumínio. Com as nossas equipas em Ancara e Çankırı, tratamos cada projeto de acordo com as suas necessidades e desenvolvemos soluções transparentes, mensuráveis e duradouras, do projeto à instalação.',
-      'Trabalhamos com sistemas REHAU, ADOPEN, Reynaers Aluminium e ASAŞ, considerando vidro, ferragens, cor, viabilidade de produção e detalhes de instalação. Nos projetos de exportação, definimos em conjunto, logo na fase de proposta, a seleção de produto, os requisitos técnicos, a embalagem e a entrega.',
-      [['Confiança', 'Entregamos a qualidade, os prazos e o apoio prometidos com o mesmo cuidado em cada projeto.'], ['Mestria', 'Conhecimento técnico, produção precisa e instalação limpa notam-se nos detalhes.'], ['Responsabilidade', 'Preferimos soluções energeticamente eficientes, duradouras e amigas do ambiente.']],
-      'Como trabalhamos', ['Seleção de sistema, vidro e ferragens', 'Aprovação de medidas e detalhes técnicos', 'Produção controlada', 'Envio, instalação e entrega']],
+    TR: ['Özkanoğlu Hakkında', '1985’ten bu yana, yapının her aşamasında.',
+      '1985 yılında kurulan Özkanoğlu, inşaat ve müteahhitlikteki köklü tecrübesini 1996’dan beri kapı ve pencere sistemlerine taşıyor. Projeyi kendisi de yapan bir firma olarak doğramayı şantiyenin gözüyle üretiyoruz: doğru ölçü, sağlam montaj, zamanında teslim. On yılı aşkın süredir başta Avrupa ve Amerika olmak üzere 26 ülkeye ihracat yapıyoruz.',
+      [['1985', 'Kuruluş'], ['1996', 'Kapı & pencere üretimi'], ['10+', 'Yıllık ihracat'], ['26', 'Ülkeye ihracat']],
+      ['İnşaat', 'Müteahhitlik', 'Kapı & Pencere'], 'İhracat pazarları', 'Avrupa · Amerika'],
+    EN: ['About Özkanoğlu', 'Since 1985, at every stage of the building.',
+      'Founded in 1985, Özkanoğlu has carried its deep-rooted experience in construction and contracting into door and window systems since 1996. As a company that builds projects itself, we manufacture joinery with a site perspective: accurate dimensions, solid installation, on-time delivery. For more than ten years we have been exporting to 26 countries, led by Europe and America.',
+      [['1985', 'Founded'], ['1996', 'Doors & windows'], ['10+', 'Years of export'], ['26', 'Export countries']],
+      ['Construction', 'Contracting', 'Doors & Windows'], 'Export markets', 'Europe · America'],
+    DE: ['Über Özkanoğlu', 'Seit 1985 – in jeder Phase des Bauens.',
+      'Die 1985 gegründete Özkanoğlu überträgt ihre langjährige Erfahrung im Bau- und Generalunternehmergeschäft seit 1996 auf Tür- und Fenstersysteme. Weil wir selbst bauen, fertigen wir Fenster und Türen mit dem Blick der Baustelle: exakte Maße, solide Montage, pünktliche Lieferung. Seit über zehn Jahren exportieren wir in 26 Länder, allen voran nach Europa und Amerika.',
+      [['1985', 'Gründung'], ['1996', 'Türen & Fenster'], ['10+', 'Jahre Export'], ['26', 'Exportländer']],
+      ['Bau', 'Generalunternehmung', 'Türen & Fenster'], 'Exportmärkte', 'Europa · Amerika'],
+    NL: ['Over Özkanoğlu', 'Sinds 1985, in elke fase van het bouwen.',
+      'Özkanoğlu, opgericht in 1985, zet zijn jarenlange ervaring in bouw en aanneming sinds 1996 voort in deur- en raamsystemen. Omdat we zelf bouwen, produceren we kozijnen met de blik van de bouwplaats: exacte maten, degelijke montage, levering op tijd. Al meer dan tien jaar exporteren we naar 26 landen, met Europa en Amerika voorop.',
+      [['1985', 'Opgericht'], ['1996', 'Deuren & ramen'], ['10+', 'Jaar export'], ['26', 'Exportlanden']],
+      ['Bouw', 'Aanneming', 'Deuren & ramen'], 'Exportmarkten', 'Europa · Amerika'],
+    FR: ['À propos d’Özkanoğlu', 'Depuis 1985, à chaque étape de la construction.',
+      'Fondée en 1985, Özkanoğlu applique depuis 1996 aux portes et fenêtres sa longue expérience du bâtiment et de l’entreprise générale. Parce que nous construisons nous-mêmes, nous fabriquons nos menuiseries avec le regard du chantier : cotes exactes, pose solide, livraison dans les délais. Depuis plus de dix ans, nous exportons vers 26 pays, l’Europe et l’Amérique en tête.',
+      [['1985', 'Fondation'], ['1996', 'Portes & fenêtres'], ['10+', 'Ans d’export'], ['26', 'Pays d’export']],
+      ['Construction', 'Entreprise générale', 'Portes & fenêtres'], 'Marchés export', 'Europe · Amérique'],
+    IT: ['Chi è Özkanoğlu', 'Dal 1985, in ogni fase della costruzione.',
+      'Fondata nel 1985, Özkanoğlu porta dal 1996 la sua lunga esperienza nell’edilizia e negli appalti nei sistemi di porte e finestre. Costruendo in prima persona, produciamo i serramenti con l’occhio del cantiere: misure esatte, posa solida, consegna puntuale. Da oltre dieci anni esportiamo in 26 paesi, soprattutto in Europa e America.',
+      [['1985', 'Fondazione'], ['1996', 'Porte & finestre'], ['10+', 'Anni di export'], ['26', 'Paesi di export']],
+      ['Edilizia', 'Appalti', 'Porte & finestre'], 'Mercati export', 'Europa · America'],
+    RU: ['О компании Özkanoğlu', 'С 1985 года — на каждом этапе строительства.',
+      'Компания Özkanoğlu, основанная в 1985 году, с 1996 года переносит многолетний опыт в строительстве и генподряде на производство дверей и окон. Мы сами строим, поэтому изготавливаем окна и двери глазами стройплощадки: точные размеры, надёжный монтаж, поставка в срок. Уже более десяти лет мы экспортируем продукцию в 26 стран, прежде всего в Европу и Америку.',
+      [['1985', 'Основание'], ['1996', 'Двери и окна'], ['10+', 'Лет экспорта'], ['26', 'Стран экспорта']],
+      ['Строительство', 'Генподряд', 'Двери и окна'], 'Рынки экспорта', 'Европа · Америка'],
+    AR: ['نبذة عن Özkanoğlu', 'منذ عام 1985، في كل مرحلة من مراحل البناء.',
+      'تأسست Özkanoğlu عام 1985، ومنذ عام 1996 تنقل خبرتها العريقة في البناء والمقاولات إلى أنظمة الأبواب والنوافذ. ولأننا نبني بأنفسنا، نصنع النوافذ والأبواب بعين موقع العمل: مقاسات دقيقة، وتركيب متين، وتسليم في الموعد. ومنذ أكثر من عشر سنوات نصدّر إلى 26 دولة، في مقدمتها أوروبا وأمريكا.',
+      [['1985', 'التأسيس'], ['1996', 'أبواب ونوافذ'], ['10+', 'سنوات من التصدير'], ['26', 'دولة نصدّر إليها']],
+      ['البناء', 'المقاولات', 'الأبواب والنوافذ'], 'أسواق التصدير', 'أوروبا · أمريكا'],
+    ES: ['Sobre Özkanoğlu', 'Desde 1985, en cada etapa de la obra.',
+      'Fundada en 1985, Özkanoğlu traslada desde 1996 su larga experiencia en construcción y contratación a los sistemas de puertas y ventanas. Como empresa que construye, fabricamos la carpintería con la mirada de la obra: medidas exactas, montaje sólido y entrega puntual. Desde hace más de diez años exportamos a 26 países, con Europa y América a la cabeza.',
+      [['1985', 'Fundación'], ['1996', 'Puertas y ventanas'], ['10+', 'Años exportando'], ['26', 'Países de exportación']],
+      ['Construcción', 'Contratación', 'Puertas y ventanas'], 'Mercados de exportación', 'Europa · América'],
+    PT: ['Sobre a Özkanoğlu', 'Desde 1985, em cada fase da obra.',
+      'Fundada em 1985, a Özkanoğlu leva desde 1996 a sua longa experiência em construção e empreitadas para os sistemas de portas e janelas. Como empresa que constrói, fabricamos caixilharia com o olhar da obra: medidas exatas, montagem sólida e entrega dentro do prazo. Há mais de dez anos exportamos para 26 países, com destaque para a Europa e a América.',
+      [['1985', 'Fundação'], ['1996', 'Portas e janelas'], ['10+', 'Anos de exportação'], ['26', 'Países de exportação']],
+      ['Construção', 'Empreitadas', 'Portas e janelas'], 'Mercados de exportação', 'Europa · América'],
+  }
+  // küçük çizgi simgeler (inşaat · müteahhitlik · kapı-pencere · dünya)
+  var QC_ICO = [
+    '<rect x="5" y="3" width="14" height="18" rx="1"/><path d="M9 7h2M13 7h2M9 11h2M13 11h2M9 15h2M13 15h2M3 21h18"/>',
+    '<path d="M9 3h6v3H9z"/><path d="M7 4.5H5V21h14V4.5h-2"/><path d="M8.5 13l2.5 2.5 4.5-5"/>',
+    '<rect x="4.5" y="3" width="15" height="18" rx="1"/><path d="M12 3v18M4.5 12h15M9.5 8l-2.5 2.5"/>',
+    '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3.2 3.6 3.2 14.4 0 18M12 3c-3.2 3.6-3.2 14.4 0 18"/>',
+  ]
+  function qcIco(i) {
+    return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + QC_ICO[i] + '</svg>'
   }
   function qcAboutHTML(lang) {
     var T = QC_TXT[lang] || QC_TXT.EN
     return (
-      '<div class="ozk-qc-about">' +
+      '<div class="ozk-qc-about"' + (lang === 'AR' ? ' dir="rtl"' : '') + '>' +
       '<h4 class="ozk-spec-title">' + esc(T[0]) + '</h4>' +
       '<p class="ozk-qc-lead">' + esc(T[1]) + '</p>' +
-      '<p>' + esc(T[2]) + '</p><p>' + esc(T[3]) + '</p>' +
-      '<div class="ozk-qc-vals">' +
-      T[4].map(function (v, i) {
-        return '<div><span>0' + (i + 1) + '</span><b>' + esc(v[0]) + '</b><p>' + esc(v[1]) + '</p></div>'
+      '<div class="ozk-qc-stats">' +
+      T[3].map(function (v) {
+        return '<div><b>' + esc(v[0]) + '</b><span>' + esc(v[1]) + '</span></div>'
       }).join('') +
-      '</div><div class="ozk-qc-steps"><i>' + esc(T[5]) + '</i>' +
-      T[6].map(function (s, i) {
-        return '<span><em>' + (i + 1) + '</em>' + esc(s) + '</span>'
+      '</div>' +
+      '<p class="ozk-qc-text">' + esc(T[2]) + '</p>' +
+      '<div class="ozk-qc-acts">' +
+      T[4].map(function (a, i) {
+        return '<span>' + qcIco(i) + esc(a) + '</span>'
       }).join('') +
+      '<span class="ozk-qc-mk">' + qcIco(3) + '<i>' + esc(T[5]) + '</i>' + esc(T[6]) + '</span>' +
       '</div></div>'
     )
   }
@@ -7079,7 +7174,7 @@
     var top0 = sh.getBoundingClientRect().top
     var cv = document.getElementById('ozk-qcover')
     var cover = !!cv
-    // kapak tek sayfaya sığmazsa (kat özeti, çok seri) önce 2. paragraf + süreç satırı, gerekirse değer kutuları baskıda gizlenir
+    // kapak tek sayfaya sığmazsa (kat özeti, çok seri) baskıda önce faaliyet / pazar satırı, gerekirse paragraf gizlenir (sayılar kalır)
     if (cv) {
       var over0 = function () {
         return cv.getBoundingClientRect().bottom - top0 > PH - 110
@@ -8620,6 +8715,7 @@
       applyAntet()
     })
   genTextures()
+  loadWSrc()
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', buildUI)
   else buildUI()
   setInterval(applyTheme, 5 * 60 * 1000)
@@ -8749,13 +8845,35 @@
     if (/çift\s*(açılım|ac\.|aç\.)/i.test(main)) return 'tiltturn'
     return null
   }
+  // Kanat aksesuarı → kanat tipi (kullanıcı 04.12: "çift kapı HOK dediğimde ne konulacağı belli, onu otomatik koysun"):
+  // HOK + kilitli/barelli → çift kanat kapı (HOK) · HOK → çift kanat HOK pencere · HOK'suz kapı kilidi → tek kanat kapı ·
+  // pencere aksesuarı (tek/çift açılım, vasistas, Volkswagen) HOK'ta seçilirse → tek kanat. Sürme / HST aksesuarı yapıya dokunmaz.
+  // Seçilen aksesuar aynen kalır; fiyat Furkan'ın hesabıyla, yapının kendisinden çıkar (Kanat Tipi düğmesine basmakla aynı).
+  function hwFill(h, cur) {
+    if (!h || h.category === 'surme_hst') return null
+    var nm = String(h.name || ''),
+      main = nm.split(' — ')[0]
+    var hok = /\bhok\b/i.test(nm)
+    var lock = /dilli|kilitli|barelli|brl\.|bina giriş|kancalı|wc kilit|dış kapı/i.test(main)
+    if (hok) return lock || cur === 'door' || cur === 'doorPair' ? 'doorPair' : 'pair' // kapı kanadında HOK pencere aksesuarı → HOK balkon kapısı
+    if (lock) return cur === 'door' || cur === 'doorPair' || cur === 'sash' || cur === 'pair' ? 'door' : null
+    if (cur === 'pair') return 'sash'
+    if (cur === 'doorPair') return 'door'
+    return null
+  }
   function hwPatch(leaf, key) {
     var out = { hardware: key }
     try {
       var cat = APP && APP.getCatalog()
       var h = key && cat && cat.hardware ? cat.hardware[key] : null
+      var cur = leaf && leaf.fill
+      if (cur === 'fixed' || !h) return out
+      var fill = hwFill(h, cur)
+      if (fill && fill !== cur) out.fill = fill
+      var f = fill || cur
       var op = hwOpening(h)
-      if (op && leaf && (leaf.fill === 'sash' || leaf.fill === 'pair') && leaf.opening !== op) out.opening = op
+      if (f === 'door' || f === 'doorPair') op = op === 'tilt' ? null : op || (fill && fill !== cur ? 'turn' : null) // kapı vasistas olmaz
+      if (op && leaf.opening !== op) out.opening = op
     } catch (e) {}
     return out
   }
@@ -8983,6 +9101,7 @@
     _tilt: TILT,
     useFav: useFav,
     favColors: favColors,
+    swatchBg: swatchBg,
     starMini: starMini,
     toggleFav: toggleFav,
     issuedList: issuedList,

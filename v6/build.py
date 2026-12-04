@@ -316,6 +316,10 @@ sub(rf'return\{{popular:({ID}),standard:({ID}),other:({ID})\}}\}}', rf'return {O
 sub(rf'const\{{popular:({ID}),standard:({ID})\}}=({ID})\(({ID})\),', rf'const __ozf={OZ}?OZKV.useFav({RX}):0,{{popular:\1,standard:\2}}=\3(\4),', 'hızlı renkler: favori güncellemesi')
 sub(rf'(className:"truncate text-\[10px\] font-semibold leading-tight",children:({ID})\}}\))\]\}},({ID})\.key\)',
     rf'\1,{OZ}?OZKV.starMini(n,"colors",\3.key):null]}},\3.key)', 'hızlı renkler: minik yıldız')
+# hızlı renk düğmeleri (kullanıcı 04.12 "çok kullanılan renkleri daha baskın, desenleri ceviz gibi göster"): gerçek kartela dokusu + büyük örnek
+sub(rf'v=({ID})\.woodgrain\?`repeating-linear-gradient\(90deg, \$\{{\1\.fill\}} 0px, \$\{{\1\.fill\}} 4px, \$\{{\1\.stroke\}}55 5px, \$\{{\1\.fill\}} 7px\)`:\1\.fill;',
+    rf'v=({OZ}?OZKV.swatchBg(\1):null)||(\1.woodgrain?`repeating-linear-gradient(90deg, ${{\1.fill}} 0px, ${{\1.fill}} 4px, ${{\1.stroke}}55 5px, ${{\1.fill}} 7px)`:\1.fill);', 'hızlı renkler: gerçek doku')
+sub(r'className:"h-3\.5 w-3\.5 shrink-0 rounded-sm border shadow-inner",style:\{background:v,', 'className:"ozk-qsw h-3.5 w-3.5 shrink-0 rounded-sm border shadow-inner",style:{background:v,', 'hızlı renkler: büyük örnek')
 FAV_TARGETS = [
     (rf'({ID})\.(jsxs?)\("select",\{{value:({ID})\.colorOutside\|\|\3\.color,', 'colors', 'renk seçimi (dış)', 1),
     (rf'({ID})\.(jsxs?)\("select",\{{value:({ID})\.(?:color|colorOutside),', 'colors', 'renk seçimleri', 3),
