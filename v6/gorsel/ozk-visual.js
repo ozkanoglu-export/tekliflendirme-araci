@@ -2050,6 +2050,7 @@
       })
       .then(
         function (r) {
+          if (r && r.ok && r.msg) return '✔ ' + r.msg
           return r && r.ok ? '✔ Teklif ERP\'ye işlendi' + (r.customer ? ' · ' + r.customer : '') + ' — ERP > Teklifler' : '⚠ ' + ((r && r.reason) || 'Teklif ERP\'ye işlenemedi')
         },
         function (e) {
@@ -2102,14 +2103,272 @@
     applyAntet()
   }
 
+  /* ============================================= YURT İÇİ (v13.85) =============================================
+     Kullanıcı (05.12): "bu çizim programını yurtiçine Bahadıra da ekleyeceğiz … TL de ekleyeğiz ve yol maliyeti ölçü alma
+     maliyeti gibi şeyleri de ekleyelim … bizim fiyatlarla çizsin kdv sini de koyabilsin ileride yurtiçi fiyatlarını ekleyeceğim"
+     OIE yurt içi panelinden açılınca (oie:init market = domestic):
+       · projeye bir kez yurt içi varsayılanları: ₺ TL, Türkçe, KDV %20, ihracat ambalajı / palet / navlun kapalı
+       · ticari panelde "Yurt içi masrafları": ölçü alma, yol, montaj, söküm, nakliye, diğer — tutar yazıldığı para biriminde
+         saklanır, toplamda kurla ürünlere eklenir (iskontoya girmez, KDV'ye girer); teklifte ayrı satır + "fiyata dahildir"
+       · ürün fiyatları ihracatla AYNI (yurt içi fiyat listesi gelince domPrice kancası) — masraf satırı yoksa toplam birebir eski
+       · "Satış oldu" (ihracat satışı + depo) yurt içinde gizli */
+  var DOM_COSTS = [
+    ['olcu', 'Ölçü alma', 'Site measurement'],
+    ['yol', 'Yol / ulaşım', 'Travel costs'],
+    ['montaj', 'Montaj', 'Installation'],
+    ['sokum', 'Eski doğrama sökümü', 'Removal of old frames'],
+    ['nakliye', 'Nakliye', 'Delivery'],
+    ['diger', 'Diğer', 'Other'],
+  ]
+  function isDom() {
+    return ERP.market === 'domestic'
+  }
+  function domList(c) {
+    return c && Array.isArray(c.domCosts) ? c.domCosts : []
+  }
+  function domRate(cat, cur) {
+    var r = cat && cat.exchangeRates && +cat.exchangeRates[cur]
+    return r > 0 ? r : 1
+  }
+  function domBase(x, c, cat) {
+    var a = +x.amount
+    return x.on !== false && a > 0 ? a / domRate(cat, x.cur || (c && c.currency) || 'EUR') : 0
+  }
+  // Toplam fonksiyonu çağırır (EUR tabanında). Satır yoksa 0 → ihracat toplamları değişmez.
+  function extraCost(c, cat) {
+    var L = domList(c)
+    if (!L.length) return 0
+    cat = cat || (APP && APP.getCatalog()) || {}
+    var s = 0
+    L.forEach(function (x) {
+      s += domBase(x, c, cat)
+    })
+    return s
+  }
+  function domLabel(x, lang) {
+    var d = DOM_COSTS.filter(function (r) {
+      return r[0] === x.k
+    })[0]
+    if (x.k === 'diger' && x.label) return String(x.label)
+    if (!d) return String(x.label || '')
+    return String(lang || 'TR').toUpperCase() === 'TR' ? d[1] : d[2]
+  }
+  function domActive(c) {
+    return domList(c).filter(function (x) {
+      return x.on !== false && +x.amount > 0
+    })
+  }
+  // Teklif özetinde masraf satırları (nakliye / montaj satırının altında)
+  function domRows(n, c, g, lang) {
+    var cat = (APP && APP.getCatalog()) || {}
+    return domActive(c).map(function (x) {
+      return n.jsxs(
+        'div',
+        {
+          className: 'flex justify-between text-slate-600',
+          children: [n.jsxs('span', { children: [domLabel(x, lang), ':'] }), n.jsx('strong', { children: g(domBase(x, c, cat)) })],
+        },
+        'dom-' + x.k,
+      )
+    })
+  }
+  // Yurt içi varsayılanları: projeye bir kez (commercial.market = 'domestic' işaretiyle)
+  function domEnsure() {
+    if (!isDom() || !APP || isRO()) return
+    var pr
+    try {
+      pr = APP.getProject()
+    } catch (e) {
+      return
+    }
+    if (!pr || !pr.id || (pr.commercial && pr.commercial.market === 'domestic') || domEnsure._id === pr.id) return
+    domEnsure._id = pr.id
+    setTimeout(function () {
+      try {
+        var cur = APP.getProject()
+        if (!cur || cur.id !== pr.id || (cur.commercial || {}).market === 'domestic') return
+        APP.load(
+          Object.assign({}, cur, {
+            commercial: Object.assign({}, cur.commercial || {}, {
+              market: 'domestic',
+              currency: 'TRY',
+              language: 'TR',
+              vatPercent: 20,
+              includePackaging: false,
+              includePallet: false,
+              includeFreight: false,
+              incoterm: 'EXW',
+              incotermPlace: 'Fabrika teslim',
+              domCosts: domList(cur.commercial),
+            }),
+          }),
+        )
+        toast('Yurt içi teklif: ₺ TL · KDV %20 · ihracat ambalajı kapalı — Müşteri Teklifi > ticari panelden değiştirilebilir')
+      } catch (e) {}
+    }, 0)
+  }
+  function domPatch(c, b, k, patch) {
+    var L = domList(c).slice(),
+      i = -1
+    L.forEach(function (x, j) {
+      if (x.k === k) i = j
+    })
+    var x = Object.assign({ k: k, on: true, amount: 0, cur: c.currency || 'TRY' }, i >= 0 ? L[i] : {}, patch)
+    if (i >= 0) L[i] = x
+    else L.push(x)
+    b({ domCosts: L })
+  }
+  // Ticari panel: para birimi, KDV, yurt içi masrafları
+  function domUI(n, c, b, g, cat) {
+    cat = cat || (APP && APP.getCatalog()) || {}
+    var cur = c.currency || 'TRY',
+      sym = { TRY: '₺', EUR: '€', USD: '$' }[cur] || cur,
+      L = domList(c)
+    var inCls = 'h-7 w-full rounded border border-ink-700 bg-ink-950 px-2 font-mono text-[11px] text-white'
+    function shown(x) {
+      if (!(+x.amount > 0)) return ''
+      if ((x.cur || cur) === cur) return x.amount
+      return Math.round((x.amount / domRate(cat, x.cur)) * domRate(cat, cur) * 100) / 100
+    }
+    return n.jsxs('div', {
+      className: 'ozk-dom space-y-1.5',
+      children: [
+        n.jsxs('div', {
+          className: 'flex items-center justify-between gap-2',
+          children: [
+            n.jsx('span', { className: 'font-semibold text-white', children: '🇹🇷 Yurt içi teklif' }),
+            n.jsx('div', {
+              className: 'ozk-dom-cur flex gap-1',
+              children: ['TRY', 'EUR', 'USD'].map(function (k) {
+                return n.jsx(
+                  'button',
+                  {
+                    type: 'button',
+                    onClick: function () {
+                      b({ currency: k })
+                    },
+                    className: 'rounded px-2 py-0.5 text-[10.5px] font-bold ' + (cur === k ? 'bg-brand-600 text-white' : 'bg-ink-950 text-ink-300 hover:text-white'),
+                    children: k === 'TRY' ? '₺ TL' : k === 'EUR' ? '€ EUR' : '$ USD',
+                  },
+                  k,
+                )
+              }),
+            }),
+          ],
+        }),
+        n.jsxs('label', {
+          className: 'flex cursor-pointer items-center justify-between gap-2',
+          children: [
+            n.jsxs('span', {
+              className: 'flex items-center gap-1.5 text-white',
+              children: [
+                n.jsx('input', {
+                  type: 'checkbox',
+                  checked: c.vatPercent > 0,
+                  onChange: function (ev) {
+                    b({ vatPercent: ev.target.checked ? 20 : 0 })
+                  },
+                  className: 'h-4 w-4 rounded accent-brand-500',
+                }),
+                n.jsx('span', { children: 'KDV ekle' }),
+              ],
+            }),
+            c.vatPercent > 0 &&
+              n.jsxs('span', {
+                className: 'flex items-center gap-1 text-ink-400',
+                children: [
+                  '%',
+                  n.jsx('input', {
+                    type: 'number',
+                    min: 0,
+                    max: 50,
+                    value: c.vatPercent,
+                    onChange: function (ev) {
+                      b({ vatPercent: Math.max(0, Math.min(50, parseFloat(ev.target.value) || 0)) })
+                    },
+                    className: 'h-6 w-14 rounded border border-ink-700 bg-ink-950 px-1 font-mono text-[11px] text-white',
+                  }),
+                ],
+              }),
+          ],
+        }),
+        n.jsx('div', { className: 'border-t border-ink-800 pt-1.5 text-[10.5px] font-bold uppercase tracking-wider text-ink-400', children: 'Yurt içi masrafları (' + sym + ')' }),
+        n.jsx('div', {
+          className: 'ozk-dom-rows space-y-1',
+          children: DOM_COSTS.map(function (d) {
+            var x =
+              L.filter(function (y) {
+                return y.k === d[0]
+              })[0] || null
+            var on = !!(x && x.on !== false)
+            return n.jsxs(
+              'div',
+              {
+                className: 'ozk-dom-row grid items-center gap-1.5',
+                children: [
+                  n.jsxs('label', {
+                    className: 'flex cursor-pointer items-center gap-1.5 text-[11px] text-white',
+                    children: [
+                      n.jsx('input', {
+                        type: 'checkbox',
+                        checked: on,
+                        onChange: function (ev) {
+                          domPatch(c, b, d[0], { on: ev.target.checked })
+                        },
+                        className: 'h-4 w-4 rounded accent-brand-500',
+                      }),
+                      d[0] === 'diger' && on
+                        ? n.jsx('input', {
+                            type: 'text',
+                            placeholder: 'Masraf adı',
+                            value: (x && x.label) || '',
+                            onChange: function (ev) {
+                              domPatch(c, b, 'diger', { label: ev.target.value.slice(0, 60) })
+                            },
+                            className: 'h-6 min-w-0 flex-1 rounded border border-ink-700 bg-ink-950 px-1.5 text-[11px] text-white',
+                          })
+                        : n.jsx('span', { children: d[1] }),
+                    ],
+                  }),
+                  on
+                    ? n.jsx('input', {
+                        type: 'number',
+                        min: 0,
+                        step: 'any',
+                        inputMode: 'decimal',
+                        placeholder: '0 ' + sym,
+                        value: x ? shown(x) : '',
+                        onChange: function (ev) {
+                          var v = ev.target.value
+                          domPatch(c, b, d[0], { amount: v === '' ? 0 : Math.max(0, parseFloat(v) || 0), cur: cur })
+                        },
+                        className: inCls,
+                      })
+                    : n.jsx('span', {}),
+                ],
+              },
+              d[0],
+            )
+          }),
+        }),
+        n.jsx('div', {
+          className: 'text-[10px] leading-snug text-ink-400',
+          children: 'Masraflar teklifte ayrı satır ve “fiyata dahildir” olarak yazılır, iskontoya girmez, KDV’ye girer. Ürün fiyatları şimdilik ihracat listesinden; yurt içi fiyat listesi gelince otomatik geçer.',
+        }),
+      ],
+    })
+  }
+
   // Ticari şartlar paneli: Montaj + Antet (Nakliye/Palet kutularıyla aynı görünüm)
   function montajUI(n, c, b, g, e, ctx) {
     try {
       var on = !!c.includeInstallation
+      if (isDom()) domEnsure()
       return n.jsxs('div', {
         className: 'rounded-lg border border-ink-800 bg-ink-900/80 p-2 space-y-1.5',
         children: [
-          n.jsxs('label', {
+          isDom() ? domUI(n, c, b, g, ctx && ctx.catalog) : null,
+          isDom() && !on ? null : n.jsxs('label', {
             className: 'flex cursor-pointer items-center justify-between',
             children: [
               n.jsxs('span', {
@@ -2144,7 +2403,9 @@
             }),
           n.jsx('div', {
             className: 'text-[10px] leading-snug text-ink-400',
-            children: 'Tikli kalemler teklifte “dahildir”, tiksizler “dahil değildir” olarak yazılır. Alıcı ülke KDV’si hiçbir zaman dahil değildir.',
+            children: isDom()
+              ? 'Aşağıdaki ihracat kalemlerinden (ambalaj / palet / nakliye) yalnız tiklenenler teklifte “dahildir” olarak yazılır.'
+              : 'Tikli kalemler teklifte “dahildir”, tiksizler “dahil değildir” olarak yazılır. Alıcı ülke KDV’si hiçbir zaman dahil değildir.',
           }),
           n.jsxs('label', {
             className: 'flex cursor-pointer items-center gap-1.5 border-t border-ink-800 pt-1.5 font-semibold text-white',
@@ -2172,11 +2433,21 @@
 
   // Özet kutusu: montaj satırı
   function montajLine(n, c, e, g, lang) {
-    if (!c.includeInstallation || !(e.installation > 0)) return null
-    return n.jsxs('div', {
-      className: 'flex justify-between text-slate-600',
-      children: [n.jsxs('span', { children: [qt(lang).inst, ':'] }), n.jsx('strong', { children: g(e.installation) })],
-    })
+    var inst =
+      c.includeInstallation && e.installation > 0
+        ? n.jsxs(
+            'div',
+            {
+              className: 'flex justify-between text-slate-600',
+              children: [n.jsxs('span', { children: [qt(lang).inst, ':'] }), n.jsx('strong', { children: g(e.installation) })],
+            },
+            'inst',
+          )
+        : null
+    // v13.85 yurt içi masrafları (ölçü alma, yol, montaj …) ayrı satırlar
+    var dom = domActive(c).length ? domRows(n, c, g, lang) : []
+    if (!dom.length) return inst
+    return n.jsxs(n.Fragment, { children: [inst].concat(dom) })
   }
 
   // Ticari şartlar listesinin sonuna: dahil / dahil değil
@@ -2192,13 +2463,25 @@
         [c.includeInstallation && c.installationPrice > 0, T.inst],
       ].forEach(function (x) {
         if (!x[1]) return
+        // yurt içinde tiksiz ihracat kalemleri (ambalaj / palet / navlun) "dahil değil" diye yazılmaz
+        if (!x[0] && c.market === 'domestic') return
         ;(x[0] ? inc : exc).push(x[1])
+      })
+      domActive(c).forEach(function (x) {
+        inc.push(domLabel(x, c.language))
       })
       // İhracat kuralı: alıcı ülke KDV'si asla dahil değil (yurt içi KDV'li tekliflerde yazılmaz)
       if (!(c.vatPercent > 0)) exc.push(T.vat)
-      var instIn = c.includeInstallation && c.installationPrice > 0
-      // Montaj dahilse Furkan'ın "montaj hariçtir" maddesi çelişmesin diye çıkarılır
+      var dom = c.market === 'domestic'
+      var instIn =
+        (c.includeInstallation && c.installationPrice > 0) ||
+        domActive(c).some(function (x) {
+          return x.k === 'montaj'
+        })
+      // Montaj dahilse Furkan'ın "montaj hariçtir" maddesi çelişmesin diye çıkarılır;
+      // yurt içi teklifte ithalat gümrüğü / varış ülkesi maddesi yazılmaz
       var out = list.filter(function (t) {
+        if (dom && /gümrük|ithalat|varış ülkesi|customs|import duties/i.test(String(t))) return false
         return !(instIn && /montaj|installation|montage|التركيب/i.test(String(t)))
       })
       if (inc.length) out.push(T.incl + ': ' + inc.join(', ') + '.')
@@ -2395,6 +2678,7 @@
         pallet: tot.pallet,
         freight: tot.freight,
         installation: tot.installation || 0,
+        domExtra: tot.domExtra || 0,
         subtotal: tot.subtotal,
         discount: tot.discount,
         net: tot.net,
@@ -4035,6 +4319,7 @@
     }
     APP = a
     if (ERP.on) scheduleSave(first)
+    if (ERP.market === 'domestic') domEnsure()
     if (first)
       setTimeout(function () {
         tcmbSync()
@@ -4581,6 +4866,9 @@
       if (d.user && d.user.name) ERP_USER = { id: 'erp_' + (d.user.id || ''), name: d.user.name, phone: d.user.phone || '', email: d.user.email || '', erp: true }
       if (ERP_USER) fixOpenDrawn(pre)
       document.documentElement.setAttribute('data-ozk-erp', '1')
+      ERP.market = d.market === 'domestic' ? 'domestic' : 'export'
+      document.documentElement.setAttribute('data-ozk-market', ERP.market)
+      if (isDom()) domEnsure()
       var ub = document.querySelector('#ozk-theme-ui [data-user]')
       if (ub) ub.style.display = 'none'
       erpBadge()
@@ -4894,6 +5182,7 @@
   }
   // Satış oldu: önce ERP'ye satış (müşteri kartı + satışı yapanın hanesi + satış efekti), sonra depo / satın alma
   function soldFlow() {
+    if (isDom()) return toast('Yurt içi satış kaydı OIE yurt içi panelinden girilir')
     if (!ERP.on) return toast('Satış bildirimi yalnız OIE ERP içinde çalışır')
     var pr = APP.getProject()
     var sm = projectSummary(pr),
@@ -7330,7 +7619,7 @@
     }
   }
   function soldButton(n) {
-    if (!ERP.on) return null
+    if (!ERP.on || isDom()) return null
     return n.jsx('button', {
       type: 'button',
       onClick: soldFlow,
@@ -9065,6 +9354,8 @@
     fix3D: fix3D,
     applyTheme: applyTheme,
     montajUI: montajUI,
+    extraCost: extraCost,
+    isDom: isDom,
     montajLine: montajLine,
     terms: terms,
     specSection: specSection,

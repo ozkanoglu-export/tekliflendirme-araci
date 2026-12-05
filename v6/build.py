@@ -150,14 +150,22 @@ sub(r'— PenCAD 6\.0 İhracat Projesi', '— Vinesso CAD İhracat Projesi', 'ad
 # Toplam fonksiyonu: montaj yalnızca tikliyse eklenir; tiksizken toplamlar 6.0 ile birebir aynı
 mt = find1(rf'const ({ID})=({ID})\(({ID})\+({ID})\+({ID})\+({ID})\),({ID})=\2\(\1\*Math\.min\(100,Math\.max\(0,({ID})\.discountPercent\)\)/100\)', 'toplam fonksiyonu')
 TV = mt.group(8)
-sub(E(mt.group(0)), (f'const __oI={OZ}&&{TV}.includeInstallation?Math.max(0,+{TV}.installationPrice||0):0,{mt.group(1)}={mt.group(2)}({mt.group(3)}+{mt.group(4)}+{mt.group(5)}+{mt.group(6)}+__oI),'
+# toplam fonksiyonunun katalog parametresi (kur): function X(poz,katalog,ticari,ayar,özel){const l=poz.map(L=>kl(L,katalog,…))
+_tf = None
+for _m in re.finditer(rf'function {ID}\(({ID}),({ID}),({ID}),({ID}),({ID})\)\{{const {ID}=\1\.map\(({ID})=>{ID}\(\6,\2,\3,\4,\5\)\)', js[:mt.start()]):
+    _tf = _m
+if not _tf or _tf.group(3) != TV:
+    sys.exit('toplam fonksiyonu başlığı bulunamadı')
+TCAT = _tf.group(2)
+# v13.85 yurt içi masrafları (ölçü alma, yol, montaj, söküm, nakliye…): commercial.domCosts boşsa 0 → toplamlar birebir aynı
+sub(E(mt.group(0)), (f'const __oI={OZ}&&{TV}.includeInstallation?Math.max(0,+{TV}.installationPrice||0):0,__oX={OZ}&&OZKV.extraCost?OZKV.extraCost({TV},{TCAT}):0,{mt.group(1)}={mt.group(2)}({mt.group(3)}+{mt.group(4)}+{mt.group(5)}+{mt.group(6)}+__oI+__oX),'
                      f'{mt.group(7)}={mt.group(2)}(({OZ}?{mt.group(3)}:{mt.group(1)})*Math.min(100,Math.max(0,{TV}.discountPercent))/100)').replace('\\', '\\\\'),
     'toplam: montaj bedeli + iskonto yalnız ürün tutarına (ambalaj/palet/nakliye/montaj iskontosuz)')
 # Hedef fiyattan iskonto oranı: oran artık ürün tutarı üzerinden hesaplanır
 sub(rf'(function {ID}\(({ID}),({ID}),({ID})\)\{{const ({ID})=\2/\(1\+Math\.max\(0,\4\.vatPercent\)/100\);if\(\3\.subtotal<=0\)return 0;const ({ID})=\(\3\.subtotal-\5\)/)\3\.subtotal\*100;',
     rf'\1({OZ}?\3.products:\3.subtotal)*100;', 'hedef fiyat: iskonto oranı ürün tutarına göre')
-sub(rf'(packaging:{ID},pallet:{ID},freight:{ID},)(subtotal:)', r'\1installation:__oI,\2', 'toplam: montaj alanı')
-sub(rf'(grossProfit:{ID}-{ID}-{ID}-{ID}-{ID}-{ID})\}}', r'\1-__oI}', 'toplam: brüt kâr montaj düşümü')
+sub(rf'(packaging:{ID},pallet:{ID},freight:{ID},)(subtotal:)', r'\1installation:__oI,domExtra:__oX,\2', 'toplam: montaj + yurt içi masraf alanı')
+sub(rf'(grossProfit:{ID}-{ID}-{ID}-{ID}-{ID}-{ID})\}}', r'\1-__oI-__oX}', 'toplam: brüt kâr montaj + yurt içi masraf düşümü')
 
 # Poz başlığı "Sistem / Seri": yalnız marka + seri adı (parantezli ray / mm / odacık ayrıntısı müşteri teklifinde kalabalık — kullanıcı isteği)
 sub(rf'({ID})=({ID})\?({ID})\.map\(({ID})=>`\$\{{\4\.brand\}} \$\{{\4\.name\}}`\)\.join\(" \+ "\):`\$\{{({ID})\.brand\}} \$\{{\5\.name\}} \(\$\{{\5\.thickness\}} mm\$\{{\5\.chambers\?`, \$\{{\5\.chambers\}} \$\{{({ID})\.chambers\}}`:""\}}\)`',
@@ -298,6 +306,9 @@ sub(r'children:"Nakliye, Palet & Ambalaj Seçenekleri"\}\)',
     f'children:"Nakliye, Palet, Ambalaj & Montaj"}}),{OZ}?OZKV.montajUI({QJ},{QCOM},{QB},{QG},{QE},{{project:{QP},catalog:{QC},settings:{mq.group(4)}}}):null', 'panel: montaj + antet')
 sub(rf'(\{{children:\[{E(QH)}\.freight,":"\]\}}\),{E(QJ)}\.jsx\("strong",\{{children:{E(QG)}\({E(QE)}\.freight\)\}}\)\]\}}\))',
     rf'\1,{OZ}?OZKV.montajLine({QJ},{QCOM},{QE},{QG},{QCOM}.language):null', 'özet: montaj satırı')
+# v13.85 Maliyet sekmesi özeti: montaj + yurt içi masrafları da görünsün (Net Toplam'ın kalemleri eksik kalmasın)
+sub(rf'(({ID})\.freight>0&&({ID})\.jsxs\("div",\{{className:"flex justify-between",children:\[\3\.jsx\("span",\{{children:"Nakliye:"\}}\),\3\.jsx\("strong",\{{children:({ID})\(\2\.freight\)\}}\)\]\}}\))',
+    rf'\1,{OZ}&&(\2.installation||0)+(\2.domExtra||0)>0?\3.jsxs("div",{{className:"flex justify-between",children:[\3.jsx("span",{{children:"Montaj / yurt içi masraf:"}}),\3.jsx("strong",{{children:\4((\2.installation||0)+(\2.domExtra||0))}})]}}):null', 'maliyet özeti: montaj + yurt içi masraf satırı')
 sub(rf'{E(QH)}\.termsList\.map\(', f'({OZ}?OZKV.terms({QH}.termsList,{QCOM},{QH}):{QH}.termsList).map(', 'şartlar: dahil / dahil değil')
 sub(rf'({E(QJ)}\.jsxs\("div",\{{className:"print-avoid-break grid grid-cols-1 gap-5 border-t-2 border-\[#002b5c\] pt-4 md:grid-cols-\[1fr_260px\]")',
     rf'{OZ}?OZKV.specSection({QJ},{QP},{QC},{QCOM},{QE}):null,\1', 'profil sistemleri & cam özeti')
