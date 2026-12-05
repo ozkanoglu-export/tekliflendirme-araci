@@ -1582,11 +1582,12 @@ html.ozk-np .print-sheet [data-ozk-npt]::after { content: attr(data-ozk-npt); fo
 .grid.gap-1\.5:has(> button > .ozk-qsw) { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
 
 /* v13.85 yurt içi: masraf satırı = ad solda, tutar sağda */
-.ozk-dom-row { grid-template-columns: minmax(0, 1fr) 112px; }
+.ozk-dom-row { grid-template-columns: minmax(0, 1fr) 104px auto; }
 .ozk-dom-row > label { min-width: 0; }
 .ozk-dom-cur button { min-height: 26px; }
 @media (max-width: 520px) {
-  .ozk-dom-row { grid-template-columns: minmax(0, 1fr) 104px; }
+  .ozk-dom-row { grid-template-columns: minmax(0, 1fr) 96px auto; }
+  .ozk-dom-show input[type='checkbox'] { width: 18px; height: 18px; }
   .ozk-dom-row input[type='number'] { height: 34px; font-size: 14px; }
   .ozk-dom-row input[type='checkbox'] { width: 20px; height: 20px; }
   .ozk-dom-cur button { min-height: 32px; padding: 0 10px; }

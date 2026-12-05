@@ -2143,16 +2143,28 @@
     cat = cat || (APP && APP.getCatalog()) || {}
     return a / domRate(cat, c.installationCur || c.currency || 'EUR')
   }
-  // Toplam fonksiyonu çağırır (EUR tabanında). Satır yoksa 0 → ihracat toplamları değişmez.
-  function extraCost(c, cat) {
+  // Masraf müşteriye görünsün mü (kullanıcı 05.12: "ölçü alma gibi bizde gizli kalması gereken masrafları müşterinin
+  // göreceği teklife dahil etmemen lazım … istersen teklifte göster diye tik"): varsayılan GİZLİ.
+  // Görünen: teklifte ayrı satır + toplama girer. Gizli: teklifte yok, toplama girmez, yalnız Maliyet'te kârdan düşer.
+  function domShown(x) {
+    return !!(x && x.show === true)
+  }
+  function domSum(c, cat, shown) {
     var L = domList(c)
     if (!L.length) return 0
     cat = cat || (APP && APP.getCatalog()) || {}
     var s = 0
     L.forEach(function (x) {
-      s += domBase(x, c, cat)
+      if (domShown(x) === shown) s += domBase(x, c, cat)
     })
     return s
+  }
+  // Toplam fonksiyonu çağırır (EUR tabanında). Satır yoksa 0 → ihracat toplamları değişmez.
+  function extraCost(c, cat) {
+    return domSum(c, cat, true)
+  }
+  function hiddenCost(c, cat) {
+    return domSum(c, cat, false)
   }
   function domLabel(x, lang) {
     var d = DOM_COSTS.filter(function (r) {
@@ -2162,9 +2174,10 @@
     if (!d) return String(x.label || '')
     return String(lang || 'TR').toUpperCase() === 'TR' ? d[1] : d[2]
   }
+  // teklifte görünen (müşteriye) masraflar
   function domActive(c) {
     return domList(c).filter(function (x) {
-      return x.on !== false && +x.amount > 0
+      return x.on !== false && +x.amount > 0 && domShown(x)
     })
   }
   // Teklif özetinde masraf satırları (nakliye / montaj satırının altında)
@@ -2214,6 +2227,7 @@
               incoterm: 'EXW',
               incotermPlace: 'Fabrika teslim',
               domCosts: domList(cur.commercial),
+              domTerms: typeof (cur.commercial || {}).domTerms === 'string' ? cur.commercial.domTerms : domTermsTpl(),
             }),
           }),
         )
@@ -2361,6 +2375,23 @@
                         className: inCls,
                       })
                     : n.jsx('span', {}),
+                  on
+                    ? n.jsxs('label', {
+                        className: 'ozk-dom-show flex cursor-pointer items-center gap-1 whitespace-nowrap text-[10px] ' + (x && domShown(x) ? 'text-gold-400' : 'text-ink-400'),
+                        title: 'Tikliyse müşteri teklifinde ayrı satır olarak görünür ve toplama girer; tiksizse yalnız bizde (Maliyet sekmesinde) kalır',
+                        children: [
+                          n.jsx('input', {
+                            type: 'checkbox',
+                            checked: !!(x && domShown(x)),
+                            onChange: function (ev) {
+                              domPatch(c, b, d[0], { show: ev.target.checked })
+                            },
+                            className: 'h-3.5 w-3.5 rounded accent-brand-500',
+                          }),
+                          'Teklifte göster',
+                        ],
+                      })
+                    : null,
                 ],
               },
               d[0],
@@ -2369,7 +2400,30 @@
         }),
         n.jsx('div', {
           className: 'text-[10px] leading-snug text-ink-400',
-          children: 'Masraflar teklifte ayrı satır ve “fiyata dahildir” olarak yazılır, iskontoya girmez, KDV’ye girer. Ürün fiyatları şimdilik ihracat listesinden; yurt içi fiyat listesi gelince otomatik geçer.',
+          children: 'Masraflar varsayılan GİZLİ: müşteri teklifinde görünmez, toplama girmez, yalnız Maliyet sekmesinde kârdan düşülür. “Teklifte göster” tikliyse teklifte ayrı satır ve “fiyata dahildir” olarak yazılır, toplama ve KDV’ye girer (iskontoya girmez). Ürün fiyatları şimdilik ihracat listesinden; yurt içi fiyat listesi gelince geçer.',
+        }),
+        n.jsxs('div', {
+          className: 'ozk-dom-terms space-y-1 border-t border-ink-800 pt-1.5',
+          children: [
+            n.jsx('div', { className: 'font-semibold text-white', children: '📋 Teklif şartları / teknik şartname' }),
+            n.jsx('textarea', {
+              rows: 6,
+              value: domTermsText(c),
+              placeholder: 'Her satır teklifte bir madde olur. Örn:\nTeslim süresi sipariş onayından itibaren 3 hafta.\n%50 peşin, kalanı montajda.\nCamlar 4+16+4 Isıcam.',
+              onChange: function (ev) {
+                var v = ev.target.value
+                try {
+                  localStorage.setItem(DOM_TERMS_KEY, v)
+                } catch (e) {}
+                b({ domTerms: v })
+              },
+              className: 'w-full rounded border border-ink-700 bg-ink-950 px-2 py-1 text-[11px] leading-snug text-white',
+            }),
+            n.jsx('div', {
+              className: 'text-[10px] leading-snug text-ink-400',
+              children: 'Teklifte “Teklif Şartları” başlığıyla madde madde çıkar (ihracat şartları yazılmaz). Son yazdığın şablon olur, yeni tekliflere kendiliğinden gelir; bu teklifte değiştirdiğin yalnız bu teklifte ve şablonda kalır.',
+            }),
+          ],
         }),
       ],
     })
@@ -2474,9 +2528,38 @@
   }
 
   // Ticari şartlar listesinin sonuna: dahil / dahil değil
+  // Yurt içi teklif şartları şablonu (kullanıcı 05.12: "ihracattaki gibi kalmasın … ayarlar gibi bişey koy oraya yazabilsin
+  // teknik şartname şablonunu"): her satır bir madde; projede commercial.domTerms, yeni projelere şablon (localStorage).
+  var DOM_TERMS_KEY = 'ozk.dom.terms'
+  function domTermsTpl() {
+    try {
+      return localStorage.getItem(DOM_TERMS_KEY) || ''
+    } catch (e) {
+      return ''
+    }
+  }
+  function domTermsText(c) {
+    return c && typeof c.domTerms === 'string' ? c.domTerms : domTermsTpl()
+  }
+  function domTermsLines(c) {
+    return String(domTermsText(c) || '')
+      .split(/\r?\n/)
+      .map(function (t) {
+        return t.replace(/^\s*(?:[-•*]|\d+[.)])\s*/, '').trim()
+      })
+      .filter(Boolean)
+  }
   function terms(list, c, h) {
     try {
       var T = qt(c.language)
+      if (c.market === 'domestic') {
+        var dIn = domActive(c).map(function (x) {
+          return domLabel(x, c.language)
+        })
+        if (c.includeInstallation && c.installationPrice > 0) dIn.unshift(T.inst)
+        var dOut = dIn.length ? [T.incl + ': ' + dIn.join(', ') + '.'] : []
+        return dOut.concat(domTermsLines(c))
+      }
       var inc = [],
         exc = []
       ;[
@@ -5206,14 +5289,13 @@
   }
   // Satış oldu: önce ERP'ye satış (müşteri kartı + satışı yapanın hanesi + satış efekti), sonra depo / satın alma
   function soldFlow() {
-    if (isDom()) return toast('Yurt içi satış kaydı OIE yurt içi panelinden girilir')
     if (!ERP.on) return toast('Satış bildirimi yalnız OIE ERP içinde çalışır')
     var pr = APP.getProject()
     var sm = projectSummary(pr),
       cu = pr.customer || {}
     var m0 = aiModal('<div class="ozk-ai-h"><b>🏭 Satış oldu</b><button data-x>✕</button></div><p class="ozk-ai-p">Satış ekibi bilgisi alınıyor…</p>')
     m0.querySelector('[data-x]').onclick = aiClose
-    erpCall('pcd:team', { localId: pr.id })
+    erpCall('pcd:team', { localId: pr.id, market: ERP.market || 'export' })
       .then(function (t) {
         var okCur = ['USD', 'EUR', 'TRY'].indexOf(sm.currency) >= 0
         var team = (t && t.team) || []
@@ -5226,7 +5308,7 @@
           '<div class="ozk-ai-h"><b>🏭 Satış oldu — ERP\'ye kaydet</b><button data-x>✕</button></div>' +
           (t && t.saleId
             ? '<p class="ozk-ai-p">Bu proje ERP\'de zaten satış olarak kayıtlı (' + esc(t.saleId) + '). Yalnız depo kontrolü yenilenecek.</p>'
-            : '<p class="ozk-ai-p">Satış ERP\'deki İhracat satışlarına yazılır, müşteri kartı yoksa açılır, satış efekti herkeste çalar. Tutar teklifte görünen genel toplamdır.</p>') +
+            : '<p class="ozk-ai-p">Satış ERP\'deki ' + (isDom() ? 'Yurt içi' : 'İhracat') + ' satışlarına yazılır, müşteri kartı yoksa açılır, satış efekti herkeste çalar. Tutar teklifte görünen genel toplamdır.</p>') +
           '<div class="ozk-sale-grid">' +
           '<label>Müşteri<b>' + esc(cu.company || cu.name || '—') + '</b><small>' + esc([cu.name && cu.company ? cu.name : '', cu.country].filter(Boolean).join(' · ')) + '</small></label>' +
           '<label>Tutar<b>' + esc(money(sm.total, sm.currency)) + '</b><small>#' + esc(pr.quoteNo || '') + ' · ' + esc(sm.positions) + ' poz</small></label>' +
@@ -5282,7 +5364,7 @@
     m.querySelector('[data-x]').onclick = aiClose
     saveNow('quoted')
       .then(function () {
-        return erpCall('pcd:sold', { localId: pr.id, needs: needs, sale: sale })
+        return erpCall('pcd:sold', { localId: pr.id, needs: needs, sale: sale, market: ERP.market || 'export' })
       })
       .then(function (res) {
         var rows = Array.isArray(res) ? res : (res && res.rows) || []
@@ -7643,7 +7725,7 @@
     }
   }
   function soldButton(n) {
-    if (!ERP.on || isDom()) return null
+    if (!ERP.on) return null
     return n.jsx('button', {
       type: 'button',
       onClick: soldFlow,
@@ -7960,7 +8042,7 @@
         '<button data-t="glass">🪟 Tüm camları değiştir</button>' +
         '<button data-t="pcolor">🎨 Tüm projenin rengini değiştir</button>' +
         '<button data-t="floor">🏢 Pozları kata göre sırala</button>' +
-        '<button data-t="docs">📄 Çıktılar: birim fiyat · fiyatsız çizim · proforma</button>' +
+        (isDom() ? '<button data-t="docs">📄 Çıktılar: birim fiyat · fiyatsız çizim · üretim föyü</button>' : '<button data-t="docs">📄 Çıktılar: birim fiyat · fiyatsız çizim · proforma</button>') +
         '<button data-t="color">➕ Kataloğa renk ekle</button>' +
         (g ? '<button data-t="delvar">⋯ Varyantları yönet</button>' : '') +
         '</div>',
@@ -8067,7 +8149,7 @@
         '<div class="ozk-docs-pick">' +
         '<button data-k="cat"><b>💶 Birim fiyat listesi</b><span>Katalogdaki profil, cam, aksesuar ve ek ürün fiyatları — tikle ya da hepsi</span></button>' +
         '<button data-k="draw"><b>📐 Fiyatsız çizim</b><span>Teklifin aynısı, fiyatlar ve ticari özet olmadan (müşteri / imalat onayı)</span></button>' +
-        '<button data-k="pi"><b>🧾 Proforma fatura</b><span>Bu projenin pozları, teklifteki fiyatlarla, teklif dilinde</span></button>' +
+        (isDom() ? '' : '<button data-k="pi"><b>🧾 Proforma fatura</b><span>Bu projenin pozları, teklifteki fiyatlarla, teklif dilinde</span></button>') +
         '<button data-k="uf"><b>🏭 Üretim föyü · İş emri</b><span>Kesim listesi, cam net ölçüleri, kaplama, bar optimizasyonu — fabrika Excel\'i olan serilerde Excel\'den; yazdır / xlsx</span></button>' +
         '</div>',
     )
@@ -8079,7 +8161,7 @@
       aiClose()
       if (k === 'cat') priceListOpen()
       else if (k === 'draw') noPriceOpen()
-      else if (k === 'pi') proformaOpen()
+      else if (k === 'pi' && !isDom()) proformaOpen()
       else if (k === 'uf' && window.OZKU) window.OZKU.open()
     }
   }
@@ -9380,6 +9462,7 @@
     montajUI: montajUI,
     extraCost: extraCost,
     instCost: instCost,
+    hiddenCost: hiddenCost,
     isDom: isDom,
     montajLine: montajLine,
     terms: terms,
