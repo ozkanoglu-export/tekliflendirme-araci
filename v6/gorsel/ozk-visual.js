@@ -2181,8 +2181,13 @@
     } catch (e) {
       return
     }
-    if (!pr || !pr.id || (pr.commercial && pr.commercial.market === 'domestic') || domEnsure._id === pr.id) return
+    if (!pr || !pr.id || (pr.commercial && pr.commercial.market === 'domestic')) return
+    // ERP'den gelen eski kayıt (ilk otomatik kayıt cevabı) üstüne yazabilir → tutana kadar tekrar dener (1,5 sn arayla)
+    var now = Date.now(),
+      again = domEnsure._id === pr.id
+    if (again && now - (domEnsure._t || 0) < 1500) return
     domEnsure._id = pr.id
+    domEnsure._t = now
     setTimeout(function () {
       try {
         var cur = APP.getProject()
@@ -2203,7 +2208,9 @@
             }),
           }),
         )
-        toast('Yurt içi teklif: ₺ TL · KDV %20 · ihracat ambalajı kapalı — Müşteri Teklifi > ticari panelden değiştirilebilir')
+        if (!again) toast('Yurt içi teklif: ₺ TL · KDV %20 — Müşteri Teklifi > ticari panelden değiştirilebilir')
+        domEnsure._n = again ? (domEnsure._n || 0) + 1 : 0
+        if (domEnsure._n < 5) setTimeout(domEnsure, 1600)
       } catch (e) {}
     }, 0)
   }
@@ -4319,7 +4326,8 @@
     }
     APP = a
     if (ERP.on) scheduleSave(first)
-    if (ERP.market === 'domestic') domEnsure()
+    // çizim bileşeni çizilirken proje henüz okunamaz (getProject TDZ) → çizimden sonra
+    if (ERP.market === 'domestic') setTimeout(domEnsure, 0)
     if (first)
       setTimeout(function () {
         tcmbSync()
