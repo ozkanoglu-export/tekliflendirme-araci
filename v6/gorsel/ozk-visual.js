@@ -2134,6 +2134,15 @@
     var a = +x.amount
     return x.on !== false && a > 0 ? a / domRate(cat, x.cur || (c && c.currency) || 'EUR') : 0
   }
+  // Montaj bedeli: yazılan tutar yazıldığı para birimindedir (installationCur; eski kayıtta teklifin para birimi).
+  // Toplam fonksiyonu EUR tabanında çalışır → tutar o kurla tabana çevrilir, teklifte yazılan rakam aynen çıkar.
+  function instCost(c, cat) {
+    if (!c || !c.includeInstallation) return 0
+    var a = +c.installationPrice
+    if (!(a > 0)) return 0
+    cat = cat || (APP && APP.getCatalog()) || {}
+    return a / domRate(cat, c.installationCur || c.currency || 'EUR')
+  }
   // Toplam fonksiyonu çağırır (EUR tabanında). Satır yoksa 0 → ihracat toplamları değişmez.
   function extraCost(c, cat) {
     var L = domList(c)
@@ -2401,10 +2410,17 @@
               type: 'number',
               min: 0,
               placeholder: 'Montaj tutarı (teklif para birimi)',
-              value: c.installationPrice == null ? '' : c.installationPrice,
+              // başka para biriminde yazılmışsa şimdiki teklif para birimine çevrilmiş göster
+              value: (function () {
+                if (c.installationPrice == null) return ''
+                var from = c.installationCur || c.currency
+                if (!from || from === c.currency) return c.installationPrice
+                var cat = (ctx && ctx.catalog) || {}
+                return Math.round(((+c.installationPrice || 0) * domRate(cat, c.currency)) / domRate(cat, from) * 100) / 100
+              })(),
               onChange: function (ev) {
                 var v = ev.target.value
-                b({ installationPrice: v === '' ? null : Math.max(0, parseFloat(v) || 0) })
+                b({ installationPrice: v === '' ? null : Math.max(0, parseFloat(v) || 0), installationCur: c.currency || 'EUR' })
               },
               className: 'h-7 w-full rounded border border-ink-700 bg-ink-950 px-2 font-mono text-[11px] text-white',
             }),
@@ -9363,6 +9379,7 @@
     applyTheme: applyTheme,
     montajUI: montajUI,
     extraCost: extraCost,
+    instCost: instCost,
     isDom: isDom,
     montajLine: montajLine,
     terms: terms,

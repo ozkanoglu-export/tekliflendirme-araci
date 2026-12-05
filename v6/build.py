@@ -158,7 +158,7 @@ if not _tf or _tf.group(3) != TV:
     sys.exit('toplam fonksiyonu başlığı bulunamadı')
 TCAT = _tf.group(2)
 # v13.85 yurt içi masrafları (ölçü alma, yol, montaj, söküm, nakliye…): commercial.domCosts boşsa 0 → toplamlar birebir aynı
-sub(E(mt.group(0)), (f'const __oI={OZ}&&{TV}.includeInstallation?Math.max(0,+{TV}.installationPrice||0):0,__oX={OZ}&&OZKV.extraCost?OZKV.extraCost({TV},{TCAT}):0,{mt.group(1)}={mt.group(2)}({mt.group(3)}+{mt.group(4)}+{mt.group(5)}+{mt.group(6)}+__oI+__oX),'
+sub(E(mt.group(0)), (f'const __oI={OZ}&&OZKV.instCost?OZKV.instCost({TV},{TCAT}):0,__oX={OZ}&&OZKV.extraCost?OZKV.extraCost({TV},{TCAT}):0,{mt.group(1)}={mt.group(2)}({mt.group(3)}+{mt.group(4)}+{mt.group(5)}+{mt.group(6)}+__oI+__oX),'
                      f'{mt.group(7)}={mt.group(2)}(({OZ}?{mt.group(3)}:{mt.group(1)})*Math.min(100,Math.max(0,{TV}.discountPercent))/100)').replace('\\', '\\\\'),
     'toplam: montaj bedeli + iskonto yalnız ürün tutarına (ambalaj/palet/nakliye/montaj iskontosuz)')
 # Hedef fiyattan iskonto oranı: oran artık ürün tutarı üzerinden hesaplanır
