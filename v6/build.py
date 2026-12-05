@@ -315,6 +315,8 @@ sub(r'children:"Ticari Şartlar"\}\),(\w+)\.jsxs\("div",\{className:"grid grid-c
 sub(r'(ue=\{\.\.\.t\.commercial,currency:I,language:se,includeVinesso:he,\.\.\.h\?\{wastePercent:0)(\}:\{\}\})',
     r'\1,incotermPlace:""\2', 'yeni proje: teslim yeri boş')
 sub(r'incoterm:"DAP",incotermPlace:"Antwerp"', 'incoterm:"DAP",incotermPlace:""', 'örnek proje: teslim yeri boş')
+sub(r'incoterm:"CIF",incotermPlace:"Trieste Limanı"', 'incoterm:"CIF",incotermPlace:""', 'örnek proje 2: teslim yeri boş')
+sub(r'incoterm:"FOB",incotermPlace:"Mersin Port"', 'incoterm:"FOB",incotermPlace:""', 'örnek proje 3: teslim yeri boş')
 
 sub(r'children:"Nakliye, Palet & Ambalaj Seçenekleri"\}\)',
     f'children:{OZ}&&OZKV.isDom&&OZKV.isDom()?"Yurt içi teklif & masraflar":"Nakliye, Palet, Ambalaj & Montaj"}}),{OZ}?OZKV.montajUI({QJ},{QCOM},{QB},{QG},{QE},{{project:{QP},catalog:{QC},settings:{mq.group(4)}}}):null', 'panel: montaj + antet')

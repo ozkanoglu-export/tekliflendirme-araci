@@ -2260,7 +2260,7 @@
               includePallet: false,
               includeFreight: false,
               incoterm: 'EXW',
-              incotermPlace: 'Fabrika teslim',
+              incotermPlace: '', // teslim yeri varsayılan boş (kullanıcı 05.12: "ben kendim yazayım")
               domCosts: domList(cur.commercial),
               domTerms: typeof (cur.commercial || {}).domTerms === 'string' ? cur.commercial.domTerms : domTermsTpl(),
             }),
