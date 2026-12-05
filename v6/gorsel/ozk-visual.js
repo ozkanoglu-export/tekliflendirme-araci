@@ -6725,7 +6725,7 @@
     return s
   }
   function floorName(f, lang) {
-    f = String(f || '')
+    f = floorParse(f)
     if (!f) return ''
     var L = FLOOR_L[lang] || FLOOR_L.EN
     var i = FLOOR_CODES.indexOf(f)
@@ -6736,7 +6736,7 @@
     return P ? i18nText(f, P) : f
   }
   function floorRank(f) {
-    f = String(f || '')
+    f = floorParse(f)
     if (!f) return 1e4
     if (f === 'B') return -2
     if (f === 'Z') return 0
@@ -6839,14 +6839,14 @@
         return f ? floorName(f, lang) : L[9]
       }
       var labels = pos.map(function (p, i) {
-        var f = String(p.floor || '')
-        return i === 0 || f !== String(pos[i - 1].floor || '') ? nm(f) : ''
+        var f = floorParse(p.floor)
+        return i === 0 || f !== floorParse(pos[i - 1].floor) ? nm(f) : ''
       })
       // kat özeti (ilk görünme sırasıyla)
       var sum = [],
         idx = {}
       pos.forEach(function (p) {
-        var f = String(p.floor || '')
+        var f = floorParse(p.floor)
         var q = Math.max(1, parseInt(p.qty, 10) || 1)
         if (!(f in idx)) {
           idx[f] = sum.length
