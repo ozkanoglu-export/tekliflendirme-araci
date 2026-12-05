@@ -1581,14 +1581,42 @@ html.ozk-np .print-sheet [data-ozk-npt]::after { content: attr(data-ozk-npt); fo
 .grid-cols-4.gap-1 .ozk-qsw { width: 18px !important; height: 18px !important; border-radius: 5px !important; }
 .grid.gap-1\.5:has(> button > .ozk-qsw) { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
 
-/* v13.85 yurt içi: masraf satırı = ad solda, tutar sağda */
-.ozk-dom-row { grid-template-columns: minmax(0, 1fr) 104px auto; }
+/* v13.85 yurt içi: masraf satırı = ad solda, tutar sağda; v13.88: "ayrı satır" tiki altta tam satır (sıkışma / kayma yok) */
+.ozk-dom-row { grid-template-columns: minmax(0, 1fr) 112px; padding: 3px 0; border-bottom: 1px solid rgba(148,163,184,.10); }
+.ozk-dom-row:last-child { border-bottom: 0; }
 .ozk-dom-row > label { min-width: 0; }
+.ozk-dom-row > label > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ozk-dom-row > .ozk-dom-show { grid-column: 1 / -1; padding-left: 22px; line-height: 1.25; }
 .ozk-dom-cur button { min-height: 26px; }
+/* yurt içinde ihracat kalemleri (nakliye / palet / ambalaj kutuları, Incoterm / teslim yeri) panelde yok */
+.ozk-montaj-dom ~ div { display: none !important; }
+html[data-ozk-market='domestic'] .ozk-inco { display: none !important; }
 @media (max-width: 520px) {
-  .ozk-dom-row { grid-template-columns: minmax(0, 1fr) 96px auto; }
+  .ozk-dom-row { grid-template-columns: minmax(0, 1fr) 120px; }
   .ozk-dom-show input[type='checkbox'] { width: 18px; height: 18px; }
   .ozk-dom-row input[type='number'] { height: 34px; font-size: 14px; }
   .ozk-dom-row input[type='checkbox'] { width: 20px; height: 20px; }
   .ozk-dom-cur button { min-height: 32px; padding: 0 10px; }
+}
+
+/* v13.88 Ünite çizimi (fiyatsız, ölçülü) — A4 dikey, her sayfada başlık; çizimler tek ortak ölçekte */
+.ozk-ud-page { width: 210mm !important; min-height: 297mm; box-sizing: border-box; padding: 10mm !important; font: 9.5px/1.35 Arial, 'Helvetica Neue', sans-serif; }
+.ozk-ud-h { display: flex; justify-content: space-between; gap: 10mm; align-items: flex-start; border-bottom: .35mm solid #0f172a; padding-bottom: 2mm; margin-bottom: 4mm; min-height: 18mm; }
+.ozk-ud-t { font-size: 17px; line-height: 1.15; color: #0f172a; }
+.ozk-ud-t span { font-size: 12px; color: #475569; margin-inline-start: 4px; }
+.ozk-ud-s { font-size: 14px; margin-top: 1mm; }
+.ozk-ud-m { font-size: 10px; color: #334155; margin-top: .6mm; }
+.ozk-ud-i { border-collapse: collapse; font-size: 10px; }
+.ozk-ud-i td { padding: 0 0 0 3mm; vertical-align: top; }
+.ozk-ud-i td:first-child { color: #475569; padding-left: 0; white-space: nowrap; }
+.ozk-ud-row { display: flex; gap: 6mm; align-items: flex-start; margin-bottom: 6mm; break-inside: avoid; page-break-inside: avoid; }
+.ozk-ud-b { flex: none; break-inside: avoid; page-break-inside: avoid; }
+.ozk-ud-tx { font-size: 9.5px; line-height: 4.3mm; color: #0f172a; overflow-wrap: anywhere; }
+.ozk-ud-tx b { font-weight: 600; }
+.ozk-ud-d { margin-top: 2mm; }
+.ozk-ud-d svg { display: block; overflow: visible; }
+@page ozkud { size: A4 portrait; margin: 0; }
+@media print {
+  html.ozk-docprint .ozk-ud-page { page: ozkud; width: 210mm !important; height: 296mm; min-height: 0; padding: 10mm !important; overflow: hidden; page-break-after: always; break-after: page; }
+  html.ozk-docprint .ozk-ud-page:last-child { page-break-after: auto; break-after: auto; }
 }

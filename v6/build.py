@@ -158,13 +158,16 @@ if not _tf or _tf.group(3) != TV:
     sys.exit('toplam fonksiyonu başlığı bulunamadı')
 TCAT = _tf.group(2)
 # v13.85 yurt içi masrafları (ölçü alma, yol, montaj, söküm, nakliye…): commercial.domCosts boşsa 0 → toplamlar birebir aynı
-sub(E(mt.group(0)), (f'const __oI={OZ}&&OZKV.instCost?OZKV.instCost({TV},{TCAT}):0,__oX={OZ}&&OZKV.extraCost?OZKV.extraCost({TV},{TCAT}):0,__oH={OZ}&&OZKV.hiddenCost?OZKV.hiddenCost({TV},{TCAT}):0,{mt.group(1)}={mt.group(2)}({mt.group(3)}+{mt.group(4)}+{mt.group(5)}+{mt.group(6)}+__oI+__oX),'
-                     f'{mt.group(7)}={mt.group(2)}(({OZ}?{mt.group(3)}:{mt.group(1)})*Math.min(100,Math.max(0,{TV}.discountPercent))/100)').replace('\\', '\\\\'),
+sub(E(mt.group(0)), (f'const __oI={OZ}&&OZKV.instCost?OZKV.instCost({TV},{TCAT}):0,__oX={OZ}&&OZKV.extraCost?OZKV.extraCost({TV},{TCAT}):0,__oH={OZ}&&OZKV.hiddenCost?OZKV.hiddenCost({TV},{TCAT}):0,__oG={OZ}&&OZKV.hiddenGross?OZKV.hiddenGross({TV},{TCAT}):0,{mt.group(1)}={mt.group(2)}({mt.group(3)}+{mt.group(4)}+{mt.group(5)}+{mt.group(6)}+__oI+__oX+__oG),'
+                     f'{mt.group(7)}={mt.group(2)}(({OZ}?{mt.group(3)}+__oG:{mt.group(1)})*Math.min(100,Math.max(0,{TV}.discountPercent))/100)').replace('\\', '\\\\'),
     'toplam: montaj bedeli + iskonto yalnız ürün tutarına (ambalaj/palet/nakliye/montaj iskontosuz)')
 # Hedef fiyattan iskonto oranı: oran artık ürün tutarı üzerinden hesaplanır
 sub(rf'(function {ID}\(({ID}),({ID}),({ID})\)\{{const ({ID})=\2/\(1\+Math\.max\(0,\4\.vatPercent\)/100\);if\(\3\.subtotal<=0\)return 0;const ({ID})=\(\3\.subtotal-\5\)/)\3\.subtotal\*100;',
     rf'\1({OZ}?\3.products:\3.subtotal)*100;', 'hedef fiyat: iskonto oranı ürün tutarına göre')
-sub(rf'(packaging:{ID},pallet:{ID},freight:{ID},)(subtotal:)', r'\1installation:__oI,domExtra:__oX,domHidden:__oH,\2', 'toplam: montaj + yurt içi masraf alanı')
+# v13.88 hedef fiyat: satırsız (gömülü) yurt içi masrafı iskontodan sonra tam kaldığı için oran ham ürün tutarına göre (OZKV.targetDisc)
+sub(rf'const ({ID})=\(({ID})\.subtotal-({ID})\)/\({E(OZ)}\?\2\.products:\2\.subtotal\)\*100;',
+    rf'const \1={OZ}&&OZKV.targetDisc?OZKV.targetDisc(\2,\3):(\2.subtotal-\3)/({OZ}?\2.products:\2.subtotal)*100;', 'hedef fiyat: gömülü masraf')
+sub(rf'(packaging:{ID},pallet:{ID},freight:{ID},)(subtotal:)', r'\1installation:__oI,domExtra:__oX,domHidden:__oH,domHiddenGross:__oG,\2', 'toplam: montaj + yurt içi masraf alanı')
 sub(rf'(grossProfit:{ID}-{ID}-{ID}-{ID}-{ID}-{ID})\}}', r'\1-__oI-__oX-__oH}', 'toplam: brüt kâr montaj + yurt içi masraf düşümü')
 
 # Poz başlığı "Sistem / Seri": yalnız marka + seri adı (parantezli ray / mm / odacık ayrıntısı müşteri teklifinde kalabalık — kullanıcı isteği)
@@ -301,14 +304,25 @@ mf2 = find1(rf'({ID})\.jsx\("input",\{{type:"checkbox",checked:{E(QCOM)}\.includ
 QJ, QB = mf2.group(1), mf2.group(3)
 QG = find1(rf'children:({ID})\({E(QE)}\.freight\)\}}\)\]\}}\),{E(QCOM)}\.includeFreight&&', 'para biçimi').group(1)
 print(f'  teklif: project={QP} totals={QE} catalog={QC} comm={QCOM} dict={QH} jsx={QJ} upd={QB} fmt={QG}')
+# v13.88 yurt içi satırsız masraf: teklif sayfası (ve verilen teklif kaydı) poz fiyatlarını gömülü masrafla orantılı görür;
+# hesap aynı (gömülü yoksa OZKV.quoteView aynı nesneyi döner → ihracat birebir aynı)
+sub(E(mq.group(0)), (mq.group(0).replace('=>{const ', f'=>{{{QE}={OZ}&&OZKV.quoteView?OZKV.quoteView({QE},{QP}.commercial):{QE};const ', 1)).replace('\\', '\\\\'),
+    'teklif: satırsız yurt içi masraf poz fiyatlarına')
+# yurt içinde Incoterm / Teslim yeri kullanılmaz (teklifte teslim şekli maddesi yok) → panelde gizlenir (ozk-inco + html.ozk-isdom)
+sub(r'children:"Ticari Şartlar"\}\),(\w+)\.jsxs\("div",\{className:"grid grid-cols-2 gap-2",children:\[(\w+)\.jsxs\("div",\{children:\[\2\.jsx\("label",\{className:"mb-0\.5 block text-\[10\.5px\] text-ink-400",children:"Incoterm"\}\)',
+    lambda m: m.group(0).replace('className:"grid grid-cols-2 gap-2"', 'className:"ozk-inco grid grid-cols-2 gap-2"', 1), 'panel: incoterm satırı işareti')
+# Teslim yeri (kullanıcı 05.12: "teslim yeri boş kalsın biz girelim onu"): yeni proje önceki projenin teslim yerini almaz; örnek proje boş
+sub(r'(ue=\{\.\.\.t\.commercial,currency:I,language:se,includeVinesso:he,\.\.\.h\?\{wastePercent:0)(\}:\{\}\})',
+    r'\1,incotermPlace:""\2', 'yeni proje: teslim yeri boş')
+sub(r'incoterm:"DAP",incotermPlace:"Antwerp"', 'incoterm:"DAP",incotermPlace:""', 'örnek proje: teslim yeri boş')
 
 sub(r'children:"Nakliye, Palet & Ambalaj Seçenekleri"\}\)',
-    f'children:"Nakliye, Palet, Ambalaj & Montaj"}}),{OZ}?OZKV.montajUI({QJ},{QCOM},{QB},{QG},{QE},{{project:{QP},catalog:{QC},settings:{mq.group(4)}}}):null', 'panel: montaj + antet')
+    f'children:{OZ}&&OZKV.isDom&&OZKV.isDom()?"Yurt içi teklif & masraflar":"Nakliye, Palet, Ambalaj & Montaj"}}),{OZ}?OZKV.montajUI({QJ},{QCOM},{QB},{QG},{QE},{{project:{QP},catalog:{QC},settings:{mq.group(4)}}}):null', 'panel: montaj + antet')
 sub(rf'(\{{children:\[{E(QH)}\.freight,":"\]\}}\),{E(QJ)}\.jsx\("strong",\{{children:{E(QG)}\({E(QE)}\.freight\)\}}\)\]\}}\))',
     rf'\1,{OZ}?OZKV.montajLine({QJ},{QCOM},{QE},{QG},{QCOM}.language):null', 'özet: montaj satırı')
 # v13.85 Maliyet sekmesi özeti: montaj + yurt içi masrafları da görünsün (Net Toplam'ın kalemleri eksik kalmasın)
 sub(rf'(({ID})\.freight>0&&({ID})\.jsxs\("div",\{{className:"flex justify-between",children:\[\3\.jsx\("span",\{{children:"Nakliye:"\}}\),\3\.jsx\("strong",\{{children:({ID})\(\2\.freight\)\}}\)\]\}}\))',
-    rf'\1,{OZ}&&(\2.installation||0)+(\2.domExtra||0)>0?\3.jsxs("div",{{className:"flex justify-between",children:[\3.jsx("span",{{children:"Montaj / yurt içi masraf:"}}),\3.jsx("strong",{{children:\4((\2.installation||0)+(\2.domExtra||0))}})]}}):null,{OZ}&&(\2.domHidden||0)>0?\3.jsxs("div",{{className:"flex justify-between",children:[\3.jsx("span",{{children:"Gizli masraf (teklifte yok):"}}),\3.jsx("strong",{{children:\4(\2.domHidden)}})]}}):null', 'maliyet özeti: montaj + yurt içi masraf satırı')
+    rf'\1,{OZ}&&(\2.installation||0)+(\2.domExtra||0)>0?\3.jsxs("div",{{className:"flex justify-between",children:[\3.jsx("span",{{children:"Montaj / yurt içi masraf:"}}),\3.jsx("strong",{{children:\4((\2.installation||0)+(\2.domExtra||0))}})]}}):null,{OZ}&&(\2.domHidden||0)>0?\3.jsxs("div",{{className:"flex justify-between",children:[\3.jsx("span",{{children:"Satırsız masraf (poz fiyatlarına gömülü):"}}),\3.jsx("strong",{{children:\4(\2.domHiddenGross||\2.domHidden)}})]}}):null', 'maliyet özeti: montaj + yurt içi masraf satırı')
 sub(rf'{E(QH)}\.termsList\.map\(', f'({OZ}?OZKV.terms({QH}.termsList,{QCOM},{QH}):{QH}.termsList).map(', 'şartlar: dahil / dahil değil')
 # v13.87 yurt içi teklif: başlık "Teklif Şartları", ihracat teslim şekli (incoterm) maddesi yok
 sub(rf'(className:"mb-1 text-\[10px\] font-bold uppercase tracking-wider text-\[#002b5c\]",children:){E(QH)}\.terms\}}\)',
@@ -382,6 +396,12 @@ sub(rf'const ({ID})=\(\)=>\{{const\[({ID}),({ID})\]=({ID})\.useState\("studio"\)
     lambda m: (f'const {m.group(1)}=()=>{{{OZ}&&OZKV.bindApp&&OZKV.bindApp({{getProject:()=>{A_P},getCatalog:()=>{A_C},getSettings:()=>{A_S},'
                f'load:__z=>{{{A_SET}({A_XA}(__z,{A_C})),{A_SEL}(0)}},save:__z=>{A_SAVE}(__z),setCatalog:__z=>{A_CSET}(__z),edit:__f=>{mhist.group(1)}(__f)}});'
                f'const[{m.group(2)},{m.group(3)}]={m.group(4)}.useState("studio")'), 'ana bileşen bağlandı')
+
+# v13.88 Ünite çizimi (fiyatsız, ölçülü): poz çizim bileşeni + React kökü katmana açılır (yalnız okunur; uygulama aynı)
+mroot = find1(rf'({ID})\.createRoot\(document\.getElementById\("root"\)\)\.render\(({ID})\.jsx\(', 'react kökü')
+mgr = find1(rf'const ({ID})=\(\{{pos:{ID},geo:{ID},catalog:{ID},unit:{ID},variant:{ID}="canvas"', 'poz çizim bileşeni')
+sub(E(mroot.group(0)), (f'window.__ozkKit={{root:__e=>{mroot.group(1)}.createRoot(__e),jsx:{mroot.group(2)},Draw:{mgr.group(1)}}};' + mroot.group(0)).replace('\\', '\\\\'),
+    'ünite çizimi: çizim bileşeni katmana')
 
 # ------------------------------------------------------------ 3D
 

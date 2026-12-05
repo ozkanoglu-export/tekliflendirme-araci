@@ -2143,9 +2143,12 @@
     cat = cat || (APP && APP.getCatalog()) || {}
     return a / domRate(cat, c.installationCur || c.currency || 'EUR')
   }
-  // Masraf müşteriye görünsün mü (kullanıcı 05.12: "ölçü alma gibi bizde gizli kalması gereken masrafları müşterinin
-  // göreceği teklife dahil etmemen lazım … istersen teklifte göster diye tik"): varsayılan GİZLİ.
-  // Görünen: teklifte ayrı satır + toplama girer. Gizli: teklifte yok, toplama girmez, yalnız Maliyet'te kârdan düşer.
+  // Masraf teklifte başlık olarak görünsün mü. Kullanıcı (05.12, ikinci açıklama): "teklifte göster demesem bile fiyatın
+  // teklife ekleniyor olması lazım … başlık olarak düşüp düşmeme durumunu bir tikle seçebilsinler … oraya yazılan her
+  // tutarın teklife işlemesi lazım". Yazılan HER tutar fiyata girer:
+  //   · tikli  → teklifte ayrı satır ("fiyata dahildir"), iskontoya girmez
+  //   · tiksiz → satır yok; tutar poz fiyatlarına orantılı gömülür (müşteri yalnız poz fiyatı + ürün toplamı görür).
+  //     İskonto varsa iskontodan sonra tutar TAM kalacak şekilde gömülür (hiddenGross).
   function domShown(x) {
     return !!(x && x.show === true)
   }
@@ -2165,6 +2168,38 @@
   }
   function hiddenCost(c, cat) {
     return domSum(c, cat, false)
+  }
+  // Gömülü masrafın iskonto öncesi karşılığı: ürün tutarına eklenir, iskonto ondan da düşülür → net'te tutar aynen kalır
+  function hiddenGross(c, cat) {
+    var h = hiddenCost(c, cat)
+    if (!(h > 0)) return 0
+    var d = Math.min(100, Math.max(0, +(c && c.discountPercent) || 0))
+    return d < 99.99 ? h / (1 - d / 100) : h
+  }
+  // Teklif sayfasına giden toplamlar: gömülü masraf varsa poz birim/satır fiyatları ve ürün toplamı orantılı büyür.
+  // Hesap (toplam fonksiyonu) değişmez; yalnız müşteriye görünen dağılım. Gömülü yoksa aynı nesne döner.
+  function quoteView(e, c) {
+    try {
+      var G = e && +e.domHiddenGross
+      if (!(G > 0) || e._raw) return e
+      var P = +e.products || 0,
+        f = P > 0 ? (P + G) / P : 1
+      return Object.assign({}, e, {
+        _raw: e,
+        products: P + G,
+        lines: (e.lines || []).map(function (l) {
+          return P > 0 ? Object.assign({}, l, { priceUnit: l.priceUnit * f, priceLine: l.priceLine * f }) : l
+        }),
+      })
+    } catch (err) {
+      return e
+    }
+  }
+  // Hedef fiyattan iskonto (gömülü masraf iskontodan sonra tam kaldığı için oran ham ürün tutarına göre)
+  function targetDisc(e, r) {
+    var t = (e && e._raw) || e
+    if (!(t.products > 0)) return 100
+    return ((t.subtotal - (t.domHiddenGross || 0) + (t.domHidden || 0) - r) / t.products) * 100
   }
   function domLabel(x, lang) {
     var d = DOM_COSTS.filter(function (r) {
@@ -2334,7 +2369,7 @@
             return n.jsxs(
               'div',
               {
-                className: 'ozk-dom-row grid items-center gap-1.5',
+                className: 'ozk-dom-row grid items-center gap-x-1.5 gap-y-1',
                 children: [
                   n.jsxs('label', {
                     className: 'flex cursor-pointer items-center gap-1.5 text-[11px] text-white',
@@ -2377,8 +2412,8 @@
                     : n.jsx('span', {}),
                   on
                     ? n.jsxs('label', {
-                        className: 'ozk-dom-show flex cursor-pointer items-center gap-1 whitespace-nowrap text-[10px] ' + (x && domShown(x) ? 'text-gold-400' : 'text-ink-400'),
-                        title: 'Tikliyse müşteri teklifinde ayrı satır olarak görünür ve toplama girer; tiksizse yalnız bizde (Maliyet sekmesinde) kalır',
+                        className: 'ozk-dom-show flex cursor-pointer items-center gap-1.5 text-[10.5px] ' + (x && domShown(x) ? 'text-gold-400' : 'text-ink-400'),
+                        title: 'Tutar her durumda teklif fiyatına girer. Tikliyse teklifte ayrı başlık/satır olarak yazılır; tiksizse satır yok, tutar poz fiyatlarına gömülür.',
                         children: [
                           n.jsx('input', {
                             type: 'checkbox',
@@ -2388,7 +2423,7 @@
                             },
                             className: 'h-3.5 w-3.5 rounded accent-brand-500',
                           }),
-                          'Teklifte göster',
+                          n.jsx('span', { children: x && domShown(x) ? 'Teklifte ayrı satır olarak yazılır' : 'Teklifte ayrı satır yok (poz fiyatlarına gömülü)' }),
                         ],
                       })
                     : null,
@@ -2400,7 +2435,7 @@
         }),
         n.jsx('div', {
           className: 'text-[10px] leading-snug text-ink-400',
-          children: 'Masraflar varsayılan GİZLİ: müşteri teklifinde görünmez, toplama girmez, yalnız Maliyet sekmesinde kârdan düşülür. “Teklifte göster” tikliyse teklifte ayrı satır ve “fiyata dahildir” olarak yazılır, toplama ve KDV’ye girer (iskontoya girmez). Ürün fiyatları şimdilik ihracat listesinden; yurt içi fiyat listesi gelince geçer.',
+          children: 'Yazılan her tutar teklif fiyatına girer (KDV dahil hesaplanır). Alttaki tik yalnız teklifte ayrı satır/başlık olup olmayacağını seçer: tiksizse tutar poz fiyatlarına orantılı gömülür, iskonto olsa da tutar eksiksiz kalır. Ürün fiyatları şimdilik ihracat listesinden; yurt içi fiyat listesi gelince geçer.',
         }),
         n.jsxs('div', {
           className: 'ozk-dom-terms space-y-1 border-t border-ink-800 pt-1.5',
@@ -2435,7 +2470,7 @@
       var on = !!c.includeInstallation
       if (isDom()) domEnsure()
       return n.jsxs('div', {
-        className: 'rounded-lg border border-ink-800 bg-ink-900/80 p-2 space-y-1.5',
+        className: 'ozk-montaj rounded-lg border border-ink-800 bg-ink-900/80 p-2 space-y-1.5' + (isDom() ? ' ozk-montaj-dom' : ''),
         children: [
           isDom() ? domUI(n, c, b, g, ctx && ctx.catalog) : null,
           isDom() && !on ? null : n.jsxs('label', {
@@ -2478,12 +2513,12 @@
               },
               className: 'h-7 w-full rounded border border-ink-700 bg-ink-950 px-2 font-mono text-[11px] text-white',
             }),
-          n.jsx('div', {
-            className: 'text-[10px] leading-snug text-ink-400',
-            children: isDom()
-              ? 'Aşağıdaki ihracat kalemlerinden (ambalaj / palet / nakliye) yalnız tiklenenler teklifte “dahildir” olarak yazılır.'
-              : 'Tikli kalemler teklifte “dahildir”, tiksizler “dahil değildir” olarak yazılır. Alıcı ülke KDV’si hiçbir zaman dahil değildir.',
-          }),
+          isDom()
+            ? null
+            : n.jsx('div', {
+                className: 'text-[10px] leading-snug text-ink-400',
+                children: 'Tikli kalemler teklifte “dahildir”, tiksizler “dahil değildir” olarak yazılır. Alıcı ülke KDV’si hiçbir zaman dahil değildir.',
+              }),
           n.jsxs('label', {
             className: 'flex cursor-pointer items-center gap-1.5 border-t border-ink-800 pt-1.5 font-semibold text-white',
             children: [
@@ -7453,49 +7488,49 @@
   // "Her sayfaya 1 poz" kapak sayfası (kullanıcı 04.12: "ilk sayfa boş geçmesin, şirket ve ürün hakkında bilgilendirme koy"):
   // başlık + müşteri satırının altına firma tarihçesi + kullanılan profil sistemleri / camlar. Her poz kendi sayfasında başlar.
   // Metin (kullanıcı 04.12): 1985 kuruluş · 1996'dan beri kapı-pencere · inşaat + müteahhitlik + kapı-pencere · 10+ yıl ihracat ·
-  // 26 ülke · Avrupa ve Amerika. Değer kutuları ve "çalışma sürecimiz" kaldırıldı. Yalnız görünüm: fiyat / ölçü / kayıt değişmez.
+  // 26 ülke · tüm dünya (v13.88: "Avrupa & Amerika" yerine; montaj ifadesi yok — ihracatta montaj yapılmıyor). Değer kutuları ve "çalışma sürecimiz" kaldırıldı. Yalnız görünüm: fiyat / ölçü / kayıt değişmez.
   // [başlık, öncü cümle, paragraf, [[sayı, etiket]×4], [faaliyet×3], pazar başlığı, pazarlar]
   var QC_TXT = {
     TR: ['Özkanoğlu Hakkında', '1985’ten bu yana, yapının her aşamasında.',
-      '1985 yılında kurulan Özkanoğlu, inşaat ve müteahhitlikteki köklü tecrübesini 1996’dan beri kapı ve pencere sistemlerine taşıyor. Projeyi kendisi de yapan bir firma olarak doğramayı şantiyenin gözüyle üretiyoruz: doğru ölçü, sağlam montaj, zamanında teslim. On yılı aşkın süredir başta Avrupa ve Amerika olmak üzere 26 ülkeye ihracat yapıyoruz.',
+      '1985 yılında kurulan Özkanoğlu, inşaat ve müteahhitlikteki köklü tecrübesini 1996’dan beri kapı ve pencere sistemlerine taşıyor. Projeyi kendisi de yapan bir firma olarak doğramayı şantiyenin gözüyle üretiyoruz: doğru ölçü, sağlam işçilik, zamanında teslim. On yılı aşkın süredir dünyanın dört bir yanında 26 ülkeye ihracat yapıyoruz.',
       [['1985', 'Kuruluş'], ['1996', 'Kapı & pencere üretimi'], ['10+', 'Yıllık ihracat'], ['26', 'Ülkeye ihracat']],
-      ['İnşaat', 'Müteahhitlik', 'Kapı & Pencere'], 'İhracat pazarları', 'Avrupa · Amerika'],
+      ['İnşaat', 'Müteahhitlik', 'Kapı & Pencere'], 'İhracat pazarları', 'Tüm dünya'],
     EN: ['About Özkanoğlu', 'Since 1985, at every stage of the building.',
-      'Founded in 1985, Özkanoğlu has carried its deep-rooted experience in construction and contracting into door and window systems since 1996. As a company that builds projects itself, we manufacture joinery with a site perspective: accurate dimensions, solid installation, on-time delivery. For more than ten years we have been exporting to 26 countries, led by Europe and America.',
+      'Founded in 1985, Özkanoğlu has carried its deep-rooted experience in construction and contracting into door and window systems since 1996. As a company that builds projects itself, we manufacture joinery with a site perspective: accurate dimensions, solid workmanship, on-time delivery. For more than ten years we have been exporting to 26 countries all over the world.',
       [['1985', 'Founded'], ['1996', 'Doors & windows'], ['10+', 'Years of export'], ['26', 'Export countries']],
-      ['Construction', 'Contracting', 'Doors & Windows'], 'Export markets', 'Europe · America'],
+      ['Construction', 'Contracting', 'Doors & Windows'], 'Export markets', 'Worldwide'],
     DE: ['Über Özkanoğlu', 'Seit 1985 – in jeder Phase des Bauens.',
-      'Die 1985 gegründete Özkanoğlu überträgt ihre langjährige Erfahrung im Bau- und Generalunternehmergeschäft seit 1996 auf Tür- und Fenstersysteme. Weil wir selbst bauen, fertigen wir Fenster und Türen mit dem Blick der Baustelle: exakte Maße, solide Montage, pünktliche Lieferung. Seit über zehn Jahren exportieren wir in 26 Länder, allen voran nach Europa und Amerika.',
+      'Die 1985 gegründete Özkanoğlu überträgt ihre langjährige Erfahrung im Bau- und Generalunternehmergeschäft seit 1996 auf Tür- und Fenstersysteme. Weil wir selbst bauen, fertigen wir Fenster und Türen mit dem Blick der Baustelle: exakte Maße, solide Verarbeitung, pünktliche Lieferung. Seit über zehn Jahren exportieren wir in 26 Länder weltweit.',
       [['1985', 'Gründung'], ['1996', 'Türen & Fenster'], ['10+', 'Jahre Export'], ['26', 'Exportländer']],
-      ['Bau', 'Generalunternehmung', 'Türen & Fenster'], 'Exportmärkte', 'Europa · Amerika'],
+      ['Bau', 'Generalunternehmung', 'Türen & Fenster'], 'Exportmärkte', 'Weltweit'],
     NL: ['Over Özkanoğlu', 'Sinds 1985, in elke fase van het bouwen.',
-      'Özkanoğlu, opgericht in 1985, zet zijn jarenlange ervaring in bouw en aanneming sinds 1996 voort in deur- en raamsystemen. Omdat we zelf bouwen, produceren we kozijnen met de blik van de bouwplaats: exacte maten, degelijke montage, levering op tijd. Al meer dan tien jaar exporteren we naar 26 landen, met Europa en Amerika voorop.',
+      'Özkanoğlu, opgericht in 1985, zet zijn jarenlange ervaring in bouw en aanneming sinds 1996 voort in deur- en raamsystemen. Omdat we zelf bouwen, produceren we kozijnen met de blik van de bouwplaats: exacte maten, degelijk vakmanschap, levering op tijd. Al meer dan tien jaar exporteren we naar 26 landen over de hele wereld.',
       [['1985', 'Opgericht'], ['1996', 'Deuren & ramen'], ['10+', 'Jaar export'], ['26', 'Exportlanden']],
-      ['Bouw', 'Aanneming', 'Deuren & ramen'], 'Exportmarkten', 'Europa · Amerika'],
+      ['Bouw', 'Aanneming', 'Deuren & ramen'], 'Exportmarkten', 'Wereldwijd'],
     FR: ['À propos d’Özkanoğlu', 'Depuis 1985, à chaque étape de la construction.',
-      'Fondée en 1985, Özkanoğlu applique depuis 1996 aux portes et fenêtres sa longue expérience du bâtiment et de l’entreprise générale. Parce que nous construisons nous-mêmes, nous fabriquons nos menuiseries avec le regard du chantier : cotes exactes, pose solide, livraison dans les délais. Depuis plus de dix ans, nous exportons vers 26 pays, l’Europe et l’Amérique en tête.',
+      'Fondée en 1985, Özkanoğlu applique depuis 1996 aux portes et fenêtres sa longue expérience du bâtiment et de l’entreprise générale. Parce que nous construisons nous-mêmes, nous fabriquons nos menuiseries avec le regard du chantier : cotes exactes, fabrication soignée, livraison dans les délais. Depuis plus de dix ans, nous exportons vers 26 pays à travers le monde.',
       [['1985', 'Fondation'], ['1996', 'Portes & fenêtres'], ['10+', 'Ans d’export'], ['26', 'Pays d’export']],
-      ['Construction', 'Entreprise générale', 'Portes & fenêtres'], 'Marchés export', 'Europe · Amérique'],
+      ['Construction', 'Entreprise générale', 'Portes & fenêtres'], 'Marchés export', 'Monde entier'],
     IT: ['Chi è Özkanoğlu', 'Dal 1985, in ogni fase della costruzione.',
-      'Fondata nel 1985, Özkanoğlu porta dal 1996 la sua lunga esperienza nell’edilizia e negli appalti nei sistemi di porte e finestre. Costruendo in prima persona, produciamo i serramenti con l’occhio del cantiere: misure esatte, posa solida, consegna puntuale. Da oltre dieci anni esportiamo in 26 paesi, soprattutto in Europa e America.',
+      'Fondata nel 1985, Özkanoğlu porta dal 1996 la sua lunga esperienza nell’edilizia e negli appalti nei sistemi di porte e finestre. Costruendo in prima persona, produciamo i serramenti con l’occhio del cantiere: misure esatte, lavorazione solida, consegna puntuale. Da oltre dieci anni esportiamo in 26 paesi in tutto il mondo.',
       [['1985', 'Fondazione'], ['1996', 'Porte & finestre'], ['10+', 'Anni di export'], ['26', 'Paesi di export']],
-      ['Edilizia', 'Appalti', 'Porte & finestre'], 'Mercati export', 'Europa · America'],
+      ['Edilizia', 'Appalti', 'Porte & finestre'], 'Mercati export', 'Tutto il mondo'],
     RU: ['О компании Özkanoğlu', 'С 1985 года — на каждом этапе строительства.',
-      'Компания Özkanoğlu, основанная в 1985 году, с 1996 года переносит многолетний опыт в строительстве и генподряде на производство дверей и окон. Мы сами строим, поэтому изготавливаем окна и двери глазами стройплощадки: точные размеры, надёжный монтаж, поставка в срок. Уже более десяти лет мы экспортируем продукцию в 26 стран, прежде всего в Европу и Америку.',
+      'Компания Özkanoğlu, основанная в 1985 году, с 1996 года переносит многолетний опыт в строительстве и генподряде на производство дверей и окон. Мы сами строим, поэтому изготавливаем окна и двери глазами стройплощадки: точные размеры, надёжное качество изготовления, поставка в срок. Уже более десяти лет мы экспортируем продукцию в 26 стран по всему миру.',
       [['1985', 'Основание'], ['1996', 'Двери и окна'], ['10+', 'Лет экспорта'], ['26', 'Стран экспорта']],
-      ['Строительство', 'Генподряд', 'Двери и окна'], 'Рынки экспорта', 'Европа · Америка'],
+      ['Строительство', 'Генподряд', 'Двери и окна'], 'Рынки экспорта', 'Весь мир'],
     AR: ['نبذة عن Özkanoğlu', 'منذ عام 1985، في كل مرحلة من مراحل البناء.',
-      'تأسست Özkanoğlu عام 1985، ومنذ عام 1996 تنقل خبرتها العريقة في البناء والمقاولات إلى أنظمة الأبواب والنوافذ. ولأننا نبني بأنفسنا، نصنع النوافذ والأبواب بعين موقع العمل: مقاسات دقيقة، وتركيب متين، وتسليم في الموعد. ومنذ أكثر من عشر سنوات نصدّر إلى 26 دولة، في مقدمتها أوروبا وأمريكا.',
+      'تأسست Özkanoğlu عام 1985، ومنذ عام 1996 تنقل خبرتها العريقة في البناء والمقاولات إلى أنظمة الأبواب والنوافذ. ولأننا نبني بأنفسنا، نصنع النوافذ والأبواب بعين موقع العمل: مقاسات دقيقة، وصناعة متقنة، وتسليم في الموعد. ومنذ أكثر من عشر سنوات نصدّر إلى 26 دولة حول العالم.',
       [['1985', 'التأسيس'], ['1996', 'أبواب ونوافذ'], ['10+', 'سنوات من التصدير'], ['26', 'دولة نصدّر إليها']],
-      ['البناء', 'المقاولات', 'الأبواب والنوافذ'], 'أسواق التصدير', 'أوروبا · أمريكا'],
+      ['البناء', 'المقاولات', 'الأبواب والنوافذ'], 'أسواق التصدير', 'جميع أنحاء العالم'],
     ES: ['Sobre Özkanoğlu', 'Desde 1985, en cada etapa de la obra.',
-      'Fundada en 1985, Özkanoğlu traslada desde 1996 su larga experiencia en construcción y contratación a los sistemas de puertas y ventanas. Como empresa que construye, fabricamos la carpintería con la mirada de la obra: medidas exactas, montaje sólido y entrega puntual. Desde hace más de diez años exportamos a 26 países, con Europa y América a la cabeza.',
+      'Fundada en 1985, Özkanoğlu traslada desde 1996 su larga experiencia en construcción y contratación a los sistemas de puertas y ventanas. Como empresa que construye, fabricamos la carpintería con la mirada de la obra: medidas exactas, fabricación sólida y entrega puntual. Desde hace más de diez años exportamos a 26 países de todo el mundo.',
       [['1985', 'Fundación'], ['1996', 'Puertas y ventanas'], ['10+', 'Años exportando'], ['26', 'Países de exportación']],
-      ['Construcción', 'Contratación', 'Puertas y ventanas'], 'Mercados de exportación', 'Europa · América'],
+      ['Construcción', 'Contratación', 'Puertas y ventanas'], 'Mercados de exportación', 'Todo el mundo'],
     PT: ['Sobre a Özkanoğlu', 'Desde 1985, em cada fase da obra.',
-      'Fundada em 1985, a Özkanoğlu leva desde 1996 a sua longa experiência em construção e empreitadas para os sistemas de portas e janelas. Como empresa que constrói, fabricamos caixilharia com o olhar da obra: medidas exatas, montagem sólida e entrega dentro do prazo. Há mais de dez anos exportamos para 26 países, com destaque para a Europa e a América.',
+      'Fundada em 1985, a Özkanoğlu leva desde 1996 a sua longa experiência em construção e empreitadas para os sistemas de portas e janelas. Como empresa que constrói, fabricamos caixilharia com o olhar da obra: medidas exatas, fabrico sólido e entrega dentro do prazo. Há mais de dez anos exportamos para 26 países em todo o mundo.',
       [['1985', 'Fundação'], ['1996', 'Portas e janelas'], ['10+', 'Anos de exportação'], ['26', 'Países de exportação']],
-      ['Construção', 'Empreitadas', 'Portas e janelas'], 'Mercados de exportação', 'Europa · América'],
+      ['Construção', 'Empreitadas', 'Portas e janelas'], 'Mercados de exportação', 'Todo o mundo'],
   }
   // küçük çizgi simgeler (inşaat · müteahhitlik · kapı-pencere · dünya)
   var QC_ICO = [
@@ -8042,7 +8077,7 @@
         '<button data-t="glass">🪟 Tüm camları değiştir</button>' +
         '<button data-t="pcolor">🎨 Tüm projenin rengini değiştir</button>' +
         '<button data-t="floor">🏢 Pozları kata göre sırala</button>' +
-        (isDom() ? '<button data-t="docs">📄 Çıktılar: birim fiyat · fiyatsız çizim · üretim föyü</button>' : '<button data-t="docs">📄 Çıktılar: birim fiyat · fiyatsız çizim · proforma</button>') +
+        (isDom() ? '<button data-t="docs">📄 Çıktılar: ünite çizimi · fiyatsız çizim · birim fiyat · üretim föyü</button>' : '<button data-t="docs">📄 Çıktılar: ünite çizimi · fiyatsız çizim · birim fiyat · proforma</button>') +
         '<button data-t="color">➕ Kataloğa renk ekle</button>' +
         (g ? '<button data-t="delvar">⋯ Varyantları yönet</button>' : '') +
         '</div>',
@@ -8142,12 +8177,235 @@
     d.querySelector('[data-dx]').onclick = docClose
     return d
   }
+  /* ---- v13.88 Ünite çizimi (kullanıcı 05.12: "hem yurtiçi hem ihracat fiyatsız ünite çizimi alabilelim … çok detay olmadan
+     ölçülerin detaylı göründüğü pozların detaylı göründüğü"; örnek: LINEA ROSSA "Ünite çizimi İç", Ölçek 1/50).
+     Programın kendi poz çizimi (iç görünüş, cam ölçüleri + ölçü zincirleri açık) tek ortak ölçekle A4 sayfalara dizilir.
+     Fiyat yok; hiçbir hesap / proje değişmez. */
+  // [başlık, ölçek, sorumlu, sayfa, tarih, saat, proje, müşteri, teklif no, adet, çevre, alan, iç görünüş]
+  var UD_L = {
+    TR: ['Ünite çizimi', 'Ölçek', 'Sorumlu kişi', 'Sayfa', 'Tarih', 'Saat', 'Proje', 'Müşteri', 'Teklif no', 'Adet', 'Çevre', 'Alan', 'İç görünüş'],
+    EN: ['Unit drawing', 'Scale', 'Responsible', 'Page', 'Date', 'Time', 'Project', 'Customer', 'Quote no', 'Qty', 'Perimeter', 'Area', 'Inside view'],
+    DE: ['Elementzeichnung', 'Maßstab', 'Verantwortlich', 'Seite', 'Datum', 'Uhrzeit', 'Projekt', 'Kunde', 'Angebot Nr.', 'Menge', 'Umfang', 'Fläche', 'Innenansicht'],
+    FR: ['Plan des menuiseries', 'Échelle', 'Responsable', 'Page', 'Date', 'Heure', 'Projet', 'Client', 'Devis n°', 'Qté', 'Périmètre', 'Surface', 'Vue intérieure'],
+    NL: ['Elementtekening', 'Schaal', 'Verantwoordelijke', 'Pagina', 'Datum', 'Tijd', 'Project', 'Klant', 'Offerte nr.', 'Aantal', 'Omtrek', 'Oppervlakte', 'Binnenaanzicht'],
+    IT: ['Disegno serramenti', 'Scala', 'Responsabile', 'Pagina', 'Data', 'Ora', 'Progetto', 'Cliente', 'Offerta n.', 'Q.tà', 'Perimetro', 'Superficie', 'Vista interna'],
+    RU: ['Чертёж изделий', 'Масштаб', 'Ответственный', 'Страница', 'Дата', 'Время', 'Проект', 'Заказчик', 'Предложение №', 'Кол-во', 'Периметр', 'Площадь', 'Вид изнутри'],
+    AR: ['رسم الوحدات', 'المقياس', 'المسؤول', 'الصفحة', 'التاريخ', 'الوقت', 'المشروع', 'العميل', 'رقم العرض', 'الكمية', 'المحيط', 'المساحة', 'منظر داخلي'],
+    ES: ['Plano de carpintería', 'Escala', 'Responsable', 'Página', 'Fecha', 'Hora', 'Proyecto', 'Cliente', 'Oferta n.º', 'Cant.', 'Perímetro', 'Superficie', 'Vista interior'],
+    PT: ['Desenho de caixilharia', 'Escala', 'Responsável', 'Página', 'Data', 'Hora', 'Projeto', 'Cliente', 'Proposta n.º', 'Qtd.', 'Perímetro', 'Área', 'Vista interior'],
+  }
+  var UD_SCALES = [10, 15, 20, 25, 30, 40, 50, 60, 75, 100, 125, 150, 200]
+  // A4 dikey, kenar 10 mm; başlık 24 mm → içerik 190 × 253 mm
+  var UD_W = 190,
+    UD_H = 253,
+    UD_GAP = 6,
+    UD_TXT = 4.3 // satır yüksekliği (mm)
+  async function unitOpen() {
+    if (!APP) return toast('Önce bir proje açın')
+    var K = window.__ozkKit
+    if (!K || !K.Draw) return toast('Ünite çizimi bu sürümde açılamadı')
+    var pr = APP.getProject(),
+      cat = APP.getCatalog(),
+      st = APP.getSettings() || {}
+    if (!(pr.positions || []).length) return toast('Projede poz yok')
+    var c = pr.commercial || {},
+      lang = docLang(),
+      L = UD_L[lang] || UD_L.EN,
+      P = lang === 'TR' ? null : i18nPrep(lang)
+    function tr(x) {
+      x = String(x || '')
+      return P && x ? i18nText(x, P) : x
+    }
+    var t = OZKV.calcTotals(pr.positions, cat, c, st, pr.priceOverrides || {})
+    var lines = t.lines || []
+    // 1) çizimleri programın kendi bileşeniyle (kâğıt, iç görünüş, cam ölçüleri açık) gizli bir alana çiz, ölç
+    var host = document.createElement('div')
+    host.style.cssText = 'position:fixed;left:-20000px;top:0;width:900px;visibility:hidden'
+    document.body.appendChild(host)
+    var root = K.root(host),
+      J = K.jsx
+    try {
+      root.render(
+        J.jsx('div', {
+          children: lines.map(function (l, i) {
+            return J.jsx(
+              'div',
+              {
+                'data-ud': i,
+                style: { width: '600px', height: '500px' },
+                children: J.jsx(K.Draw, {
+                  pos: l.pos,
+                  geo: l.geo,
+                  catalog: cat,
+                  unit: st.unitSystem || 'mm',
+                  variant: 'paper',
+                  convention: st.symbolConvention || 'din',
+                  outsideView: false,
+                  showGlassSizes: true,
+                  showOpenings: true,
+                }),
+              },
+              'ud' + i,
+            )
+          }),
+        }),
+      )
+    } catch (e) {
+      host.remove()
+      return toast('Çizim hazırlanamadı: ' + e.message)
+    }
+    for (var w = 0; w < 30 && host.querySelectorAll('svg.ozk-paper').length < lines.length; w++) await sleep(100)
+    await sleep(150)
+    var D = lines.map(function (l, i) {
+      var box = host.querySelector('[data-ud="' + i + '"]'),
+        sv = box && box.querySelector('svg.ozk-paper'),
+        vb = sv ? String(sv.getAttribute('viewBox') || '').split(/\s+/).map(Number) : []
+      var h = sv ? sv.outerHTML : ''
+      if (h && h.indexOf('xmlns=') < 0) h = h.replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg"')
+      return { svg: h, vw: vb[2] || (l.geo && l.geo.W_total) || 1000, vh: vb[3] || (l.geo && l.geo.H_total) || 1000 }
+    })
+    try {
+      root.unmount()
+    } catch (e) {}
+    host.remove()
+    // 2) ortak ölçek: en büyük çizim bile sayfaya yan yana 2, üst üste 2 sığacak en büyük standart ölçek (örnekteki gibi sık dizilim)
+    var maxW = 0,
+      maxH = 0
+    D.forEach(function (d) {
+      maxW = Math.max(maxW, d.vw)
+      maxH = Math.max(maxH, d.vh)
+    })
+    var S = UD_SCALES[UD_SCALES.length - 1]
+    for (var k = 0; k < UD_SCALES.length; k++) {
+      if (maxW / UD_SCALES[k] <= UD_W * 0.6 && maxH / UD_SCALES[k] <= UD_H * 0.42) {
+        S = UD_SCALES[k]
+        break
+      }
+    }
+    var loc = DOC_LOC[lang] || 'en-GB'
+    function num(v, d) {
+      try {
+        return (+v || 0).toLocaleString(loc, { maximumFractionDigits: d, minimumFractionDigits: 0 })
+      } catch (e) {
+        return String(Math.round((+v || 0) * 10) / 10)
+      }
+    }
+    // 3) blok: yazı (poz, adet, seri, renk, kat / not, çevre, alan) + çizim
+    var B = lines.map(function (l, i) {
+      var p = l.pos || {},
+        d = D[i],
+        sk = [p.series].concat(
+          (p.coupledUnits || []).map(function (u) {
+            return u.series || (u.unitPos && u.unitPos.series)
+          }),
+        ),
+        sn = []
+      sk.forEach(function (k2) {
+        var se = k2 && cat.series && cat.series[k2]
+        var nm2 = se ? seriesLabel(se) : ''
+        if (nm2 && sn.indexOf(nm2) < 0) sn.push(nm2)
+      })
+      var ci = cat.colors && cat.colors[p.color],
+        co = cat.colors && cat.colors[p.colorOutside || p.color]
+      var col = ci ? (co && co.key !== ci.key ? tr(ci.name) + ' / ' + tr(co.name) : tr(ci.name)) : ''
+      var qty = Math.max(1, Math.round(p.qty) || 1)
+      var per = +l.perimeterM > 0 ? l.perimeterM : (2 * ((l.geo && l.geo.W_total) || 0) + 2 * ((l.geo && l.geo.H_total) || 0)) / 1000
+      var area = +l.grossArea > 0 ? l.grossArea : (((l.geo && l.geo.W_total) || 0) * ((l.geo && l.geo.H_total) || 0)) / 1e6
+      var rows = [
+        '<b>' + esc(posLabel(p, i)) + (p.title ? ', ' + esc(tr(p.title)) : '') + '</b>',
+        esc(L[9]) + ': ' + qty,
+        sn.length ? esc(sn.join(' + ')) : '',
+        col ? esc(col) : '',
+        [p.floor ? floorName(p.floor, lang) : '', p.note ? tr(p.note) : ''].filter(Boolean).map(esc).join(' · '),
+        esc(L[10]) + ': ' + num(per, 1) + ' m · ' + esc(L[11]) + ': ' + num(area, 2) + ' m²',
+      ].filter(Boolean)
+      var dw = d.vw / S,
+        dh = d.vh / S
+      var bw = Math.min(UD_W, Math.max(dw, 56))
+      return { i: i, rows: rows, dw: dw, dh: dh, bw: bw, bh: rows.length * UD_TXT + 2 + dh }
+    })
+    // 4) sayfalara diz: satır satır (sığdığı kadar yan yana), sığmayan yeni sayfaya
+    var pages = [],
+      page = null,
+      row = null
+    B.forEach(function (b) {
+      if (!page) {
+        page = { rows: [], h: 0 }
+        pages.push(page)
+      }
+      if (row && row.w + UD_GAP + b.bw <= UD_W) {
+        row.items.push(b)
+        row.w += UD_GAP + b.bw
+        var nh = Math.max(row.h, b.bh)
+        if (page.h - row.h + nh <= UD_H || page.rows.length === 1) {
+          page.h += nh - row.h
+          row.h = nh
+          return
+        }
+        row.items.pop()
+        row.w -= UD_GAP + b.bw
+      }
+      var need = b.bh + (page.rows.length ? UD_GAP : 0)
+      if (page.rows.length && page.h + need > UD_H) {
+        page = { rows: [], h: 0 }
+        pages.push(page)
+        need = b.bh
+      }
+      row = { items: [b], w: b.bw, h: b.bh }
+      page.rows.push(row)
+      page.h += need
+    })
+    var now = new Date(),
+      dt = docDate(now, lang),
+      tm = (function () {
+        try {
+          return now.toLocaleTimeString(loc, { hour: '2-digit', minute: '2-digit' })
+        } catch (e) {
+          return now.toTimeString().slice(0, 5)
+        }
+      })()
+    var cu = pr.customer || {}
+    var who = fixDrawn(pr.drawnBy)
+    var html = pages
+      .map(function (pg, pi) {
+        return (
+          '<div class="ozk-doc-page ozk-ud-page" dir="' + (lang === 'AR' ? 'rtl' : 'ltr') + '" lang="' + lang.toLowerCase() + '">' +
+          '<div class="ozk-ud-h"><div><div class="ozk-ud-t">' + esc(L[0]) + ' <span>' + esc(L[12]) + '</span></div>' +
+          '<div class="ozk-ud-s">' + esc(L[1]) + ': 1 / ' + S + '</div><div class="ozk-ud-m">' + esc(L[2]) + ': ' + esc(who) + '</div></div>' +
+          '<table class="ozk-ud-i"><tr><td>' + esc(L[3]) + ':</td><td>' + (pi + 1) + ' / ' + pages.length + '</td></tr>' +
+          '<tr><td>' + esc(L[4]) + ':</td><td>' + esc(dt) + '</td></tr><tr><td>' + esc(L[5]) + ':</td><td>' + esc(tm) + '</td></tr>' +
+          '<tr><td>' + esc(L[6]) + ':</td><td><b>' + esc(tr(pr.projectName || '')) + '</b></td></tr>' +
+          (cu.company || cu.name ? '<tr><td>' + esc(L[7]) + ':</td><td>' + esc(cu.company || cu.name) + '</td></tr>' : '') +
+          (pr.quoteNo ? '<tr><td>' + esc(L[8]) + ':</td><td>#' + esc(pr.quoteNo) + (pr.revision ? ' Rev.' + esc(pr.revision) : '') + '</td></tr>' : '') +
+          '</table></div>' +
+          pg.rows
+            .map(function (r) {
+              return (
+                '<div class="ozk-ud-row">' +
+                r.items
+                  .map(function (b) {
+                    var d = D[b.i]
+                    var sv = d.svg ? d.svg.replace('<svg', '<svg style="width:' + b.dw.toFixed(2) + 'mm;height:' + b.dh.toFixed(2) + 'mm"') : ''
+                    return '<div class="ozk-ud-b" style="width:' + b.bw.toFixed(2) + 'mm"><div class="ozk-ud-tx">' + b.rows.join('<br>') + '</div><div class="ozk-ud-d">' + sv + '</div></div>'
+                  })
+                  .join('') +
+                '</div>'
+              )
+            })
+            .join('') +
+          '</div>'
+        )
+      })
+      .join('')
+    docOpen('unit', docFileName(lang === 'TR' ? 'ÜNİTE-ÇİZİMİ' : 'UNIT-DRAWING'), html)
+  }
   function docsPop() {
     var m = aiModal(
       '<div class="ozk-ai-h"><b>📄 Çıktılar</b><button data-x>✕</button></div>' +
         '<p class="ozk-ai-p">Fiyatlara dokunulmaz; program ne hesaplıyorsa o yazılır.</p>' +
         '<div class="ozk-docs-pick">' +
         '<button data-k="cat"><b>💶 Birim fiyat listesi</b><span>Katalogdaki profil, cam, aksesuar ve ek ürün fiyatları — tikle ya da hepsi</span></button>' +
+        '<button data-k="unit"><b>📏 Ünite çizimi (ölçülü, fiyatsız)</b><span>Her poz ölçü zincirleri ve cam ölçüleriyle, tek ortak ölçekte, A4\'e birden çok poz — fiyat yok</span></button>' +
         '<button data-k="draw"><b>📐 Fiyatsız çizim</b><span>Teklifin aynısı, fiyatlar ve ticari özet olmadan (müşteri / imalat onayı)</span></button>' +
         (isDom() ? '' : '<button data-k="pi"><b>🧾 Proforma fatura</b><span>Bu projenin pozları, teklifteki fiyatlarla, teklif dilinde</span></button>') +
         '<button data-k="uf"><b>🏭 Üretim föyü · İş emri</b><span>Kesim listesi, cam net ölçüleri, kaplama, bar optimizasyonu — fabrika Excel\'i olan serilerde Excel\'den; yazdır / xlsx</span></button>' +
@@ -8160,6 +8418,7 @@
       var k = b.getAttribute('data-k')
       aiClose()
       if (k === 'cat') priceListOpen()
+      else if (k === 'unit') unitOpen()
       else if (k === 'draw') noPriceOpen()
       else if (k === 'pi' && !isDom()) proformaOpen()
       else if (k === 'uf' && window.OZKU) window.OZKU.open()
@@ -9463,6 +9722,10 @@
     extraCost: extraCost,
     instCost: instCost,
     hiddenCost: hiddenCost,
+    hiddenGross: hiddenGross,
+    quoteView: quoteView,
+    unitOpen: unitOpen,
+    targetDisc: targetDisc,
     isDom: isDom,
     montajLine: montajLine,
     terms: terms,
