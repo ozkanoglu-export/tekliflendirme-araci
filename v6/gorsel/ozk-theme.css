@@ -1620,3 +1620,10 @@ html[data-ozk-market='domestic'] .ozk-inco { display: none !important; }
   html.ozk-docprint .ozk-ud-page { page: ozkud; width: 210mm !important; height: 296mm; min-height: 0; padding: 10mm !important; overflow: hidden; page-break-after: always; break-after: page; }
   html.ozk-docprint .ozk-ud-page:last-child { page-break-after: auto; break-after: auto; }
 }
+
+/* v13.95 müşteri kartı seçimi (teklif ERP'ye işlenmeden önce) */
+#ozk-ai .ozk-cp-list { display: flex; flex-direction: column; gap: 6px; margin: 8px 0; max-height: 34vh; overflow: auto; }
+#ozk-ai .ozk-cp-row { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; padding: 9px 12px; border-radius: 10px; border: 1px solid rgba(148,163,184,.35); background: rgba(148,163,184,.08); color: inherit; cursor: pointer; font: inherit; }
+#ozk-ai .ozk-cp-row:hover { border-color: #38bdf8; background: rgba(56,189,248,.12); }
+#ozk-ai .ozk-cp-row span { font-size: 12px; opacity: .7; }
+#ozk-ai .ozk-cp-q { width: 100%; box-sizing: border-box; padding: 8px 10px; border-radius: 9px; border: 1px solid rgba(148,163,184,.4); background: transparent; color: inherit; font: inherit; }

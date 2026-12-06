@@ -1684,6 +1684,13 @@ html[data-ozk-market='domestic'] .ozk-inco { display: none !important; }
   html.ozk-docprint .ozk-ud-page:last-child { page-break-after: auto; break-after: auto; }
 }
 
+/* v13.95 müşteri kartı seçimi (teklif ERP'ye işlenmeden önce) */
+#ozk-ai .ozk-cp-list { display: flex; flex-direction: column; gap: 6px; margin: 8px 0; max-height: 34vh; overflow: auto; }
+#ozk-ai .ozk-cp-row { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; padding: 9px 12px; border-radius: 10px; border: 1px solid rgba(148,163,184,.35); background: rgba(148,163,184,.08); color: inherit; cursor: pointer; font: inherit; }
+#ozk-ai .ozk-cp-row:hover { border-color: #38bdf8; background: rgba(56,189,248,.12); }
+#ozk-ai .ozk-cp-row span { font-size: 12px; opacity: .7; }
+#ozk-ai .ozk-cp-q { width: 100%; box-sizing: border-box; padding: 8px 10px; border-radius: 9px; border: 1px solid rgba(148,163,184,.4); background: transparent; color: inherit; font: inherit; }
+
 @media print{html body .sm\:inline{display:inline}html body .sm\:grid-cols-2{grid-template-columns:repeat(2,minmax(0,1fr))}html body .sm\:grid-cols-3{grid-template-columns:repeat(3,minmax(0,1fr))}html body .sm\:grid-cols-4{grid-template-columns:repeat(4,minmax(0,1fr))}html body .sm\:grid-cols-6{grid-template-columns:repeat(6,minmax(0,1fr))}html body .sm\:grid-cols-\[185px_1fr\]{grid-template-columns:185px 1fr}html body .sm\:grid-cols-\[1fr_auto\]{grid-template-columns:1fr auto}html body .sm\:p-6{padding:1.5rem}html body .sm\:p-8{padding:2rem}html body .md\:col-span-2{grid-column:span 2 / span 2}html body .md\:inline{display:inline}html body .md\:grid-cols-2{grid-template-columns:repeat(2,minmax(0,1fr))}html body .md\:grid-cols-3{grid-template-columns:repeat(3,minmax(0,1fr))}html body .md\:grid-cols-\[1fr_150px\]{grid-template-columns:1fr 150px}html body .md\:grid-cols-\[1fr_260px\]{grid-template-columns:1fr 260px}html body .md\:grid-cols-\[235px_1fr\]{grid-template-columns:235px 1fr}html body .md\:grid-cols-\[290px_1fr\]{grid-template-columns:290px 1fr}html body .md\:border-b-0{border-bottom-width:0px}html body .md\:border-e{border-inline-end-width:1px}html body .lg\:grid-cols-2{grid-template-columns:repeat(2,minmax(0,1fr))}html body .lg\:grid-cols-4{grid-template-columns:repeat(4,minmax(0,1fr))}html body .lg\:grid-cols-5{grid-template-columns:repeat(5,minmax(0,1fr))}html body .lg\:grid-cols-7{grid-template-columns:repeat(7,minmax(0,1fr))}html body .lg\:grid-cols-\[360px_1fr\]{grid-template-columns:360px 1fr}html body .lg\:grid-cols-\[440px_1fr\]{grid-template-columns:440px 1fr}html body .lg\:overflow-hidden{overflow:hidden}html body .lg\:overflow-y-auto{overflow-y:auto}html body .lg\:border-b-0{border-bottom-width:0px}html body .lg\:border-r{border-right-width:1px}}
 
 </style>
@@ -7987,9 +7994,27 @@ new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
     } catch (e) {}
     if (!pr || !pr.id) return
     var snap = JSON.parse(JSON.stringify(pr))
+    // v13.95: müşteri kartı belli değilse baskı penceresi kapanınca sorulur (PDF'e pencere girmesin), sonra işlenir
+    matchCard(pr).then(function (m) {
+      if (!m.ask) return sendQuote(snap, name, m.id)
+      var go = function () {
+        cardPick(pr, m.ask).then(function (id) {
+          if (id) sendQuote(snap, name, id)
+          else toast('⚠ Teklif ERP\'ye işlenmedi — müşteri kartı seçilmedi (PDF\'i tekrar alınca sorulur)')
+        })
+      }
+      if (printing) ERP.afterPrint = go
+      else go()
+    })
+  }
+  function sendQuote(snap, name, cardId) {
+    if (cardId) {
+      var nm0 = (snap.customer && (snap.customer.company || snap.customer.name)) || ''
+      snap.customer = Object.assign({}, snap.customer || {}, { erpId: cardId, erpName: nm0 })
+    }
     saveNow()
       .then(function () {
-        return erpCall('pcd:quote', { localId: pr.id, project: snap, summary: projectSummary(snap), pdf: name })
+        return erpCall('pcd:quote', { localId: snap.id, project: snap, summary: projectSummary(snap), pdf: name })
       })
       .then(
         function (r) {
@@ -8028,6 +8053,11 @@ new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
   })
   window.addEventListener('afterprint', function () {
     printing = false
+    if (ERP.afterPrint) {
+      var ap = ERP.afterPrint
+      ERP.afterPrint = null
+      setTimeout(ap, 400)
+    }
     if (printMsg) {
       var pm = printMsg
       printMsg = null
@@ -8742,6 +8772,20 @@ new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
           ' — teklif kayda alınmadı',
       )
     }
+    // v13.95: önce müşteri kartı netleşsin (ad ERP'deki kartla birebir değilse benzer kartlar sorulur)
+    matchCard(pr).then(function (m) {
+      if (!m.ask) return issueGo(ctx)
+      cardPick(pr, m.ask).then(function (id) {
+        if (id) issueGo(ctx)
+      })
+    })
+  }
+  function issueGo(ctx) {
+    var pr = ctx.project
+    try {
+      var cur = APP && APP.getProject()
+      if (cur && cur.id === pr.id) ctx = Object.assign({}, ctx, { project: (pr = cur) }) // seçilen kart (customer.erpId) kopyaya da geçsin
+    } catch (e) {}
     // v13.94: bu projeye daha önce teklif verildiyse sor — mevcut teklifi revize et ya da yeni revize teklif projesi aç
     var before = issuedList().some(function (q) {
       return q.project && q.project.id === pr.id
@@ -8757,6 +8801,128 @@ new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
         doIssue(ctx)
       })
   }
+  /* v13.95 müşteri kartı (kullanıcı 06.12: "paul sadece örnekti öyle çok müşteri var ve sürekli başkaları da olabilir"):
+     Vinesso'da elle yazılan ad ERP'deki kartla birebir değilse ("PAUL" ↔ "PAUL AGIUS", "ÖZTÜRK" ↔ "TURGUT ÖZTÜRK") yeni kart
+     açılmadan önce benzer kartlar sorulur; seçilen kart projede customer.erpId (+ seçildiği andaki ad erpName) olarak durur.
+     Fiyat / teklif içeriği değişmez — yalnız ERP'deki kayıt yeri. */
+  function cnorm(v) {
+    return String(v || '').toLocaleLowerCase('tr-TR').replace(/ı/g, 'i').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^0-9a-z]+/g, ' ').trim()
+  }
+  function setErpId(prId, id) {
+    var cur = null
+    try {
+      cur = APP && APP.getProject()
+    } catch (e) {}
+    if (!cur || cur.id !== prId) return Promise.resolve(null)
+    var nm0 = (cur.customer && (cur.customer.company || cur.customer.name)) || ''
+    if (cur.customer && cur.customer.erpId === id && cur.customer.erpName === nm0) return Promise.resolve(cur)
+    editPJ(function (p) {
+      return Object.assign({}, p, { customer: Object.assign({}, p.customer || {}, { erpId: id, erpName: nm0 }) })
+    })
+    var t0 = Date.now()
+    return new Promise(function (res) {
+      ;(function w() {
+        var p = null
+        try {
+          p = APP.getProject()
+        } catch (e) {}
+        if ((p && p.customer && p.customer.erpId === id) || Date.now() - t0 > 3000) return res(p)
+        setTimeout(w, 60)
+      })()
+    })
+  }
+  // {} = devam (kart kesin ya da hiç benzeri yok → teklif işlenirken yeni kart) · {ask: r} = sor
+  function matchCard(pr) {
+    if (!ERP.on || isDom() || !pr || !pr.id) return Promise.resolve({})
+    return erpCall('pcd:custmatch', { localId: pr.id, revOf: pr.revOf || null, customer: pr.customer || {} }, 10000).then(
+      function (r) {
+        if (!r || r.skip || r.noName) return {}
+        if (r.id) return setErpId(pr.id, r.id).then(function () {
+          return { id: r.id }
+        })
+        if (r.similar && r.similar.length) return { ask: r }
+        return {}
+      },
+      function () {
+        return {}
+      },
+    )
+  }
+  // kart seçtirir; seçilen kartın id'si (yeni açılan dahil) ya da vazgeçilirse null
+  function cardPick(pr, r) {
+    var cu = pr.customer || {}
+    var nm0 = cu.company || cu.name || ''
+    return new Promise(function (done) {
+      var fin = false
+      function end(v) {
+        if (fin) return
+        fin = true
+        aiClose()
+        done(v)
+      }
+      function row(x) {
+        return (
+          '<button class="ozk-cp-row" data-id="' + esc(String(x.id)) + '"><b>' + esc(x.company || '—') + '</b>' +
+          '<span>' + esc([x.country, x.contact, x.sales ? x.sales + ' satış' : ''].filter(Boolean).join(' · ')) + '</span></button>'
+        )
+      }
+      var m = aiModal(
+        '<div class="ozk-ai-h"><b>Bu teklif hangi müşteri kartına?</b><button data-x>✕</button></div>' +
+          '<p class="ozk-ai-p">Vinesso\'daki ad: <b>' + esc(nm0) + '</b>' + (cu.country ? ' · ' + esc(cu.country) : '') +
+          '<br>ERP\'de birebir aynı adlı kart yok, benzerleri var. Aynı müşteriyse kartını seç — teklif o kartta ayrı teklif olarak görünür, yeni kart açılmaz.</p>' +
+          '<div class="ozk-cp-list" data-sim>' + r.similar.map(row).join('') + '</div>' +
+          '<input class="ozk-cp-q" data-q placeholder="Başka kart ara (ad / ülke)…">' +
+          '<div class="ozk-cp-list" data-res></div>' +
+          '<div class="ozk-ai-f" style="flex-wrap:wrap;gap:8px"><span></span>' +
+          '<button class="ozk-ai-go ghost" data-no>Vazgeç</button>' +
+          '<button class="ozk-ai-go" data-newc>➕ Yeni müşteri kartı aç: ' + esc(nm0) + '</button></div>',
+      )
+      var box = m.querySelector('.ozk-ai-box')
+      function pick(id) {
+        box.style.opacity = '.6'
+        setErpId(pr.id, id).then(function () {
+          end(id)
+        })
+      }
+      m.addEventListener('click', function (e) {
+        if (e.target === m) end(null)
+        var b = e.target.closest && e.target.closest('[data-id]')
+        if (b) pick(b.getAttribute('data-id'))
+      })
+      m.querySelector('[data-x]').onclick = function () {
+        end(null)
+      }
+      m.querySelector('[data-no]').onclick = function () {
+        end(null)
+      }
+      var nb = m.querySelector('[data-newc]')
+      nb.onclick = function () {
+        nb.disabled = true
+        nb.textContent = 'Kart açılıyor…'
+        erpCall('pcd:custnew', { customer: cu }, 15000).then(
+          function (x) {
+            if (x && x.id) pick(x.id)
+          },
+          function (e) {
+            nb.disabled = false
+            nb.textContent = '➕ Yeni müşteri kartı aç: ' + nm0
+            toast('Kart açılamadı: ' + e.message)
+          },
+        )
+      }
+      var q = m.querySelector('[data-q]'),
+        res = m.querySelector('[data-res]'),
+        all = r.all || []
+      q.oninput = function () {
+        var t = cnorm(q.value)
+        if (t.length < 2) return (res.innerHTML = '')
+        var hit = all.filter(function (x) {
+          return cnorm(x.company + ' ' + x.country).indexOf(t) >= 0
+        })
+        res.innerHTML = hit.length ? hit.slice(0, 8).map(row).join('') : '<p class="ozk-ai-p" style="opacity:.7">Bulunamadı</p>'
+      }
+    })
+  }
   function reviseAsk(ctx) {
     var pr = ctx.project
     var nm0 = (pr.quoteNo ? '#' + pr.quoteNo + ' — ' : '') + (pr.projectName || 'proje')
@@ -8766,7 +8932,7 @@ new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
         '<p class="ozk-ai-p"><b>↻ Teklifi revize et:</b> mevcut teklif kaydı güncellenir (aynı teklif, yeni Rev.).<br>' +
         '<b>⧉ Yeni revize teklif:</b> “' + esc((baseName(pr.projectName) || 'Proje') + ' — Revize …') + '” adıyla yeni teklif projesi açılır; eski teklif olduğu gibi kalır, ikisi de aynı müşteri kartında ayrı teklif olarak görünür.</p>' +
         '<div class="ozk-ai-f" style="flex-wrap:wrap;gap:8px"><span></span>' +
-        '<button class="ozk-ai-go" data-upd style="background:transparent;border:1px solid #475569">↻ Teklifi revize et</button>' +
+        '<button class="ozk-ai-go ghost" data-upd>↻ Teklifi revize et</button>' +
         '<button class="ozk-ai-go" data-new>⧉ Yeni revize teklif</button></div>',
     )
     m.querySelector('[data-x]').onclick = aiClose
@@ -12003,7 +12169,7 @@ new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
       '<div class="ozk-ai-h"><b>🗑 Proje silinsin mi?</b><button data-x>✕</button></div>' +
         '<p class="ozk-ai-p"><b>' + esc(projName(x)) + '</b>' + (x.customer ? ' · ' + esc(x.customer) : '') + ' · ' + (x.positions || 0) + ' poz</p>' +
         '<p class="ozk-ai-p">Proje listeden kalkar ve <b>çöp kutusuna</b> gider. Hiçbir veri kaybolmaz: çizim, sürümler ve hareketler saklanır; “🗑 Silinenler”den istediğin zaman geri alırsın.</p>' +
-        '<div class="ozk-ai-f"><span></span><button class="ozk-ai-go" data-no style="background:transparent;border:1px solid #475569">Vazgeç</button><button class="ozk-ai-go" data-yes style="background:#dc2626">Sil</button></div>',
+        '<div class="ozk-ai-f"><span></span><button class="ozk-ai-go ghost" data-no>Vazgeç</button><button class="ozk-ai-go" data-yes style="background:#dc2626">Sil</button></div>',
     )
     m.querySelector('[data-x]').onclick = aiClose
     m.querySelector('[data-no]').onclick = aiClose
@@ -12104,7 +12270,7 @@ new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
         '<p class="ozk-ai-p"><b>' + esc(projName(x)) + '</b>' + (x.customer ? ' · ' + esc(x.customer) : '') + ' · ' + (x.positions || 0) + ' poz</p>' +
         '<p class="ozk-ai-p">Kaynak proje <b>olduğu gibi kalır</b>; kopya yeni proje olarak açılır (çizen: sen). Teklif verildiğinde aynı müşteri kartına ayrı teklif olarak düşer.</p>' +
         '<div class="ozk-ai-f" style="flex-wrap:wrap;gap:8px"><span></span>' +
-        '<button class="ozk-ai-go" data-copy style="background:transparent;border:1px solid #475569">⧉ Kopya — yeni teklif no</button>' +
+        '<button class="ozk-ai-go ghost" data-copy>⧉ Kopya — yeni teklif no</button>' +
         '<button class="ozk-ai-go" data-rev>↻ Revize teklif — #' + esc(x.quote_no || '') + ' Rev.</button></div>',
     )
     m.querySelector('[data-x]').onclick = aiClose
