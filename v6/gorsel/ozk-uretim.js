@@ -365,6 +365,9 @@
   function pozHtml(z) {
     var h = '<h3>' + esc(z.label) + ' · ' + esc(z.series) + ' · ' + Math.round(z.geo.W) + '×' + Math.round(z.geo.H) + ' mm · ' + z.qn + ' adet</h3>'
     h += '<p class="ozk-doc-note">Renk: iç ' + esc(z.inName) + ' / dış ' + esc(z.outName) + (z.pos.title ? ' · ' + esc(z.pos.title) : '') + '</p>'
+    // N4 poz notları (kullanıcı 06.12: "pozlara not da yazabilelim üretime verirken de müşteriye sunarken de")
+    if (z.pos.prodNote) h += '<p class="ozk-doc-note ozk-uf-pn"><b>⚙ Üretim notu:</b> ' + esc(z.pos.prodNote) + '</p>'
+    if (z.pos.note) h += '<p class="ozk-doc-note"><b>📝 Not:</b> ' + esc(z.pos.note) + '</p>'
     if (z.r) {
       var p = z.p, cl = coat(p)
       h += '<p class="ozk-doc-note"><b>Kaynak: fabrika Excel\'i</b> — ' + esc(p.cfg.name) + ' · sayfa "' + esc(p.sheet.trim()) + '" · aksesuar ' + esc(p.cfg.hw) + (cl ? ' · <b>Kaplama: ' + esc(cl) + '</b>' : '') + '</p>'
@@ -448,7 +451,7 @@
     var pr = D.pr, c = pr.commercial || {}, cu = pr.customer || {}
     var head = '<div class="ozk-doc-h"><div><b>ÜRETİM FÖYÜ · İŞ EMRİ</b><small>' + esc(pr.projectName || '') + (c.quoteNo || pr.quoteNo ? ' · Teklif ' + esc(c.quoteNo || pr.quoteNo) : '') + '</small></div><div class="r"><small>' + esc(cu.name || cu.company || '') + '</small><small>' + new Date().toLocaleDateString('tr-TR') + '</small></div></div>'
     var sum = '<table class="ozk-doc-t"><tr><th>Poz</th><th>Seri</th><th class="r">Ölçü</th><th class="r">Adet</th><th>Renk iç / dış</th><th>Kesim kaynağı</th></tr>' + D.poz.map(function (z) {
-      return '<tr><td>' + esc(z.label) + '</td><td>' + esc(z.series) + '</td><td class="r">' + Math.round(z.geo.W) + '×' + Math.round(z.geo.H) + '</td><td class="r">' + z.qn + '</td><td>' + esc(z.inName) + ' / ' + esc(z.outName) + '</td><td>' + (z.p ? '<b>Fabrika Excel\'i</b> · ' + esc(z.p.sheet.trim()) : 'Vinesso') + '</td></tr>'
+      return '<tr><td>' + esc(z.label) + (z.pos.prodNote ? ' <b title="' + esc(z.pos.prodNote) + '">⚙</b>' : '') + '</td><td>' + esc(z.series) + '</td><td class="r">' + Math.round(z.geo.W) + '×' + Math.round(z.geo.H) + '</td><td class="r">' + z.qn + '</td><td>' + esc(z.inName) + ' / ' + esc(z.outName) + '</td><td>' + (z.p ? '<b>Fabrika Excel\'i</b> · ' + esc(z.p.sheet.trim()) : 'Vinesso') + '</td></tr>'
     }).join('') + '</table>'
     var html = '<div class="ozk-doc-page ozk-uf">' + head + sum + D.poz.map(pozHtml).join('') + coatHtml(D) + optHtml(D.od) + glassHtml(D.od) +
       '<div class="ozk-uf-sign"><div>Hazırlayan</div><div>Üretim sorumlusu</div><div>Kontrol</div></div></div>'
@@ -558,6 +561,8 @@
       table('Conta ve aksesuar', ['Poz', 'Tür', 'Kod', 'Ad', 'Yer', 'Adet', 'Miktar'], ak, [10, 10, 18, 40, 30, 7, 10]),
     ]
     if (kap.length) sh.push(table('Kaplama', ['Poz', 'Kod', 'Parça', 'Adet', 'Ölçü mm', 'Kaplama'], kap, [10, 22, 34, 7, 10, 36]))
+    var nt = D.poz.filter(function (z) { return z.pos.prodNote || z.pos.note }).map(function (z) { return [z.label, z.pos.prodNote || '', z.pos.note || ''] })
+    if (nt.length) sh.push(table('Notlar', ['Poz', 'Üretim notu', 'Not (teklifte görünen)'], nt, [10, 60, 60]))
     save(xlsx(sh), fname(D, 'İş emri'))
   }
 

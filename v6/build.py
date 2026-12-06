@@ -275,7 +275,20 @@ sub(E('pozCode:typeof i.pozCode=="string"?i.pozCode:"",'),
 sub(E('Ee==="main"&&n.jsxs(n.Fragment,{children:[n.jsxs("div",{className:"grid grid-cols-[84px_1fr_92px] gap-1.5",children:[n.jsxs("div",{children:[n.jsx("label",{className:"mb-1 block text-[11px] text-ink-400",children:"Poz Kodu"}),n.jsx("input",{type:"text",value:w.pozCode??"",onChange:P=>Vt({pozCode:'),
     'Ee==="main"&&n.jsxs(n.Fragment,{children:[' + OZ + '&&OZKV.floorUI?OZKV.floorUI(n,w,Vt):null,n.jsxs("div",{className:"grid grid-cols-[84px_1fr_92px] gap-1.5",children:[n.jsxs("div",{children:[n.jsx("label",{className:"mb-1 block text-[11px] text-ink-400",children:"Poz Kodu"}),n.jsx("input",{type:"text",value:w.pozCode??"",onChange:P=>Vt({pozCode:', 'kat: çizim paneli seçimi')
 sub(E('n.jsx("div",{className:"mt-1 truncate text-xs font-semibold text-white",children:P.title})'),
-    'n.jsx("div",{className:"mt-1 truncate text-xs font-semibold text-white",children:' + OZ + '&&P.floor?[OZKV.floorBadge(n,P),P.title]:P.title})', 'kat: poz listesinde etiket')
+    'n.jsx("div",{className:"mt-1 truncate text-xs font-semibold text-white",children:' + OZ + '&&OZKV.cardTitle?OZKV.cardTitle(n,P):P.title})', 'kat: poz listesinde etiket + ad / not (N3/N4)')
+# N3 poz adları (kullanıcı 06.12: "poz isimleri öyle saçma isimler olmasın aga POZ 1 POZ 2 diye devam etse yeterli"):
+# yeni pozda otomatik ad yok (rozet POZ n yeter); yüklemede eski otomatik adlar ("Çift Kanat HOK (SYNEGO 80) #1", "Poz",
+# "… #3 (Kopya)") boşalır, elle yazılan adlar aynen kalır. Fiyat / ölçü / yapı değişmez (yalnız ad).
+sub(E('title:i.title||"Poz",'),
+    lambda _m: 'title:(t=>{const s=String(t??"").trim();return!s||/^poz(\\s*\\d+)?$/i.test(s)||/^(\\(Kopya\\)\\s*)+$/.test(s)||/#\\d+(\\s*\\(Kopya\\))*$/.test(s)?"":t})(i.title),', 'poz adı: otomatik ad temizlenir')
+sub(r'((?:ut|y)\.title=)`[^`]*#\$\{(?:We|r)\}`', lambda m: m.group(1) + '""', 'poz adı: şablon adları boş', expected=15)
+sub(r'title:`Tek Kanat Pencere \(\$\{(?:Ye|l)\.shortName\}\) #\$\{(?:We|r)\}`', 'title:""', 'poz adı: tek kanat şablon adı boş', expected=2)
+sub(E('C(`${ut.title} eklendi${'), 'C(`${ut.title||"POZ "+We} eklendi${', 'poz adı: eklendi bildirimi')
+sub(E('value:w.title,onChange:P=>Vt({title:P.target.value}),'), 'value:w.title,placeholder:`${Hn(w,e)} (boş bırakılabilir)`,onChange:P=>Vt({title:P.target.value}),', 'poz adı: yer tutucu')
+# N4 poz notları: `note` (müşteriye) zaten vardı; `prodNote` (üretim) kayıtta korunur, ana panelde iki not kutusu
+sub(E('note:i.note||"",'), 'note:i.note||"",prodNote:typeof i.prodNote=="string"&&i.prodNote?i.prodNote:void 0,', 'not: üretim notu kayıtta korunur')
+sub(E('OZKV.floorUI(n,w,Vt):null,'), 'OZKV.floorUI(n,w,Vt):null,' + OZ + '&&OZKV.noteUI?OZKV.noteUI(n,w,Vt):null,', 'not: ana panelde müşteri + üretim notu')
+sub(E('placeholder:"Poz özel notu...",'), 'placeholder:"Müşteriye not (teklifte görünür)...",', 'not: eski not kutusu adı')
 # Karolaj rengi ayrı (B5, kullanıcı: "karolaj rengi seçilsin, teklifte ve 3D'de görünsün"): sineklik rengi yalnız sinekliği değiştirir,
 # karolajın kendi renk seçimi var; 3D çubuklar karolaj renginde, teklif satırında renk adı. Fiyat renge bağlı değil (değişmez).
 sub(E('children:"Sineklik / Karolaj Rengi"}),n.jsx("select",{value:ke.flyscreen.color,onChange:P=>It({flyscreen:{...ke.flyscreen,color:P.target.value},muntin:{...ke.muntin,color:P.target.value}}),'),

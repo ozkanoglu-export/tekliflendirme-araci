@@ -1627,3 +1627,17 @@ html[data-ozk-market='domestic'] .ozk-inco { display: none !important; }
 #ozk-ai .ozk-cp-row:hover { border-color: #38bdf8; background: rgba(56,189,248,.12); }
 #ozk-ai .ozk-cp-row span { font-size: 12px; opacity: .7; }
 #ozk-ai .ozk-cp-q { width: 100%; box-sizing: border-box; padding: 8px 10px; border-radius: 9px; border: 1px solid rgba(148,163,184,.4); background: transparent; color: inherit; font: inherit; }
+/* N2/N4: ünite çizimi ayarları + poz notları */
+#ozk-doc .ozk-doc-bar .ozk-ud-ctl { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+#ozk-doc .ozk-doc-bar .ozk-ud-ctl select { border: 1px solid rgba(255,255,255,.3); background: #1e293b; color: #fff; border-radius: 8px; padding: 4px 6px; font-size: 12px; }
+#ozk-doc .ozk-doc-bar .ozk-ud-ctl input { width: 15px; height: 15px; accent-color: #38bdf8; }
+.ozk-ud-pn { color: #9a3412; font-weight: 600; }
+.ozk-uf-pn { color: #9a3412 !important; font-size: 11px !important; }
+.ozk-note-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 8px; }
+.ozk-note-f { display: flex; flex-direction: column; gap: 2px; }
+.ozk-card-note { font-weight: 400; font-style: italic; opacity: .75; }
+.ozk-card-pn { color: #fb923c; }
+@media (max-width: 760px) {
+  .ozk-note-row { grid-template-columns: 1fr; }
+  #ozk-doc .ozk-doc-bar { flex-wrap: wrap; }
+}

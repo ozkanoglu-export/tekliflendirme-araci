@@ -3955,7 +3955,7 @@
       var det = $('#det')
       det.classList.remove('in')
       void det.offsetWidth
-      det.innerHTML = '<div class="eyebrow">' + esc(P.label) + ' · ' + esc(L.qty) + ' ' + esc(P.qty) + '</div><h2>' + esc(P.title) + '</h2><div class="sub">' + esc(P.w) + ' × ' + esc(P.h) + ' mm</div>' + rows(P)
+      det.innerHTML = '<div class="eyebrow">' + esc(P.label) + ' · ' + esc(L.qty) + ' ' + esc(P.qty) + '</div><h2>' + esc(P.title || P.label) + '</h2><div class="sub">' + esc(P.w) + ' × ' + esc(P.h) + ' mm</div>' + rows(P)
       det.classList.add('in')
       $('#drw').innerHTML = P.svg ? '<h3>' + esc(L.drawing) + '</h3>' + P.svg : ''
       $('#tiltbox').style.display = P.tilt ? '' : 'none'
@@ -5813,7 +5813,8 @@
               return (opens[k] > 1 ? opens[k] + '× ' : '') + k
             })
             .join(', ') || 'Sabit',
-        description: [p.title, extra.join(' · '), p.note].filter(Boolean).join(' — ').slice(0, 500),
+        description: [p.title, extra.join(' · '), p.note, p.prodNote ? 'Üretim notu: ' + p.prodNote : ''].filter(Boolean).join(' — ').slice(0, 500),
+        prodNote: String(p.prodNote || '').slice(0, 500),
         svg: svgs[i] || '',
       })
     })
@@ -7574,6 +7575,60 @@
       return null
     }
   }
+  /* N3/N4 (kullanıcı 06.12: "poz isimleri öyle saçma isimler olmasın POZ 1 POZ 2 diye devam etse yeterli … pozlara not da
+     yazabilelim üretime verirken de müşteriye sunarken de"). Poz adı boşsa yalnız POZ n (rozet) görünür; otomatik
+     "Çift Kanat HOK (SYNEGO 80) #1" adları yüklemede silinir (build.py, Ii). İki not: `note` (müşteriye — teklif, ünite
+     çizimi, müşteri 3D) ve `prodNote` (yalnız üretim föyü / iş emri / satış paketi / isteğe bağlı ünite çizimi). Fiyata girmez. */
+  function noteUI(n, w, Vt) {
+    try {
+      var ta = function (k, lab, ph, tip) {
+        return n.jsxs(
+          'label',
+          {
+            className: 'ozk-note-f',
+            title: tip,
+            children: [
+              n.jsx('span', { className: 'text-[11px] text-ink-400', children: lab }),
+              n.jsx('textarea', {
+                rows: 2,
+                value: (w && w[k]) || '',
+                placeholder: ph,
+                className: 'w-full rounded-lg border border-ink-700 bg-ink-950 p-2 text-xs text-white outline-none focus:border-brand-400',
+                onChange: function (e) {
+                  var o = {}
+                  o[k] = k === 'prodNote' ? e.target.value || void 0 : e.target.value
+                  Vt(o)
+                },
+              }),
+            ],
+          },
+          'ozk-n-' + k,
+        )
+      }
+      return n.jsxs(
+        'div',
+        {
+          className: 'ozk-note-row',
+          children: [
+            ta('note', '📝 Müşteriye not', 'Teklifte ve ünite çiziminde görünür…', 'Müşteriye sunulan teklifte, ünite çiziminde ve müşteri 3D dosyasında bu pozun altında yazar'),
+            ta('prodNote', '⚙ Üretim notu', 'Yalnız üretime: kesim, montaj, özel işçilik…', 'Teklifte GÖRÜNMEZ — üretim föyü / iş emri, satış paketi (kesim paketi) ve isteğe bağlı ünite çiziminde yazar'),
+          ],
+        },
+        'ozk-notes',
+      )
+    } catch (e) {
+      return null
+    }
+  }
+  function cardTitle(n, P) {
+    var out = []
+    var fb = floorBadge(n, P)
+    if (fb) out.push(fb)
+    if (P && P.title) out.push(P.title)
+    else if (P && P.note) out.push(n.jsx('span', { className: 'ozk-card-note', children: '📝 ' + P.note }, 'ozk-cn'))
+    if (P && P.prodNote) out.push(n.jsx('span', { className: 'ozk-card-pn', title: 'Üretim notu: ' + P.prodNote, children: ' ⚙' }, 'ozk-cp'))
+    return out.length ? out : null
+  }
   function floorSort() {
     if (roBlock()) return
     var __ap = function (cur) {
@@ -8550,7 +8605,24 @@
     UD_H = 253,
     UD_GAP = 6,
     UD_TXT = 4.3 // satır yüksekliği (mm)
-  async function unitOpen() {
+  /* N2 (kullanıcı 06.12: "fiyatsız ünite çiziminde boyutlandırmayı da ayarlayabilelim pozların ne kadar büyük olacaklarını"):
+     üst çubukta Ölçek (Otomatik / 1:10…1:200) + Poz boyutu (Küçük · Otomatik · Büyük · Sayfaya 1) + Üretim notu; seçim hatırlanır. */
+  var UD_SIZES = { s: [0.45, 0.3], a: [0.6, 0.42], l: [1, 0.46], f: [1, 0.9] }
+  function udOpts(o) {
+    var d = { scale: 0, size: 'a', prod: false }
+    try {
+      Object.assign(d, JSON.parse(localStorage.getItem('ozk.ud') || '{}'))
+    } catch (e) {}
+    if (o) Object.assign(d, o)
+    if (!UD_SIZES[d.size]) d.size = 'a'
+    if (UD_SCALES.indexOf(+d.scale) < 0) d.scale = 0
+    try {
+      localStorage.setItem('ozk.ud', JSON.stringify(d))
+    } catch (e) {}
+    return d
+  }
+  async function unitOpen(o) {
+    var U = udOpts(o && typeof o === 'object' && !o.type ? o : null)
     if (!APP) return toast('Önce bir proje açın')
     var K = window.__ozkKit
     if (!K || !K.Draw) return toast('Ünite çizimi bu sürümde açılamadı')
@@ -8625,11 +8697,28 @@
       maxW = Math.max(maxW, d.vw)
       maxH = Math.max(maxH, d.vh)
     })
-    var S = UD_SCALES[UD_SCALES.length - 1]
+    var S = UD_SCALES[UD_SCALES.length - 1],
+      fz = UD_SIZES[U.size]
     for (var k = 0; k < UD_SCALES.length; k++) {
-      if (maxW / UD_SCALES[k] <= UD_W * 0.6 && maxH / UD_SCALES[k] <= UD_H * 0.42) {
+      if (maxW / UD_SCALES[k] <= UD_W * fz[0] && maxH / UD_SCALES[k] <= UD_H * fz[1]) {
         S = UD_SCALES[k]
         break
+      }
+    }
+    // elle seçilen ölçek: en büyük poz sayfaya (yazısıyla) sığmıyorsa sığan ilk ölçeğe çıkılır, kullanıcıya söylenir
+    var Sfit = UD_SCALES[UD_SCALES.length - 1]
+    for (var k2 = 0; k2 < UD_SCALES.length; k2++) {
+      if (maxW / UD_SCALES[k2] <= UD_W && maxH / UD_SCALES[k2] <= UD_H - 8 * UD_TXT) {
+        Sfit = UD_SCALES[k2]
+        break
+      }
+    }
+    var bumped = false
+    if (U.scale) {
+      S = +U.scale
+      if (S < Sfit) {
+        S = Sfit
+        bumped = true
       }
     }
     var loc = DOC_LOC[lang] || 'en-GB'
@@ -8667,6 +8756,7 @@
         sn.length ? esc(sn.join(' + ')) : '',
         col ? esc(col) : '',
         [p.floor ? floorName(p.floor, lang) : '', p.note ? tr(p.note) : ''].filter(Boolean).map(esc).join(' · '),
+        U.prod && p.prodNote ? '<span class="ozk-ud-pn">⚙ ' + esc(p.prodNote) + '</span>' : '',
         esc(L[10]) + ': ' + num(per, 1) + ' m · ' + esc(L[11]) + ': ' + num(area, 2) + ' m²',
       ].filter(Boolean)
       var dw = d.vw / S,
@@ -8679,9 +8769,10 @@
       page = null,
       row = null
     B.forEach(function (b) {
-      if (!page) {
+      if (!page || (U.size === 'f' && page.rows.length)) {
         page = { rows: [], h: 0 }
         pages.push(page)
+        row = null
       }
       if (row && row.w + UD_GAP + b.bw <= UD_W) {
         row.items.push(b)
@@ -8747,7 +8838,27 @@
         )
       })
       .join('')
-    docOpen('unit', docFileName(lang === 'TR' ? 'ÜNİTE-ÇİZİMİ' : 'UNIT-DRAWING'), html)
+    var bar =
+      '<label class="ozk-ud-ctl">Ölçek <select data-uds><option value="0">Otomatik' + (U.scale ? '' : ' (1/' + S + ')') + '</option>' +
+      UD_SCALES.map(function (x) {
+        return '<option value="' + x + '"' + (+U.scale === x ? ' selected' : '') + (x < Sfit ? ' disabled' : '') + '>1 / ' + x + '</option>'
+      }).join('') +
+      '</select></label><label class="ozk-ud-ctl">Poz boyutu <select data-udz>' +
+      [['s', 'Küçük — sayfaya çok poz'], ['a', 'Otomatik'], ['l', 'Büyük — sayfaya 2'], ['f', 'Tam sayfa — her poz ayrı sayfada']]
+        .map(function (x) {
+          return '<option value="' + x[0] + '"' + (U.size === x[0] ? ' selected' : '') + '>' + x[1] + '</option>'
+        })
+        .join('') +
+      '</select></label><label class="ozk-ud-ctl" title="Pozlardaki ⚙ üretim notları çizime yazılsın (müşteriye gidecekse kapalı bırak)"><input type="checkbox" data-udp' + (U.prod ? ' checked' : '') + '> Üretim notu</label>'
+    var dEl = docOpen('unit', docFileName(lang === 'TR' ? 'ÜNİTE-ÇİZİMİ' : 'UNIT-DRAWING'), html, bar)
+    if (bumped) toast('Seçilen ölçekte en büyük poz sayfaya sığmıyor — 1/' + S + ' kullanıldı')
+    var re = function () {
+      unitOpen({ scale: +dEl.querySelector('[data-uds]').value || 0, size: dEl.querySelector('[data-udz]').value, prod: dEl.querySelector('[data-udp]').checked })
+    }
+    ;['[data-uds]', '[data-udz]', '[data-udp]'].forEach(function (q) {
+      var e = dEl.querySelector(q)
+      if (e) e.onchange = re
+    })
   }
   function docsPop() {
     var m = aiModal(
@@ -10037,6 +10148,8 @@
     colorName: colorName,
     floorUI: floorUI,
     floorBadge: floorBadge,
+    noteUI: noteUI,
+    cardTitle: cardTitle,
     pskDir: pskDir,
     pskArrow: pskArrow,
     tcmbSync: tcmbSync,
