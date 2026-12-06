@@ -2535,6 +2535,18 @@
           }),
           ctx ? issueButton(n, Object.assign({ totals: e, fmt: g }, ctx)) : null,
           ctx ? customer3DButton(n, Object.assign({ totals: e }, ctx)) : null,
+          // v13.94 (kullanıcı 06.12: "fiyatsız ünite çizimi alabileceğim bir yer … nerede"): Araçlar › Çıktılar'da gömülüydü → teklif panelinde doğrudan
+          ctx
+            ? n.jsx('button', {
+                type: 'button',
+                'data-unit-draw': '',
+                onClick: function () {
+                  unitOpen()
+                },
+                className: 'mt-1 w-full rounded-lg border border-sky-500/50 bg-ink-900 px-3 py-1.5 text-[11px] font-bold text-sky-200 hover:bg-ink-800',
+                children: '📏 Ünite çizimi — fiyatsız, ölçülü (PDF)',
+              })
+            : null,
           ctx ? soldButton(n) : null,
         ],
       })
@@ -2770,9 +2782,7 @@
   }
   function issueQuote(ctx) {
     var pr = ctx.project,
-      cat = ctx.catalog,
-      tot = ctx.totals,
-      c = pr.commercial || {}
+      tot = ctx.totals
     var lines = (tot && tot.lines) || []
     if (!lines.length) return toast('Teklifte poz yok')
     var noPrice = lines.filter(function (l) {
@@ -2789,10 +2799,68 @@
           ' — teklif kayda alınmadı',
       )
     }
+    // v13.94: bu projeye daha önce teklif verildiyse sor — mevcut teklifi revize et ya da yeni revize teklif projesi aç
+    var before = issuedList().some(function (q) {
+      return q.project && q.project.id === pr.id
+    })
+    if (before) return reviseAsk(ctx)
+    if (!ERP.on) return doIssue(ctx)
+    erpCall('pcd:info', { localId: pr.id }, 6000)
+      .then(function (r) {
+        if (r && (r.quoted || r.status === 'quoted' || r.status === 'sold')) reviseAsk(ctx)
+        else doIssue(ctx)
+      })
+      .catch(function () {
+        doIssue(ctx)
+      })
+  }
+  function reviseAsk(ctx) {
+    var pr = ctx.project
+    var nm0 = (pr.quoteNo ? '#' + pr.quoteNo + ' — ' : '') + (pr.projectName || 'proje')
+    var m = aiModal(
+      '<div class="ozk-ai-h"><b>Bu projeye daha önce teklif verildi</b><button data-x>✕</button></div>' +
+        '<p class="ozk-ai-p"><b>' + esc(nm0) + '</b></p>' +
+        '<p class="ozk-ai-p"><b>↻ Teklifi revize et:</b> mevcut teklif kaydı güncellenir (aynı teklif, yeni Rev.).<br>' +
+        '<b>⧉ Yeni revize teklif:</b> “' + esc((baseName(pr.projectName) || 'Proje') + ' — Revize …') + '” adıyla yeni teklif projesi açılır; eski teklif olduğu gibi kalır, ikisi de aynı müşteri kartında ayrı teklif olarak görünür.</p>' +
+        '<div class="ozk-ai-f" style="flex-wrap:wrap;gap:8px"><span></span>' +
+        '<button class="ozk-ai-go" data-upd style="background:transparent;border:1px solid #475569">↻ Teklifi revize et</button>' +
+        '<button class="ozk-ai-go" data-new>⧉ Yeni revize teklif</button></div>',
+    )
+    m.querySelector('[data-x]').onclick = aiClose
+    m.querySelector('[data-upd]').onclick = function () {
+      aiClose()
+      doIssue(ctx)
+    }
+    var b = m.querySelector('[data-new]')
+    b.onclick = function () {
+      b.disabled = true
+      b.textContent = 'Açılıyor…'
+      freshCopy(pr, 'rev')
+        .then(function (np) {
+          return openFresh(np).then(function (ok) {
+            aiClose()
+            if (!ok) return toast('Yeni revize teklif açılamadı — tekrar deneyin')
+            // pozlar / fiyatlar aynı: toplamlar aynen geçerli; kayıt yeni projeye yazılır
+            doIssue(Object.assign({}, ctx, { project: np }))
+          })
+        })
+        .catch(function (e) {
+          b.disabled = false
+          toast('Açılamadı: ' + e.message)
+        })
+    }
+  }
+  function doIssue(ctx) {
+    var pr = ctx.project,
+      cat = ctx.catalog,
+      tot = ctx.totals,
+      c = pr.commercial || {}
+    var lines = (tot && tot.lines) || []
     var list = issuedList()
     var rev = list.filter(function (q) {
       return q.quoteNo === pr.quoteNo
     }).length
+    if (pr.revOf) rev = Math.max(rev, Number(pr.revision) || 0) // yeni revize teklif projesi: Rev. no projeden
     var rate = (cat.exchangeRates && cat.exchangeRates[c.currency]) || 1
     var rec = {
       id: 'iq_' + Date.now().toString(36),
@@ -5928,6 +5996,16 @@
                         className: 'rounded-lg border border-ink-700 bg-ink-900 px-2.5 py-1 font-semibold text-ink-200 hover:bg-ink-800',
                         children: 'Hareketler',
                       }),
+                      n.jsx('button', {
+                        type: 'button',
+                        'data-copy': x.id,
+                        title: 'Projeyi kopyala ya da revize teklif aç — kaynak proje aynen kalır',
+                        onClick: function () {
+                          copyAsk(x, load)
+                        },
+                        className: 'rounded-lg border border-ink-700 bg-ink-900 px-2.5 py-1 font-semibold text-ink-200 hover:bg-ink-800',
+                        children: '⧉ Kopyala',
+                      }),
                       x.mine && x.status !== 'sold'
                         ? n.jsx('button', {
                             type: 'button',
@@ -6005,6 +6083,117 @@
           b.textContent = 'Sil'
           toast('Silinemedi: ' + e.message)
         })
+    }
+  }
+  /* ---- v13.94 Proje kopyala / revize teklif (kullanıcı 06.12: "poz kopyalar gibi projeleri de kopyalayabileyim … json yüklediğimde eski projeyle
+     ortak açmasın … ikinciye teklif verildi dediğimde sorsun: teklif revize edildi ya da xxxx revize teklifi olarak yeni bir teklif projesi").
+     Kopya / revize = yeni proje kimliği (eskisi olduğu gibi kalır); revOf = kaynak proje → ERP teklifi aynı müşteri kartına düşer. Fiyat / pozlara dokunulmaz. */
+  function newPid() {
+    return 'prj_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7)
+  }
+  function baseName(s) {
+    return String(s || '')
+      .replace(/\s*\((Kopya|Copy)\)\s*$/i, '')
+      .replace(/\s*[—–-]\s*Revize\s*\d*\s*$/i, '')
+      .trim()
+  }
+  function freshCopy(src, mode) {
+    var rows = ERP.on ? erpCall('pcd:list', {}, 8000).catch(function () {
+      return []
+    }) : Promise.resolve([])
+    return rows.then(function (list) {
+      list = list || []
+      var pr = JSON.parse(JSON.stringify(src))
+      pr.id = newPid()
+      pr.revOf = src.id || null
+      pr.date = new Date().toISOString().slice(0, 10)
+      pr.drawnBy = userName()
+      var base = baseName(src.projectName) || 'Proje'
+      if (mode === 'rev') {
+        var same = list.filter(function (r) {
+          return String(r.quote_no || '') === String(src.quoteNo || '')
+        }).length
+        pr.revision = Math.max((Number(src.revision) || 0) + 1, same)
+        pr.projectName = base + ' — Revize ' + pr.revision
+      } else {
+        var mx = parseInt(src.quoteNo, 10) || 0
+        list.forEach(function (r) {
+          var k = parseInt(r.quote_no, 10)
+          if (k > mx && k < 1e7) mx = k
+        })
+        if (mx) pr.quoteNo = String(mx + 1)
+        pr.revision = 0
+        pr.projectName = base + ' (Kopya)'
+      }
+      return pr
+    })
+  }
+  // Yeni (kopya / revize) projeyi aç: açık proje önce kaydedilir; yeni kimlik ERP'ye yeni proje olarak yazılır
+  async function openFresh(pr) {
+    try {
+      await saveNow()
+    } catch (e) {}
+    await ensurePJ()
+    if (!PJ.load) {
+      toast('Proje açılamadı — tekrar deneyin')
+      return false
+    }
+    ERP.adoptOnce = 1
+    PJ.load(pr)
+    for (var k = 0; k < 40; k++) {
+      await sleep(75)
+      try {
+        if (APP.getProject().id === pr.id) return true
+      } catch (e) {}
+    }
+    return false
+  }
+  // JSON'dan yüklenen proje her zaman YENİ proje (eski projeyle ortak açılmaz); kaynak kimliği revOf'ta kalır
+  function importFresh(pr) {
+    if (!pr || typeof pr !== 'object') return pr
+    if (pr.id) pr.revOf = pr.id
+    pr.id = newPid()
+    return pr
+  }
+  function copyAsk(x, done) {
+    var m = aiModal(
+      '<div class="ozk-ai-h"><b>⧉ Projeyi kopyala</b><button data-x>✕</button></div>' +
+        '<p class="ozk-ai-p"><b>' + esc(projName(x)) + '</b>' + (x.customer ? ' · ' + esc(x.customer) : '') + ' · ' + (x.positions || 0) + ' poz</p>' +
+        '<p class="ozk-ai-p">Kaynak proje <b>olduğu gibi kalır</b>; kopya yeni proje olarak açılır (çizen: sen). Teklif verildiğinde aynı müşteri kartına ayrı teklif olarak düşer.</p>' +
+        '<div class="ozk-ai-f" style="flex-wrap:wrap;gap:8px"><span></span>' +
+        '<button class="ozk-ai-go" data-copy style="background:transparent;border:1px solid #475569">⧉ Kopya — yeni teklif no</button>' +
+        '<button class="ozk-ai-go" data-rev>↻ Revize teklif — #' + esc(x.quote_no || '') + ' Rev.</button></div>',
+    )
+    m.querySelector('[data-x]').onclick = aiClose
+    function go(mode, b) {
+      b.disabled = true
+      b.textContent = 'Açılıyor…'
+      erpCall('pcd:load', { id: x.id })
+        .then(function (pj) {
+          if (!pj) throw new Error('proje bulunamadı')
+          return freshCopy(pj, mode)
+        })
+        .then(function (pr) {
+          return openFresh(pr).then(function (ok) {
+            aiClose()
+            if (!ok) return
+            toast((mode === 'rev' ? '#' + pr.quoteNo + ' Rev.' + pr.revision + ' — ' : '#' + pr.quoteNo + ' — ') + pr.projectName + ' açıldı (kaynak proje aynen duruyor)')
+            setTimeout(function () {
+              clickNav(/^Çizim/)
+            }, 200)
+            done && done()
+          })
+        })
+        .catch(function (e) {
+          b.disabled = false
+          toast('Kopyalanamadı: ' + e.message)
+        })
+    }
+    m.querySelector('[data-copy]').onclick = function (ev) {
+      go('copy', ev.currentTarget)
+    }
+    m.querySelector('[data-rev]').onclick = function (ev) {
+      go('rev', ev.currentTarget)
     }
   }
   function trashOpen(done) {
@@ -8073,6 +8262,7 @@
     } catch (e) {}
     openPop(
       '<div class="ozk-tools">' +
+        '<button data-t="unit">📏 Ünite çizimi (fiyatsız, ölçülü)</button>' +
         '<button data-t="series">🧱 Profil sistemi değiştir / varyant ekle</button>' +
         '<button data-t="glass">🪟 Tüm camları değiştir</button>' +
         '<button data-t="pcolor">🎨 Tüm projenin rengini değiştir</button>' +
@@ -8089,6 +8279,7 @@
           var t = b.getAttribute('data-t')
           closePop()
           if (t === 'series') seriesBulkOpen()
+          else if (t === 'unit') unitOpen()
           else if (t === 'glass') glassBulkOpen()
           else if (t === 'pcolor') colorBulkOpen()
           else if (t === 'floor') floorSort()
@@ -9318,6 +9509,7 @@
       '<i></i><button data-user title="Çizen / teklif veren kişi">👤<span class="ozk-keep">' + esc(userName()) + '</span></button>' +
       '<button data-ai title="AI ölçü okuma — belge / fotoğraftan poz çıkar">✨<span class="ozk-keep">AI Ölçü</span></button>' +
       '<button data-series title="Profil sistemini değiştir — tüm pozlar tek seferde / varyant ekle">🧱<span class="ozk-keep">Profil</span></button>' +
+      '<button data-unit title="Ünite çizimi — fiyatsız, ölçülü, tek ölçekte A4 (ihracat + yurt içi)">📏<span class="ozk-keep">Ünite çizimi</span></button>' +
       '<button data-tools title="Toplu işlemler: tüm camlar, renk ekle, varyantlar">⚙<span>Araçlar</span></button>' +
       '<button data-g6 style="display:none" class="ozk-g6" title="3 m² üstü camlar: 6 mm cam önerisi">⚠<span class="ozk-keep">6 mm cam</span></button>' +
       '<span id="ozk-var" style="display:none"></span>'
@@ -9327,6 +9519,7 @@
       if (b.hasAttribute('data-fab')) return d.classList.toggle('open')
       if (b.hasAttribute('data-var')) return switchVariant(+b.getAttribute('data-var'))
       if (b.hasAttribute('data-tools')) return toolsPop()
+      if (b.hasAttribute('data-unit')) return unitOpen()
       if (b.hasAttribute('data-g6')) return g6Open()
       if (b.hasAttribute('data-series')) return seriesBulkOpen()
       if (b.hasAttribute('data-varm')) return variantManage()
@@ -9753,6 +9946,7 @@
     _reg: REG,
     exportCustomer3D: exportCustomer3D,
     bindApp: bindApp,
+    importFresh: importFresh,
     erpState: erpState,
     sashHw: sashHw,
     handoffPayload: function (pr) {

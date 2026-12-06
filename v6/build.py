@@ -317,6 +317,9 @@ sub(r'(ue=\{\.\.\.t\.commercial,currency:I,language:se,includeVinesso:he,\.\.\.h
 sub(r'incoterm:"DAP",incotermPlace:"Antwerp"', 'incoterm:"DAP",incotermPlace:""', 'örnek proje: teslim yeri boş')
 sub(r'incoterm:"CIF",incotermPlace:"Trieste Limanı"', 'incoterm:"CIF",incotermPlace:""', 'örnek proje 2: teslim yeri boş')
 sub(r'incoterm:"FOB",incotermPlace:"Mersin Port"', 'incoterm:"FOB",incotermPlace:""', 'örnek proje 3: teslim yeri boş')
+# v13.94 JSON'dan yüklenen proje her zaman YENİ proje (kullanıcı 06.12: "json yüklediğimde eski projeyle ortak açmasın"): yeni kimlik, kaynak revOf'ta
+sub(r'(({ID})=P1\(\$,t,o\);)se\(\2\)'.replace('{ID}', ID).replace('P1', r'[\w$]+'),
+    lambda m: f'{m.group(1)}{OZ}&&OZKV.importFresh&&OZKV.importFresh({m.group(2)}.project);se({m.group(2)})', 'JSON yükleme: yeni proje kimliği')
 
 sub(r'children:"Nakliye, Palet & Ambalaj Seçenekleri"\}\)',
     f'children:{OZ}&&OZKV.isDom&&OZKV.isDom()?"Yurt içi teklif & masraflar":"Nakliye, Palet, Ambalaj & Montaj"}}),{OZ}?OZKV.montajUI({QJ},{QCOM},{QB},{QG},{QE},{{project:{QP},catalog:{QC},settings:{mq.group(4)}}}):null', 'panel: montaj + antet')
