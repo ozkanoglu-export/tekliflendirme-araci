@@ -2763,7 +2763,7 @@
                 children: [
                   n.jsx('thead', {
                     children: n.jsxs('tr', {
-                      children: (qdUS() ? [T.glass, 'COG U-factor (Btu/h·ft²·°F)', T.thick, 'SHGC', 'VT', T.rw] : [T.glass, 'Ug (W/m²K)', T.thick, T.g, T.lt, T.rw]).map(function (x) {
+                      children: (qdUS() ? (/^EN/.test(String(c.language || 'EN').toUpperCase()) ? [T.glass, 'COG U-factor (Btu/h·ft²·°F)', T.thick, 'SHGC', 'VT', T.rw] : [T.glass, 'Ug (Btu/h·ft²·°F)', T.thick, T.g, T.lt, T.rw]) : [T.glass, 'Ug (W/m²K)', T.thick, T.g, T.lt, T.rw]).map(function (x) {
                         return n.jsx('th', { children: x }, x)
                       }),
                     }),
@@ -7074,7 +7074,7 @@
     ['Hareli Antrasit', 'Textured Anthracite', 'Anthrazit strukturiert', 'Anthracite texturé', 'Antraciet structuur', 'Antracite goffrato', 'Антрацит структурный', 'أنثراسايت محبب'],
     ['Hareli', 'Textured', 'Strukturiert', 'Texturé', 'Structuur', 'Goffrato', 'Структурный', 'محبب'],
     ['Antrasit', 'Anthracite', 'Anthrazit', 'Anthracite', 'Antraciet', 'Antracite', 'Антрацит', 'أنثراسايت'],
-    ['Altın Meşe', 'Golden Oak', 'Golden Oak', 'Chêne doré', 'Golden Oak', 'Rovere dorato', 'Золотой дуб', 'بلوط ذهبي'],
+    ['Altın Meşe', 'Golden Oak', 'Goldeiche', 'Chêne doré', 'Goudeiken', 'Rovere dorato', 'Золотой дуб', 'بلوط ذهبي'],
     ['Koyu Kahve', 'Dark Brown', 'Dunkelbraun', 'Brun foncé', 'Donkerbruin', 'Marrone scuro', 'Тёмно-коричневый', 'بني غامق'],
     ['Gümüş Gri', 'Silver Grey', 'Silbergrau', 'Gris argent', 'Zilvergrijs', 'Grigio argento', 'Серебристо-серый', 'رمادي فضي'],
     ['Beyaz', 'White', 'Weiß', 'Blanc', 'Wit', 'Bianco', 'Белый', 'أبيض'],
@@ -7425,6 +7425,345 @@
     'Amerika': ['EE. UU.', 'EUA'],
     'Kanada': ['Canadá', 'Canadá'],
   }
+  /* Q1 (kullanıcı 07.12: "dili değiştirdiğimde teklifteki her şey A'dan Z'ye çevrilsin … dışa door yazıyor"):
+     katalogda kalan Türkçe kısaltmalar, REHAU'nun Almanca makale adları ve İngilizce renk adları her dile.
+     Sütunlar: TR | EN | DE | FR | NL | IT | RU | AR | ES | PT. Bu satırlar I18N_TERMS'ün ÖNÜNE eklenir (aynı anahtarda bunlar geçerli).
+     Yalnız teklif yazısı değişir; fiyat / ölçü / kayıt değişmez. */
+  var I18N_FIX = [
+    ['Çift Kanat Fransız (HOK)', 'Double Sash French Casement (Mullion-Free)', 'Zweiflügelig mit Stulp (ohne Pfosten)', 'Deux vantaux à battement (sans meneau)', 'Dubbel stolpraam (zonder middenstijl)', 'Due ante con battuta (senza montante)', 'Двустворчатое штульповое (без импоста)', 'ضلفتان بدون قائم وسطي', 'Doble hoja con encuentro (sin parteluz)', 'Duas folhas com encontro (sem montante)'],
+    ['Hebeschiebe Kaldır-Sür', 'Lift & Slide', 'Hebeschiebe', 'Levant-coulissant', 'Hef-schuif', 'Alzante scorrevole', 'Подъёмно-раздвижная', 'رفع وانزلاق', 'Elevable corredera', 'Elevatória de correr'],
+    ['Volkswagen', 'Parallel Tilt & Slide (PSK)', 'Parallel-Schiebe-Kipp (PSK)', 'Oscillo-coulissant parallèle (PSK)', 'Parallel-schuif-kiep (PSK)', 'Scorrevole parallelo a ribalta (PSK)', 'Параллельно-сдвижная (PSK)', 'منزلق متوازٍ قلّاب (PSK)', 'Oscilo-paralela (PSK)', 'Oscilo-paralela (PSK)'],
+    ['Ks', 'KS', 'KS', 'KS', 'KS', 'KS', 'KS', 'KS', 'KS', 'KS'],
+    ['Ps', 'PS', 'PS', 'PS', 'PS', 'PS', 'PS', 'PS', 'PS', 'PS'],
+    // --- aksesuar (donanım) adları: kısaltmalar ifade olarak ---
+    ['Kilitsiz İç Tek Pnc. Kollu', 'without Lock, Single Inside Window Handle', 'ohne Schloss, einseitiger Fenstergriff innen', 'sans serrure, poignée de fenêtre intérieure seule', 'zonder slot, enkele raamkruk binnen', 'senza serratura, sola maniglia finestra interna', 'без замка, одна оконная ручка внутри', 'بدون قفل، مقبض نافذة داخلي واحد', 'sin cerradura, solo manilla de ventana interior', 'sem fechadura, só puxador de janela interior'],
+    ['Çift Knt. Hok Tek Ac. Dilli Klt. Brl. Kapı', 'Double Sash French Side-Hung Door with Latch Lock & Cylinder', 'Zweiflügelige Stulptür, Dreh, mit Fallenschloss & Zylinder', 'Porte deux vantaux à battement, battante, serrure à pêne demi-tour & cylindre', 'Dubbele stolpdeur, draaiend, met dagschoot & cilinder', 'Porta a due ante con battuta, battente, serratura a scrocco & cilindro', 'Двустворчатая штульповая дверь, поворотная, с защёлкой и цилиндром', 'باب ضلفتين بقائم التقاء، فتح جانبي، بقفل لساني وأسطوانة', 'Puerta de dos hojas con encuentro, practicable, cerradura de resbalón y cilindro', 'Porta de duas folhas com encontro, de batente, fechadura de trinco e cilindro'],
+    ['Çift Knt. Hok Tek Ac. Pnc. Kapı', 'Double Sash French Side-Hung Balcony Door', 'Zweiflügelige Stulp-Balkontür, Dreh', 'Porte-fenêtre deux vantaux à battement, battante', 'Dubbele stolp-balkondeur, draaiend', 'Portafinestra a due ante con battuta, battente', 'Двустворчатая штульповая балконная дверь, поворотная', 'باب شرفة ضلفتين بقائم التقاء، فتح جانبي', 'Balconera de dos hojas con encuentro, practicable', 'Porta de varanda de duas folhas com encontro, de batente'],
+    ['Çift Knt. Hok Çift Ac. Pnc. Kapı', 'Double Sash French Tilt & Turn Balcony Door', 'Zweiflügelige Stulp-Balkontür, Dreh-Kipp', 'Porte-fenêtre deux vantaux à battement, oscillo-battante', 'Dubbele stolp-balkondeur, draai-kiep', 'Portafinestra a due ante con battuta, anta-ribalta', 'Двустворчатая штульповая балконная дверь, поворотно-откидная', 'باب شرفة ضلفتين بقائم التقاء، فتح مزدوج', 'Balconera de dos hojas con encuentro, oscilobatiente', 'Porta de varanda de duas folhas com encontro, oscilobatente'],
+    ['Levye Kollu Yat Kilitleme', 'with Flush Bolt Lever, Horizontal Locking', 'mit Kantriegelhebel, horizontale Verriegelung', 'avec levier de verrou, verrouillage horizontal', 'met kantschuifhendel, horizontale vergrendeling', 'con leva catenaccio, chiusura orizzontale', 'с рычагом шпингалета, горизонтальное запирание', 'بذراع مزلاج، قفل أفقي', 'con palanca de pasador, cierre horizontal', 'com alavanca de ferrolho, fecho horizontal'],
+    ['Levye Kollu', 'with Flush Bolt Lever', 'mit Kantriegelhebel', 'avec levier de verrou', 'met kantschuifhendel', 'con leva catenaccio', 'с рычагом шпингалета', 'بذراع مزلاج', 'con palanca de pasador', 'com alavanca de ferrolho'],
+    ['Güv. Yat. Klt. Basit Menteşe', 'Security, Horizontal Locking, Basic Hinge', 'Sicherheit, horizontale Verriegelung, einfaches Band', 'sécurité, verrouillage horizontal, paumelle simple', 'veiligheid, horizontale vergrendeling, eenvoudig scharnier', 'sicurezza, chiusura orizzontale, cerniera semplice', 'противовзломная, горизонтальное запирание, простая петля', 'أمان، قفل أفقي، مفصلة بسيطة', 'seguridad, cierre horizontal, bisagra simple', 'segurança, fecho horizontal, dobradiça simples'],
+    ['Güv. Yat.Klt. Basit Menteşe', 'Security, Horizontal Locking, Basic Hinge', 'Sicherheit, horizontale Verriegelung, einfaches Band', 'sécurité, verrouillage horizontal, paumelle simple', 'veiligheid, horizontale vergrendeling, eenvoudig scharnier', 'sicurezza, chiusura orizzontale, cerniera semplice', 'противовзломная, горизонтальное запирание, простая петля', 'أمان، قفل أفقي، مفصلة بسيطة', 'seguridad, cierre horizontal, bisagra simple', 'segurança, fecho horizontal, dobradiça simples'],
+    ['Güv. Yat. Klt. Ca Menteşe', 'Security, Horizontal Locking, Tilt & Turn Hinge', 'Sicherheit, horizontale Verriegelung, Dreh-Kipp-Band', 'sécurité, verrouillage horizontal, paumelle oscillo-battante', 'veiligheid, horizontale vergrendeling, draai-kiepscharnier', 'sicurezza, chiusura orizzontale, cerniera anta-ribalta', 'противовзломная, горизонтальное запирание, поворотно-откидная петля', 'أمان، قفل أفقي، مفصلة فتح مزدوج', 'seguridad, cierre horizontal, bisagra oscilobatiente', 'segurança, fecho horizontal, dobradiça oscilobatente'],
+    ['Güv. Yat.Klt. Ca Menteşe', 'Security, Horizontal Locking, Tilt & Turn Hinge', 'Sicherheit, horizontale Verriegelung, Dreh-Kipp-Band', 'sécurité, verrouillage horizontal, paumelle oscillo-battante', 'veiligheid, horizontale vergrendeling, draai-kiepscharnier', 'sicurezza, chiusura orizzontale, cerniera anta-ribalta', 'противовзломная, горизонтальное запирание, поворотно-откидная петля', 'أمان، قفل أفقي، مفصلة فتح مزدوج', 'seguridad, cierre horizontal, bisagra oscilobatiente', 'segurança, fecho horizontal, dobradiça oscilobatente'],
+    ['Güv. Çift Açılım Menteşe', 'Security, Tilt & Turn Hinge', 'Sicherheit, Dreh-Kipp-Band', 'sécurité, paumelle oscillo-battante', 'veiligheid, draai-kiepscharnier', 'sicurezza, cerniera anta-ribalta', 'противовзломная, поворотно-откидная петля', 'أمان، مفصلة فتح مزدوج', 'seguridad, bisagra oscilobatiente', 'segurança, dobradiça oscilobatente'],
+    ['Güv. Basit Menteşe', 'Security, Basic Hinge', 'Sicherheit, einfaches Band', 'sécurité, paumelle simple', 'veiligheid, eenvoudig scharnier', 'sicurezza, cerniera semplice', 'противовзломная, простая петля', 'أمان، مفصلة بسيطة', 'seguridad, bisagra simple', 'segurança, dobradiça simples'],
+    ['Güv. Ca Menteşe', 'Security, Tilt & Turn Hinge', 'Sicherheit, Dreh-Kipp-Band', 'sécurité, paumelle oscillo-battante', 'veiligheid, draai-kiepscharnier', 'sicurezza, cerniera anta-ribalta', 'противовзломная, поворотно-откидная петля', 'أمان، مفصلة فتح مزدوج', 'seguridad, bisagra oscilobatiente', 'segurança, dobradiça oscilobatente'],
+    ['Ca Menteşe', 'Tilt & Turn Hinge', 'Dreh-Kipp-Band', 'Paumelle oscillo-battante', 'Draai-kiepscharnier', 'Cerniera anta-ribalta', 'Поворотно-откидная петля', 'مفصلة فتح مزدوج', 'Bisagra oscilobatiente', 'Dobradiça oscilobatente'],
+    ['Çift Aç. Menteşe', 'Tilt & Turn Hinge', 'Dreh-Kipp-Band', 'Paumelle oscillo-battante', 'Draai-kiepscharnier', 'Cerniera anta-ribalta', 'Поворотно-откидная петля', 'مفصلة فتح مزدوج', 'Bisagra oscilobatiente', 'Dobradiça oscilobatente'],
+    ['Yat. Klt.', 'Horizontal Locking', 'horizontale Verriegelung', 'verrouillage horizontal', 'horizontale vergrendeling', 'chiusura orizzontale', 'горизонтальное запирание', 'قفل أفقي', 'cierre horizontal', 'fecho horizontal'],
+    ['Yat.Klt.', 'Horizontal Locking', 'horizontale Verriegelung', 'verrouillage horizontal', 'horizontale vergrendeling', 'chiusura orizzontale', 'горизонтальное запирание', 'قفل أفقي', 'cierre horizontal', 'fecho horizontal'],
+    ['Yat Kilitleme', 'Horizontal Locking', 'horizontale Verriegelung', 'verrouillage horizontal', 'horizontale vergrendeling', 'chiusura orizzontale', 'горизонтальное запирание', 'قفل أفقي', 'cierre horizontal', 'fecho horizontal'],
+    ['Güv.', 'Security', 'Sicherheit', 'sécurité', 'veiligheid', 'sicurezza', 'противовзломная', 'أمان', 'seguridad', 'segurança'],
+    ['Dilli 3 Kancalı Kilitli İspanyoletli Barelli', '3-Hook Latch Lock, Espagnolette & Cylinder', '3-Haken-Fallenschloss, Treibstange & Zylinder', 'Serrure 3 crochets à pêne demi-tour, crémone & cylindre', '3-haaks dagschootslot, espagnolet & cilinder', 'Serratura a scrocco a 3 ganci, cremonese & cilindro', 'Замок с защёлкой и 3 крюками, кремон и цилиндр', 'قفل لساني بثلاث خطافات، إسبانيوليت وأسطوانة', 'Cerradura de resbalón de 3 ganchos, cremona y cilindro', 'Fechadura de trinco de 3 ganchos, cremona e cilindro'],
+    ['Dilli Kilitli İspanyoletli Barelli Kapı', 'Door with Latch Lock, Espagnolette & Cylinder', 'Tür mit Fallenschloss, Treibstange & Zylinder', 'Porte avec serrure à pêne demi-tour, crémone & cylindre', 'Deur met dagschootslot, espagnolet & cilinder', 'Porta con serratura a scrocco, cremonese & cilindro', 'Дверь с замком-защёлкой, кремоном и цилиндром', 'باب بقفل لساني وإسبانيوليت وأسطوانة', 'Puerta con cerradura de resbalón, cremona y cilindro', 'Porta com fechadura de trinco, cremona e cilindro'],
+    ['Dilli Kilitli İspanyoletli Barelli', 'Latch Lock, Espagnolette & Cylinder', 'Fallenschloss, Treibstange & Zylinder', 'Serrure à pêne demi-tour, crémone & cylindre', 'Dagschootslot, espagnolet & cilinder', 'Serratura a scrocco, cremonese & cilindro', 'Замок-защёлка, кремон и цилиндр', 'قفل لساني، إسبانيوليت وأسطوانة', 'Cerradura de resbalón, cremona y cilindro', 'Fechadura de trinco, cremona e cilindro'],
+    ['Dilli Kilitli Barelli Kapı', 'Door with Latch Lock & Cylinder', 'Tür mit Fallenschloss & Zylinder', 'Porte avec serrure à pêne demi-tour & cylindre', 'Deur met dagschootslot & cilinder', 'Porta con serratura a scrocco & cilindro', 'Дверь с замком-защёлкой и цилиндром', 'باب بقفل لساني وأسطوانة', 'Puerta con cerradura de resbalón y cilindro', 'Porta com fechadura de trinco e cilindro'],
+    ['Barelli Dış Kapı Kilit', 'Exterior Door Lock with Cylinder', 'Außentürschloss mit Zylinder', 'Serrure de porte extérieure avec cylindre', 'Buitendeurslot met cilinder', 'Serratura porta esterna con cilindro', 'Замок наружной двери с цилиндром', 'قفل باب خارجي بأسطوانة', 'Cerradura de puerta exterior con cilindro', 'Fechadura de porta exterior com cilindro'],
+    ['Wc Kilit Aksesuarı', 'WC Lock Hardware', 'WC-Schlossbeschlag', 'Quincaillerie serrure WC', 'Toiletslot-beslag', 'Ferramenta serratura WC', 'Фурнитура замка WC', 'إكسسوار قفل الحمام', 'Herraje de cerradura de WC', 'Ferragem de fechadura de WC'],
+    ['Bina Giriş 3 Kancalı Güvenlik Kilidi', 'Building Entrance 3-Hook Security Lock', '3-Haken-Sicherheitsschloss für Hauseingang', 'Serrure de sécurité 3 crochets pour entrée d’immeuble', '3-haaks veiligheidsslot voor gebouwingang', 'Serratura di sicurezza a 3 ganci per ingresso edificio', 'Охранный замок с 3 крюками для входа в здание', 'قفل أمان بثلاث خطافات لمدخل المبنى', 'Cerradura de seguridad de 3 ganchos para entrada de edificio', 'Fechadura de segurança de 3 ganchos para entrada de edifício'],
+    ['Pencere & Kapı Güvenlikli', 'Window & Door, Security Version', 'Fenster & Tür, Sicherheitsausführung', 'Fenêtre & porte, version sécurité', 'Raam & deur, veiligheidsuitvoering', 'Finestra e porta, versione sicurezza', 'Окно и дверь, противовзломное исполнение', 'نافذة وباب، نسخة أمان', 'Ventana y puerta, versión de seguridad', 'Janela e porta, versão de segurança'],
+    ['Güvenlikli', 'Security', 'Sicherheit', 'Sécurité', 'Veiligheid', 'Sicurezza', 'Противовзломное', 'أمان', 'Seguridad', 'Segurança'],
+    ['Pencere Ve Kapı', 'Window and Door', 'Fenster und Tür', 'Fenêtre et porte', 'Raam en deur', 'Finestra e porta', 'Окно и дверь', 'نافذة وباب', 'Ventana y puerta', 'Janela e porta'],
+    ['Yarı Otomatik', 'Semi-Automatic', 'Halbautomatisch', 'Semi-automatique', 'Halfautomatisch', 'Semiautomatico', 'Полуавтоматический', 'نصف أوتوماتيكي', 'Semiautomático', 'Semiautomático'],
+    ['Tam Otomatik', 'Fully Automatic', 'Vollautomatisch', 'Entièrement automatique', 'Volautomatisch', 'Completamente automatico', 'Полностью автоматический', 'أوتوماتيكي بالكامل', 'Totalmente automático', 'Totalmente automático'],
+    ['Gece Havalandırmalı', 'with Night Ventilation', 'mit Nachtlüftung', 'avec ventilation nocturne', 'met nachtventilatie', 'con ventilazione notturna', 'с ночным проветриванием', 'بتهوية ليلية', 'con ventilación nocturna', 'com ventilação noturna'],
+    ['Çift Açılım Devirmeli', 'Tilt & Slide', 'Kipp-Schiebe', 'Oscillo-coulissant', 'Kiep-schuif', 'Ribalta-scorrevole', 'Откидно-сдвижная', 'قلب وانزلاق', 'Oscilo-paralela', 'Oscilo-paralela'],
+    ['Rehau Orjinal', 'Genuine REHAU', 'REHAU Original', 'REHAU d’origine', 'Origineel REHAU', 'REHAU originale', 'Оригинальная REHAU', 'REHAU أصلي', 'REHAU original', 'REHAU original'],
+    ['Wc', 'WC', 'WC', 'WC', 'WC', 'WC', 'WC', 'WC', 'WC', 'WC'],
+    ['Kg', 'kg', 'kg', 'kg', 'kg', 'kg', 'kg', 'kg', 'kg', 'kg'],
+    ['Dilli', 'Latch', 'Fallen-', 'à pêne demi-tour', 'dagschoot', 'a scrocco', 'с защёлкой', 'لساني', 'de resbalón', 'de trinco'],
+    ['Barelli', 'with Cylinder', 'mit Zylinder', 'avec cylindre', 'met cilinder', 'con cilindro', 'с цилиндром', 'بأسطوانة', 'con cilindro', 'com cilindro'],
+    ['Kancalı', 'Hook', 'Haken', 'crochets', 'haaks', 'ganci', 'крюков', 'خطافات', 'ganchos', 'ganchos'],
+    ['Hok', 'French', 'Stulp', 'à battement', 'stolp', 'con battuta', 'штульповая', 'بقائم التقاء', 'con encuentro', 'com encontro'],
+    // --- REHAU Almanca makale adları ---
+    ['Altbau-Blendrahmen', 'Renovation Frame', 'Altbau-Blendrahmen', 'Dormant rénovation', 'Renovatiekozijn', 'Telaio da ristrutturazione', 'Рама для реновации', 'إطار ترميم', 'Marco de renovación', 'Aro de renovação'],
+    ['Altbaublendrahmen', 'Renovation Frame', 'Altbaublendrahmen', 'Dormant rénovation', 'Renovatiekozijn', 'Telaio da ristrutturazione', 'Рама для реновации', 'إطار ترميم', 'Marco de renovación', 'Aro de renovação'],
+    ['Blendrahmen', 'Frame', 'Blendrahmen', 'Dormant', 'Kozijn', 'Telaio', 'Рама', 'إطار', 'Marco', 'Aro'],
+    ['Haustürflügel', 'Entrance Door Sash', 'Haustürflügel', 'Ouvrant de porte d’entrée', 'Voordeurvleugel', 'Anta porta d’ingresso', 'Створка входной двери', 'ضلفة باب المدخل', 'Hoja de puerta de entrada', 'Folha de porta de entrada'],
+    ['Haustür', 'Entrance Door', 'Haustür', 'Porte d’entrée', 'Voordeur', 'Porta d’ingresso', 'Входная дверь', 'باب المدخل', 'Puerta de entrada', 'Porta de entrada'],
+    ['Flügelüberdeckend', 'Sash-Covering', 'flügelüberdeckend', 'recouvrant l’ouvrant', 'vleugeloverdekkend', 'copri-anta', 'перекрывающий створку', 'يغطي الضلفة', 'que cubre la hoja', 'que cobre a folha'],
+    ['Flügel', 'Sash', 'Flügel', 'Ouvrant', 'Vleugel', 'Anta', 'Створка', 'ضلفة', 'Hoja', 'Folha'],
+    ['Statik-Blindpfosten', 'Structural False Mullion', 'Statik-Blindpfosten', 'Faux meneau structurel', 'Statische blinde stijl', 'Falso montante strutturale', 'Статический ложный импост', 'قائم وهمي إنشائي', 'Falso montante estructural', 'Falso montante estrutural'],
+    ['Blindpfosten', 'False Mullion', 'Blindpfosten', 'Faux meneau', 'Blinde stijl', 'Falso montante', 'Ложный импост', 'قائم وهمي', 'Falso montante', 'Falso montante'],
+    ['Blindpf.', 'False Mullion', 'Blindpfosten', 'Faux meneau', 'Blinde stijl', 'Falso montante', 'Ложный импост', 'قائم وهمي', 'Falso montante', 'Falso montante'],
+    ['Pfosten', 'Mullion', 'Pfosten', 'Meneau', 'Tussenstijl', 'Montante', 'Импост', 'قائم أوسط', 'Montante', 'Montante'],
+    ['Stulpprofil', 'Double Sash Meeting Profile', 'Stulpprofil', 'Profilé de battement', 'Middenstijlprofiel', 'Profilo di battuta', 'Штульповый профиль', 'بروفيل التقاء الضلفتين', 'Perfil de encuentro', 'Perfil de encontro'],
+    ['Stulpleiste', 'Meeting Strip', 'Stulpleiste', 'Couvre-joint de battement', 'Middenstijllijst', 'Coprifilo di battuta', 'Штульповая планка', 'شريط الالتقاء', 'Tapajuntas de encuentro', 'Mata-junta de encontro'],
+    ['Stulp', 'Meeting Stile', 'Stulp', 'Battement', 'Middenstijl', 'Battuta', 'Штульп', 'قائم الالتقاء', 'Encuentro', 'Encontro'],
+    ['Mittelschluss', 'Center Interlock', 'Mittelschluss', 'Montant central', 'Middensluiting', 'Montante centrale', 'Средний замыкающий профиль', 'قطاع الإغلاق الأوسط', 'Encuentro central', 'Encontro central'],
+    ['Zargenleiste', 'Frame Cover Strip', 'Zargenleiste', 'Couvre-joint de dormant', 'Kozijnafdeklijst', 'Coprifilo telaio', 'Накладка рамы', 'حلية الإطار', 'Tapajuntas del marco', 'Mata-junta do aro'],
+    ['Zarge', 'Frame', 'Zarge', 'Dormant', 'Kozijn', 'Telaio', 'Рама', 'إطار', 'Marco', 'Aro'],
+    ['Abdeckprofil', 'Cover Profile', 'Abdeckprofil', 'Profilé de recouvrement', 'Afdekprofiel', 'Profilo di copertura', 'Накладной профиль', 'بروفيل تغطية', 'Perfil tapajuntas', 'Perfil de cobertura'],
+    ['Anschlagleiste', 'Stop Strip', 'Anschlagleiste', 'Battée', 'Aanslaglat', 'Listello di battuta', 'Упорная планка', 'شريط الإيقاف', 'Listón de tope', 'Batente'],
+    ['Sprosse', 'Mullion Bar', 'Sprosse', 'Traverse', 'Roede', 'Traverso', 'Горбылёк', 'عارضة', 'Travesaño', 'Travessa'],
+    ['Deckleiste', 'Cover Strip', 'Deckleiste', 'Couvre-joint', 'Afdeklijst', 'Coprifilo', 'Нащельник', 'حلية تغطية', 'Tapajuntas', 'Mata-junta'],
+    ['Sohlbank', 'Sill Profile', 'Sohlbank', 'Appui', 'Onderdorpel', 'Davanzale', 'Подоконный профиль', 'عتبة الشباك', 'Vierteaguas', 'Peitoril'],
+    ['Fensterbank Denizlik Profili', 'Window Sill Profile', 'Fensterbankprofil', 'Profilé d’appui de fenêtre', 'Vensterbankprofiel', 'Profilo davanzale', 'Профиль подоконника', 'بروفيل عتبة النافذة', 'Perfil de alféizar', 'Perfil de peitoril'],
+    ['Fensterbank', 'Window Sill', 'Fensterbank', 'Appui de fenêtre', 'Vensterbank', 'Davanzale', 'Подоконник', 'عتبة النافذة', 'Alféizar', 'Peitoril'],
+    ['Dehnstoß Genleşme Profili', 'Expansion Joint Profile', 'Dehnstoßprofil', 'Profilé de joint de dilatation', 'Dilatatieprofiel', 'Profilo giunto di dilatazione', 'Профиль деформационного шва', 'بروفيل فاصل التمدد', 'Perfil de junta de dilatación', 'Perfil de junta de dilatação'],
+    ['Dehnstoß Genleşme', 'Expansion Joint', 'Dehnstoß', 'Joint de dilatation', 'Dilatatievoeg', 'Giunto di dilatazione', 'Деформационный шов', 'فاصل تمدد', 'Junta de dilatación', 'Junta de dilatação'],
+    ['Dehnstoßlisene', 'Expansion Joint Strip', 'Dehnstoßlisene', 'Couvre-joint de dilatation', 'Dilatatielijst', 'Coprigiunto di dilatazione', 'Планка деформационного шва', 'شريط فاصل التمدد', 'Tapajuntas de dilatación', 'Mata-junta de dilatação'],
+    ['Dehnstoß', 'Expansion Joint', 'Dehnstoß', 'Joint de dilatation', 'Dilatatievoeg', 'Giunto di dilatazione', 'Деформационный шов', 'فاصل تمدد', 'Junta de dilatación', 'Junta de dilatação'],
+    ['Glasleiste', 'Glazing Bead', 'Glasleiste', 'Parclose', 'Glaslat', 'Fermavetro', 'Штапик', 'حلية الزجاج', 'Junquillo', 'Bite'],
+    ['Flächenbündig', 'Flush', 'Flächenbündig', 'Affleurant', 'Vlak', 'Complanare', 'Вровень', 'مستوي', 'Enrasado', 'Nivelado'],
+    ['Fläbü', 'Flush', 'Flächenbündig', 'Affleurant', 'Vlak', 'Complanare', 'Вровень', 'مستوي', 'Enrasado', 'Nivelado'],
+    ['fläbü', 'Flush', 'flächenbündig', 'affleurant', 'vlak', 'complanare', 'вровень', 'مستوي', 'enrasado', 'nivelado'],
+    ['Falzluft', 'Rebate Clearance', 'Falzluft', 'Jeu de feuillure', 'Sponningspeling', 'Gioco di battuta', 'Фальцевый зазор', 'خلوص الكنف', 'Holgura de galce', 'Folga de rebaixo'],
+    ['Thermoprofil', 'Thermal Profile', 'Thermoprofil', 'Profilé thermique', 'Thermoprofiel', 'Profilo termico', 'Термопрофиль', 'بروفيل حراري', 'Perfil térmico', 'Perfil térmico'],
+    ['Alu-Vorsatzschale', 'Aluminum Cladding', 'Alu-Vorsatzschale', 'Capotage alu', 'Alu-voorzetschaal', 'Rivestimento in alluminio', 'Алюминиевая накладка', 'كسوة ألومنيوم', 'Revestimiento de aluminio', 'Revestimento de alumínio'],
+    ['Vorsatzschale', 'Cladding', 'Vorsatzschale', 'Capotage', 'Voorzetschaal', 'Rivestimento', 'Накладка', 'كسوة', 'Revestimiento', 'Revestimento'],
+    ['Systempass', 'System Passport', 'Systempass', 'Passeport système', 'Systeempas', 'Passaporto di sistema', 'Системный паспорт', 'جواز النظام', 'Pasaporte de sistema', 'Passaporte do sistema'],
+    ['Dornmaß', 'Backset', 'Dornmaß', 'Entraxe', 'Doornmaat', 'Entrata', 'Вылет', 'مسافة المحور', 'Entrada', 'Entrada'],
+    ['Euro-Nut', 'Euro Groove', 'Euro-Nut', 'Rainure européenne', 'Euro-groef', 'Cava europea', 'Европаз', 'مجرى يورو', 'Ranura europea', 'Ranhura europeia'],
+    ['m.D.', 'with Gasket', 'm.D.', 'avec joint', 'met dichting', 'con guarnizione', 'с уплотнителем', 'مع جوان', 'con junta', 'com vedante'],
+    ['Bodenschwelle', 'Floor Threshold', 'Bodenschwelle', 'Seuil au sol', 'Vloerdorpel', 'Soglia a pavimento', 'Напольный порог', 'عتبة أرضية', 'Umbral de suelo', 'Soleira de pavimento'],
+    ['Hebeschiebe', 'Lift & Slide', 'Hebeschiebe', 'Levant-coulissant', 'Hef-schuif', 'Alzante scorrevole', 'Подъёмно-раздвижная', 'رفع وانزلاق', 'Elevable corredera', 'Elevatória de correr'],
+    ['Altbau', 'Renovation', 'Altbau', 'Rénovation', 'Renovatie', 'Ristrutturazione', 'Реновация', 'ترميم', 'Renovación', 'Renovação'],
+    ['Made in Germany', 'Made in Germany', 'Made in Germany', 'Fabriqué en Allemagne', 'Gemaakt in Duitsland', 'Prodotto in Germania', 'Сделано в Германии', 'صنع في ألمانيا', 'Fabricado en Alemania', 'Fabricado na Alemanha'],
+    ['Passive House Certified', 'Passive House Certified', 'Passivhaus-zertifiziert', 'Certifié maison passive', 'Passiefhuis-gecertificeerd', 'Certificato casa passiva', 'Сертификат пассивного дома', 'معتمد للمنازل السلبية', 'Certificado Passivhaus', 'Certificado Passivhaus'],
+    ['Passive House', 'Passive House', 'Passivhaus', 'Maison passive', 'Passiefhuis', 'Casa passiva', 'Пассивный дом', 'منزل سلبي', 'Casa pasiva', 'Casa passiva'],
+    ['Ø500 Testere', 'Ø500 Saw Blade', 'Ø500 Sägeblatt', 'Lame de scie Ø500', 'Zaagblad Ø500', 'Lama Ø500', 'Пильный диск Ø500', 'شفرة منشار Ø500', 'Hoja de sierra Ø500', 'Lâmina de serra Ø500'],
+    ['Ultra-İnce', 'Ultra-Slim', 'Ultra-schmal', 'Ultra-fin', 'Ultra-smal', 'Ultra-sottile', 'Ультраузкий', 'فائق النحافة', 'Ultraestrecho', 'Ultraestreito'],
+    ['Çıtasız Camlama', 'Beadless Glazing', 'Verglasung ohne Glasleiste', 'Vitrage sans parclose', 'Beglazing zonder glaslat', 'Vetratura senza fermavetro', 'Остекление без штапика', 'تزجيج بدون حلية', 'Acristalamiento sin junquillo', 'Envidraçado sem bite'],
+    ['Camlama', 'Glazing', 'Verglasung', 'Vitrage', 'Beglazing', 'Vetratura', 'Остекление', 'تزجيج', 'Acristalamiento', 'Envidraçado'],
+    ['Folyo', 'Foil', 'Folie', 'Film', 'Folie', 'Pellicola', 'Плёнка', 'غشاء', 'Lámina', 'Película'],
+    ['YALNIZCA', 'ONLY', 'NUR', 'UNIQUEMENT', 'ALLEEN', 'SOLO', 'ТОЛЬКО', 'فقط', 'SOLO', 'APENAS'],
+    ['Yalnızca', 'Only', 'Nur', 'Uniquement', 'Alleen', 'Solo', 'Только', 'فقط', 'Solo', 'Apenas'],
+    ['Ultra-Slim', 'Ultra-Slim', 'Ultra-schmal', 'Ultra-fin', 'Ultra-smal', 'Ultra-sottile', 'Ультраузкий', 'فائق النحافة', 'Ultraestrecho', 'Ultraestreito'],
+    // --- seri / teknik bilgi ---
+    ['Kıl Fitil İzolasyonlu', 'Brush-Seal Insulated', 'mit Bürstendichtung isoliertes', 'isolé par joint brosse', 'met borstelafdichting geïsoleerd', 'isolato con guarnizione a spazzolino', 'с щёточным уплотнением', 'معزول بجوان فرشاة', 'aislado con burlete de cepillo', 'isolado com vedante de escova'],
+    ['Kıl Fitilli', 'with Brush Seal', 'mit Bürstendichtung', 'avec joint brosse', 'met borstelafdichting', 'con guarnizione a spazzolino', 'со щёточным уплотнителем', 'بجوان فرشاة', 'con burlete de cepillo', 'com vedante de escova'],
+    ['Kıl Fitil', 'Brush Seal', 'Bürstendichtung', 'Joint brosse', 'Borstelafdichting', 'Guarnizione a spazzolino', 'Щёточный уплотнитель', 'جوان فرشاة', 'Burlete de cepillo', 'Vedante de escova'],
+    ['Contalı Maksimum Sızdırmazlık', 'Gasketed, Maximum Airtightness', 'Mit Dichtung, maximale Dichtheit', 'Avec joints, étanchéité maximale', 'Met dichting, maximale dichtheid', 'Con guarnizioni, tenuta massima', 'С уплотнителем, максимальная герметичность', 'بجوانات، أقصى إحكام', 'Con juntas, estanqueidad máxima', 'Com vedantes, estanquidade máxima'],
+    ['Mikro Havalandırmalı', 'Micro-Ventilated', 'mit Mikrolüftung', 'à micro-ventilation', 'met microventilatie', 'con microventilazione', 'с микропроветриванием', 'بتهوية دقيقة', 'con microventilación', 'com microventilação'],
+    ['Mikro Havalandırma', 'Micro-Ventilation', 'Mikrolüftung', 'Micro-ventilation', 'Microventilatie', 'Microventilazione', 'Микропроветривание', 'تهوية دقيقة', 'Microventilación', 'Microventilação'],
+    ['Mikro', 'Micro', 'Mikro', 'Micro', 'Micro', 'Micro', 'Микро', 'دقيق', 'Micro', 'Micro'],
+    ['Isı Bariyerli', 'Thermal Break', 'Thermisch getrennt', 'À rupture thermique', 'Thermisch onderbroken', 'A taglio termico', 'С терморазрывом', 'بعازل حراري', 'Con rotura de puente térmico', 'Com corte térmico'],
+    ['Bariyerli', 'with Thermal Break', 'thermisch getrennt', 'à rupture thermique', 'thermisch onderbroken', 'a taglio termico', 'с терморазрывом', 'بعازل حراري', 'con rotura de puente térmico', 'com corte térmico'],
+    ['Oval Tasarım', 'Oval Design', 'Ovales Design', 'Design ovale', 'Ovaal ontwerp', 'Design ovale', 'Овальный дизайн', 'تصميم بيضاوي', 'Diseño ovalado', 'Design oval'],
+    ['Tasarım', 'Design', 'Design', 'Design', 'Ontwerp', 'Design', 'Дизайн', 'تصميم', 'Diseño', 'Design'],
+    ['Yüzey', 'Surface', 'Oberfläche', 'Surface', 'Oppervlak', 'Superficie', 'Поверхность', 'سطح', 'Superficie', 'Superfície'],
+    ['Çarpma Conta', 'Stop Gasket', 'Anschlagdichtung', 'Joint de frappe', 'Aanslagdichting', 'Guarnizione di battuta', 'Притворный уплотнитель', 'جوان الإيقاف', 'Junta de tope', 'Vedante de batente'],
+    ['Çarpma', 'Stop', 'Anschlag', 'Frappe', 'Aanslag', 'Battuta', 'Притвор', 'إيقاف', 'Tope', 'Batente'],
+    ['Bindirme', 'Overlap', 'Überschlag', 'Recouvrement', 'Overslag', 'Sormonto', 'Нахлёст', 'تراكب', 'Solape', 'Sobreposição'],
+    ['Aksesuar Ekseni', 'Hardware Axis', 'Beschlagachse', 'Axe de quincaillerie', 'Beslagas', 'Asse ferramenta', 'Ось фурнитуры', 'محور الإكسسوار', 'Eje de herraje', 'Eixo de ferragem'],
+    ['Kilit Aralığı', 'Locking Point Spacing', 'Verriegelungsabstand', 'Entraxe de verrouillage', 'Sluitpuntafstand', 'Interasse di chiusura', 'Шаг запирания', 'مسافة نقاط القفل', 'Distancia entre cierres', 'Distância entre fechos'],
+    ['Hollanda İhracat Blok Sistemi', 'Dutch Export Block System', 'Niederländisches Export-Blocksystem', 'Système bloc export néerlandais', 'Nederlands export-bloksysteem', 'Sistema a blocco olandese per export', 'Голландская экспортная блочная система', 'نظام الكتلة الهولندي للتصدير', 'Sistema de bloque holandés de exportación', 'Sistema de bloco holandês de exportação'],
+    ['Hollanda Blok Kasa', 'Dutch Block Frame', 'Niederländischer Blockrahmen', 'Dormant bloc néerlandais', 'Nederlands blokkozijn', 'Telaio a blocco olandese', 'Голландская блочная рама', 'إطار كتلة هولندي', 'Marco de bloque holandés', 'Aro de bloco holandês'],
+    ['İhracat', 'Export', 'Export', 'Export', 'Export', 'Export', 'Экспорт', 'تصدير', 'Exportación', 'Exportação'],
+    ['Blok', 'Block', 'Block', 'Bloc', 'Blok', 'Blocco', 'Блок', 'كتلة', 'Bloque', 'Bloco'],
+    ['blok kasa', 'block frame', 'Blockrahmen', 'dormant bloc', 'blokkozijn', 'telaio a blocco', 'блочная рама', 'إطار كتلة', 'marco de bloque', 'aro de bloco'],
+    ['Pah', 'Chamfer', 'Fase', 'Chanfrein', 'Afschuining', 'Smusso', 'Фаска', 'شطف', 'Chaflán', 'Chanfro'],
+    ['Üst Merkezleme', 'Top Centering', 'Obere Zentrierung', 'Centrage supérieur', 'Bovencentrering', 'Centraggio superiore', 'Верхнее центрирование', 'توسيط علوي', 'Centrado superior', 'Centragem superior'],
+    ['Merkezleme', 'Centering', 'Zentrierung', 'Centrage', 'Centrering', 'Centraggio', 'Центрирование', 'توسيط', 'Centrado', 'Centragem'],
+    ['Kesim', 'Cutting', 'Zuschnitt', 'Débit', 'Zaagmaat', 'Taglio', 'Раскрой', 'القص', 'Corte', 'Corte'],
+    ['Kapama Profili', 'Closing Profile', 'Abschlussprofil', 'Profilé de fermeture', 'Afsluitprofiel', 'Profilo di chiusura', 'Закрывающий профиль', 'بروفيل إغلاق', 'Perfil de cierre', 'Perfil de fecho'],
+    ['Kapama', 'Closing', 'Abschluss', 'Fermeture', 'Afsluiting', 'Chiusura', 'Закрывающий', 'إغلاق', 'Cierre', 'Fecho'],
+    ['Kaplama', 'Cladding', 'Verkleidung', 'Habillage', 'Bekleding', 'Rivestimento', 'Облицовка', 'كسوة', 'Revestimiento', 'Revestimento'],
+    ['Bağ Profili', 'Coupling Profile', 'Kopplungsprofil', 'Profilé de couplage', 'Koppelprofiel', 'Profilo di accoppiamento', 'Соединительный профиль', 'بروفيل الوصل', 'Perfil de acoplamiento', 'Perfil de acoplamento'],
+    ['Bağ Rayı', 'Coupling Rail', 'Kopplungsschiene', 'Rail de couplage', 'Koppelrail', 'Guida di accoppiamento', 'Соединительная шина', 'سكة الوصل', 'Carril de acoplamiento', 'Calha de acoplamento'],
+    ['Bağ', 'Coupling', 'Kopplung', 'Couplage', 'Koppeling', 'Accoppiamento', 'Соединение', 'وصلة', 'Acoplamiento', 'Acoplamento'],
+    ['Köşe Dönüş Profili', 'Corner Profile', 'Eckprofil', 'Profilé d’angle', 'Hoekprofiel', 'Profilo angolare', 'Угловой профиль', 'بروفيل زاوية', 'Perfil de esquina', 'Perfil de canto'],
+    ['köşe takozlu', 'with corner blocks', 'mit Eckverbindern', 'avec équerres d’angle', 'met hoekverbinders', 'con squadrette angolari', 'с угловыми вставками', 'بزوايا تثبيت', 'con escuadras de esquina', 'com esquadros de canto'],
+    ['Damlalık', 'Drip', 'Wetterschenkel', 'Rejet d’eau', 'Waterslag', 'Gocciolatoio', 'Отлив', 'مقطر', 'Vierteaguas', 'Pingadeira'],
+    ['Adaptör', 'Adapter', 'Adapter', 'Adaptateur', 'Adapter', 'Adattatore', 'Адаптер', 'محول', 'Adaptador', 'Adaptador'],
+    ['Seri', 'Series', 'Serie', 'Série', 'Serie', 'Serie', 'Серия', 'سلسلة', 'Serie', 'Série'],
+    ['Ara Profili', 'Intermediate Profile', 'Zwischenprofil', 'Profilé intermédiaire', 'Tussenprofiel', 'Profilo intermedio', 'Промежуточный профиль', 'بروفيل وسطي', 'Perfil intermedio', 'Perfil intermédio'],
+    ['Ara Profil', 'Intermediate Profile', 'Zwischenprofil', 'Profilé intermédiaire', 'Tussenprofiel', 'Profilo intermedio', 'Промежуточный профиль', 'بروفيل وسطي', 'Perfil intermedio', 'Perfil intermédio'],
+    ['Ara', 'Intermediate', 'Zwischen-', 'Intermédiaire', 'Tussen-', 'Intermedio', 'Промежуточный', 'وسطي', 'Intermedio', 'Intermédio'],
+    ['Termal Alüminyum Düşük Eşik', 'Thermally Broken Aluminum Low Threshold', 'Thermisch getrennte flache Aluminiumschwelle', 'Seuil bas en aluminium à rupture thermique', 'Thermisch onderbroken lage aluminium dorpel', 'Soglia ribassata in alluminio a taglio termico', 'Низкий алюминиевый порог с терморазрывом', 'عتبة ألومنيوم منخفضة بعازل حراري', 'Umbral bajo de aluminio con rotura de puente térmico', 'Soleira baixa em alumínio com corte térmico'],
+    ['Alüminyum Düşük Eşik', 'Aluminum Low Threshold', 'Flache Aluminiumschwelle', 'Seuil bas en aluminium', 'Lage aluminium dorpel', 'Soglia ribassata in alluminio', 'Низкий алюминиевый порог', 'عتبة ألومنيوم منخفضة', 'Umbral bajo de aluminio', 'Soleira baixa em alumínio'],
+    ['Alçak Termal Eşik', 'Thermally Broken Low Threshold', 'Thermisch getrennte flache Schwelle', 'Seuil bas à rupture thermique', 'Thermisch onderbroken lage dorpel', 'Soglia ribassata a taglio termico', 'Низкий порог с терморазрывом', 'عتبة منخفضة بعازل حراري', 'Umbral bajo con rotura de puente térmico', 'Soleira baixa com corte térmico'],
+    ['Termal', 'Thermal', 'Thermisch', 'Thermique', 'Thermisch', 'Termico', 'Термо', 'حراري', 'Térmico', 'Térmico'],
+    ['Alçak', 'Low', 'Niedrig', 'Bas', 'Laag', 'Basso', 'Низкий', 'منخفض', 'Bajo', 'Baixo'],
+    ['Sınıf', 'Class', 'Klasse', 'Classe', 'Klasse', 'Classe', 'Класс', 'فئة', 'Clase', 'Classe'],
+    ['Class', 'Class', 'Klasse', 'Classe', 'Klasse', 'Classe', 'Класс', 'فئة', 'Clase', 'Classe'],
+    ['Korozyon', 'Corrosion', 'Korrosion', 'Corrosion', 'Corrosie', 'Corrosione', 'Коррозия', 'التآكل', 'Corrosión', 'Corrosão'],
+    ['6 yön ayar', '6-way adjustment', '6-fach verstellbar', 'réglage 6 directions', '6-voudig verstelbaar', 'regolazione in 6 direzioni', 'регулировка в 6 направлениях', 'ضبط في 6 اتجاهات', 'ajuste en 6 direcciones', 'ajuste em 6 direções'],
+    ['Açılım', 'Opening', 'Öffnung', 'Ouverture', 'Opening', 'Apertura', 'Открывание', 'فتح', 'Apertura', 'Abertura'],
+    ['dışa açılım', 'outward opening', 'nach außen öffnend', 'ouverture extérieure', 'naar buiten draaiend', 'apertura esterna', 'открывание наружу', 'فتح للخارج', 'apertura exterior', 'abertura exterior'],
+    ['Dışa Kapı', 'Outward-Opening Door', 'Nach außen öffnende Tür', 'Porte ouvrant vers l’extérieur', 'Naar buiten draaiende deur', 'Porta con apertura esterna', 'Дверь, открывающаяся наружу', 'باب يفتح للخارج', 'Puerta de apertura exterior', 'Porta de abertura exterior'],
+    ['Dışa', 'Outward', 'Nach außen', 'Vers l’extérieur', 'Naar buiten', 'Verso l’esterno', 'Наружу', 'للخارج', 'Hacia fuera', 'Para fora'],
+    ['İçe', 'Inward', 'Nach innen', 'Vers l’intérieur', 'Naar binnen', 'Verso l’interno', 'Внутрь', 'للداخل', 'Hacia dentro', 'Para dentro'],
+    ['Ana Kapı', 'Main Door', 'Haupttür', 'Porte principale', 'Hoofddeur', 'Porta principale', 'Главная дверь', 'الباب الرئيسي', 'Puerta principal', 'Porta principal'],
+    ['Uyumlu', 'Compatible', 'kompatibel', 'compatible', 'compatibel', 'compatibile', 'совместимый', 'متوافق', 'compatible', 'compatível'],
+    ['standart boy', 'standard length', 'Standardlänge', 'longueur standard', 'standaardlengte', 'lunghezza standard', 'стандартная длина', 'طول قياسي', 'longitud estándar', 'comprimento padrão'],
+    ['boy', 'length', 'Länge', 'longueur', 'lengte', 'lunghezza', 'длина', 'طول', 'longitud', 'comprimento'],
+    ['Kemerli', 'Arched', 'Bogen', 'Cintré', 'Boog', 'Ad arco', 'Арочный', 'مقوس', 'En arco', 'Em arco'],
+    ['Kemer', 'Arch', 'Bogen', 'Cintre', 'Boog', 'Arco', 'Арка', 'قوس', 'Arco', 'Arco'],
+    ['Açılı', 'Angled', 'Schräg', 'Biais', 'Schuin', 'Inclinato', 'Угловой', 'مائل', 'Inclinado', 'Inclinado'],
+    ['derinlik', 'depth', 'Tiefe', 'profondeur', 'diepte', 'profondità', 'глубина', 'عمق', 'profundidad', 'profundidade'],
+    ['alt sac zorunlu', 'bottom steel reinforcement required', 'unten Stahlarmierung erforderlich', 'renfort acier inférieur obligatoire', 'stalen onderversterking verplicht', 'rinforzo in acciaio inferiore obbligatorio', 'обязательно нижнее стальное армирование', 'تقوية فولاذية سفلية إلزامية', 'refuerzo de acero inferior obligatorio', 'reforço de aço inferior obrigatório'],
+    ['tırnak kuralı', 'clip rule', 'Laschenregel', 'règle des pattes', 'lipregel', 'regola delle linguette', 'правило лепестков', 'قاعدة المشابك', 'regla de pestañas', 'regra das patilhas'],
+    ['sac serisi', 'steel series', 'Stahl-Serie', 'série acier', 'staalserie', 'serie acciaio', 'серия армирования', 'سلسلة الفولاذ', 'serie de acero', 'série de aço'],
+    ['sacsız', 'without steel', 'ohne Stahl', 'sans acier', 'zonder staal', 'senza acciaio', 'без армирования', 'بدون فولاذ', 'sin acero', 'sem aço'],
+    ['Saclı', 'With steel', 'Mit Stahl', 'Avec acier', 'Met staal', 'Con acciaio', 'С армированием', 'بالفولاذ', 'Con acero', 'Com aço'],
+    ['sac', 'steel', 'Stahl', 'acier', 'staal', 'acciaio', 'армирование', 'فولاذ', 'acero', 'aço'],
+    ['kasa', 'frame', 'Rahmen', 'dormant', 'kozijn', 'telaio', 'рама', 'إطار', 'marco', 'aro'],
+    ['için', 'for', 'für', 'pour', 'voor', 'per', 'для', 'لـ', 'para', 'para'],
+    ['Max', 'Max.', 'Max.', 'Max.', 'Max.', 'Max.', 'Макс.', 'حد أقصى', 'Máx.', 'Máx.'],
+    ['max', 'max.', 'max.', 'max.', 'max.', 'max.', 'макс.', 'حد أقصى', 'máx.', 'máx.'],
+    ['maks.', 'max.', 'max.', 'max.', 'max.', 'max.', 'макс.', 'حد أقصى', 'máx.', 'máx.'],
+    ['Min.', 'Min.', 'Min.', 'Min.', 'Min.', 'Min.', 'Мин.', 'حد أدنى', 'Mín.', 'Mín.'],
+    ['min.', 'min.', 'min.', 'min.', 'min.', 'min.', 'мин.', 'حد أدنى', 'mín.', 'mín.'],
+    ['Nr.', 'No.', 'Nr.', 'N°', 'Nr.', 'N.', '№', 'رقم', 'N.º', 'N.º'],
+    ['Tek Tip', 'Single Type', 'Einheitstyp', 'Type unique', 'Eén type', 'Tipo unico', 'Единый тип', 'نوع واحد', 'Tipo único', 'Tipo único'],
+    ['Tip', 'Type', 'Typ', 'Type', 'Type', 'Tipo', 'Тип', 'نوع', 'Tipo', 'Tipo'],
+    ['Tek', 'Single', 'Einzel', 'Simple', 'Enkel', 'Singolo', 'Одинарный', 'مفرد', 'Simple', 'Simples'],
+    ['Yuvarlak', 'Round', 'Rund', 'Rond', 'Rond', 'Tondo', 'Круглый', 'دائري', 'Redondo', 'Redondo'],
+    ['Köşeli', 'Square', 'Eckig', 'Carré', 'Hoekig', 'Squadrato', 'Прямоугольный', 'مربع', 'Cuadrado', 'Quadrado'],
+    ['Basamak', 'Step', 'Stufe', 'Marche', 'Trede', 'Gradino', 'Ступень', 'درجة', 'Escalón', 'Degrau'],
+    ['Çepeçevre EPDM Conta Baskılı Pistonlu Sürme', 'Sliding with All-Round Compression EPDM Gasket and Damper', 'Schiebesystem mit umlaufender EPDM-Anpressdichtung und Dämpfer', 'Coulissant à joint EPDM périphérique à compression et amortisseur', 'Schuifsysteem met rondom aandrukkende EPDM-dichting en demper', 'Scorrevole con guarnizione EPDM perimetrale a compressione e ammortizzatore', 'Раздвижная система с прижимным уплотнителем EPDM по периметру и доводчиком', 'نظام سحاب بجوان EPDM محيطي مضغوط ومخمد', 'Corredera con junta EPDM perimetral a compresión y amortiguador', 'Correr com vedante EPDM perimetral por compressão e amortecedor'],
+    ['Çepeçevre EPDM Conta', 'All-Round EPDM Gasket', 'Umlaufende EPDM-Dichtung', 'Joint EPDM périphérique', 'Rondom EPDM-dichting', 'Guarnizione EPDM perimetrale', 'Уплотнитель EPDM по периметру', 'جوان EPDM محيطي', 'Junta EPDM perimetral', 'Vedante EPDM perimetral'],
+    ['Çepeçevre', 'All-Round', 'Umlaufend', 'Périphérique', 'Rondom', 'Perimetrale', 'По периметру', 'محيطي', 'Perimetral', 'Perimetral'],
+    ['Baskılı', 'Compression', 'Anpress-', 'à compression', 'aandrukkend', 'a compressione', 'прижимной', 'مضغوط', 'a compresión', 'por compressão'],
+    ['Kendinden pervazlı kasa yok — sonradan Ek Pervaz Profili (65×100/130/160) takılabilir', 'No integrated renovation frame — an extension trim profile (65×100/130/160) can be added', 'Kein integrierter Renovierungsrahmen — nachträglich Zusatzprofil (65×100/130/160) montierbar', 'Pas de dormant rénovation intégré — profilé de recouvrement additionnel (65×100/130/160) possible', 'Geen geïntegreerd renovatiekozijn — extra afdekprofiel (65×100/130/160) achteraf mogelijk', 'Nessun telaio da ristrutturazione integrato — profilo coprifilo aggiuntivo (65×100/130/160) applicabile', 'Встроенной рамы для реновации нет — можно установить доп. наличник (65×100/130/160)', 'لا يوجد إطار ترميم مدمج — يمكن تركيب بروفيل تغطية إضافي (65×100/130/160)', 'Sin marco de renovación integrado — se puede añadir un tapajuntas adicional (65×100/130/160)', 'Sem aro de renovação integrado — pode adicionar-se uma mata-junta adicional (65×100/130/160)'],
+    ['Pervazlı', 'Renovation Frame', 'Renovierungsrahmen', 'Dormant rénovation', 'Renovatiekozijn', 'Telaio da ristrutturazione', 'Рама с наличником', 'إطار ترميم', 'Marco de renovación', 'Aro de renovação'],
+    ['Model', 'Model', 'Modell', 'Modèle', 'Model', 'Modello', 'Модель', 'موديل', 'Modelo', 'Modelo'],
+    ['T-PANEL', 'T-PANEL', 'T-PANEL', 'T-PANEL', 'T-PANEL', 'T-PANEL', 'T-PANEL', 'T-PANEL', 'T-PANEL', 'T-PANEL'],
+    ['ALU PANEL', 'ALU PANEL', 'ALU-PANEEL', 'PANNEAU ALU', 'ALU-PANEEL', 'PANNELLO ALU', 'АЛЮМИНИЕВАЯ ПАНЕЛЬ', 'لوح ألومنيوم', 'PANEL DE ALUMINIO', 'PAINEL DE ALUMÍNIO'],
+    ['Panel', 'Panel', 'Paneel', 'Panneau', 'Paneel', 'Pannello', 'Панель', 'لوح', 'Panel', 'Painel'],
+    ['panel', 'panel', 'Paneel', 'panneau', 'paneel', 'pannello', 'панель', 'لوح', 'panel', 'painel'],
+    ['ATLANTİK', 'ATLANTIK', 'ATLANTIK', 'ATLANTIK', 'ATLANTIK', 'ATLANTIK', 'ATLANTIK', 'ATLANTIK', 'ATLANTIK', 'ATLANTIK'],
+    ['PASİFİK', 'PASIFIK', 'PASIFIK', 'PASIFIK', 'PASIFIK', 'PASIFIK', 'PASIFIK', 'PASIFIK', 'PASIFIK', 'PASIFIK'],
+    ['Standard', 'Standard', 'Standard', 'Standard', 'Standaard', 'Standard', 'Стандарт', 'قياسي', 'Estándar', 'Padrão'],
+    ['Poz', 'Pos.', 'Pos.', 'Pos.', 'Pos.', 'Pos.', 'Поз.', 'بند', 'Pos.', 'Pos.'],
+    ['Ve', 'and', 'und', 'et', 'en', 'e', 'и', 'و', 'y', 'e'],
+    // --- kapı / ek ürünler ---
+    ['Veranda Kapısı', 'Veranda Door', 'Terrassentür', 'Porte de véranda', 'Terrasdeur', 'Porta veranda', 'Дверь на веранду', 'باب الشرفة', 'Puerta de terraza', 'Porta de varanda'],
+    ['Veranda', 'Veranda', 'Terrasse', 'Véranda', 'Veranda', 'Veranda', 'Веранда', 'شرفة', 'Terraza', 'Varanda'],
+    ['Eşik Altı Özel Kasa Yükseltme', 'Special Frame Extension under Threshold', 'Spezial-Rahmenaufstockung unter der Schwelle', 'Rehausse de dormant spéciale sous seuil', 'Speciale kozijnverhoging onder dorpel', 'Rialzo telaio speciale sotto soglia', 'Специальный подставочный профиль рамы под порог', 'رفع إطار خاص أسفل العتبة', 'Recrecido de marco especial bajo umbral', 'Elevação de aro especial sob soleira'],
+    ['Eşik Altı', 'Under-Threshold', 'Unter der Schwelle', 'Sous seuil', 'Onder dorpel', 'Sotto soglia', 'Под порог', 'أسفل العتبة', 'Bajo umbral', 'Sob soleira'],
+    ['Denizlik Altı', 'Under-Sill', 'Unter der Fensterbank', 'Sous appui', 'Onder vensterbank', 'Sotto davanzale', 'Под подоконник', 'أسفل عتبة النافذة', 'Bajo alféizar', 'Sob peitoril'],
+    ['Dıştan Takma Alüminyum Panjur', 'Surface-Mounted Aluminum Roller Shutter', 'Vorbau-Aluminiumrollladen', 'Volet roulant aluminium en applique', 'Opbouwrolluik aluminium', 'Avvolgibile in alluminio esterno', 'Накладная алюминиевая рольставня', 'مصراع ألومنيوم خارجي', 'Persiana de aluminio exterior', 'Estore de alumínio exterior'],
+    ['Dıştan Takma', 'Surface-Mounted', 'Vorbau-', 'En applique', 'Opbouw-', 'Esterno', 'Накладной', 'خارجي', 'Exterior', 'Exterior'],
+    ['Cam İçi Karolaj', 'Internal Georgian Bars (in Glass)', 'Innenliegende Sprossen (im Glas)', 'Croisillons intégrés (dans le vitrage)', 'Inliggende roedes (in glas)', 'Inglesine interne (nel vetro)', 'Внутренняя раскладка (в стеклопакете)', 'تقسيمات داخل الزجاج', 'Barrotillo interior (en el vidrio)', 'Quadrícula interna (no vidro)'],
+    ['Cam İçi Karolaj (Grid)', 'Internal Georgian Bars (in Glass)', 'Innenliegende Sprossen (im Glas)', 'Croisillons intégrés (dans le vitrage)', 'Inliggende roedes (in glas)', 'Inglesine interne (nel vetro)', 'Внутренняя раскладка (в стеклопакете)', 'تقسيمات داخل الزجاج', 'Barrotillo interior (en el vidrio)', 'Quadrícula interna (no vidro)'],
+    ['Grid', 'Grid', 'Raster', 'Grille', 'Raster', 'Griglia', 'Сетка', 'شبكة', 'Cuadrícula', 'Grelha'],
+    ['Ek Pervaz Profili', 'Extension Trim Profile', 'Zusatz-Abdeckprofil', 'Profilé de recouvrement additionnel', 'Extra afdekprofiel', 'Profilo coprifilo aggiuntivo', 'Профиль дополнительного наличника', 'بروفيل تغطية إضافي', 'Perfil tapajuntas adicional', 'Perfil de mata-junta adicional'],
+    ['Ek Pervaz', 'Extension Trim', 'Zusatz-Abdeckleiste', 'Recouvrement additionnel', 'Extra afdeklijst', 'Coprifilo aggiuntivo', 'Дополнительный наличник', 'حلية تغطية إضافية', 'Tapajuntas adicional', 'Mata-junta adicional'],
+    ['Sıfır Pervaz Profili', 'Zero Trim Profile', 'Null-Abdeckprofil', 'Profilé de recouvrement zéro', 'Nul-afdekprofiel', 'Profilo coprifilo zero', 'Нулевой профиль наличника', 'بروفيل تغطية صفري', 'Perfil tapajuntas cero', 'Perfil de mata-junta zero'],
+    ['Geniş', 'Wide', 'Breit', 'Large', 'Breed', 'Largo', 'Широкий', 'عريض', 'Ancho', 'Largo'],
+    ['Gömme', 'Recessed', 'Eingelassen', 'Encastré', 'Verzonken', 'Incassato', 'Утопленная', 'غائر', 'Empotrado', 'Embutido'],
+    ['Boru Çekme Kolu', 'Tubular Pull Handle', 'Stangengriff', 'Poignée de tirage tubulaire', 'Buisgreep', 'Maniglione tubolare', 'Трубчатая ручка-скоба', 'مقبض سحب أنبوبي', 'Tirador tubular', 'Puxador tubular'],
+    ['Çekme Kolu', 'Pull Handle', 'Zuggriff', 'Poignée de tirage', 'Trekgreep', 'Maniglione', 'Ручка-скоба', 'مقبض سحب', 'Tirador', 'Puxador'],
+    ['Kaldır-Sür Kolu', 'Lift & Slide Handle', 'Hebeschiebegriff', 'Poignée levant-coulissant', 'Hef-schuifgreep', 'Maniglia alzante scorrevole', 'Ручка подъёмно-раздвижной системы', 'مقبض الرفع والانزلاق', 'Manilla elevable', 'Puxador elevatório'],
+    ['Kolu', 'Handle', 'Griff', 'Poignée', 'Kruk', 'Maniglia', 'Ручка', 'مقبض', 'Manilla', 'Puxador'],
+    ['Ferforje Eleman', 'Wrought Iron Element', 'Schmiedeeisen-Element', 'Élément en fer forgé', 'Smeedijzeren element', 'Elemento in ferro battuto', 'Кованый элемент', 'عنصر حديد مشغول', 'Elemento de forja', 'Elemento de ferro forjado'],
+    ['Ferforje', 'Wrought Iron', 'Schmiedeeisen', 'Fer forgé', 'Smeedijzer', 'Ferro battuto', 'Ковка', 'حديد مشغول', 'Forja', 'Ferro forjado'],
+    ['Eleman', 'Element', 'Element', 'Élément', 'Element', 'Elemento', 'Элемент', 'عنصر', 'Elemento', 'Elemento'],
+    ['Korten Çelik', 'Corten Steel', 'Cortenstahl', 'Acier Corten', 'Cortenstaal', 'Acciaio Corten', 'Кортеновская сталь', 'فولاذ كورتن', 'Acero corten', 'Aço corten'],
+    ['Çelik', 'Steel', 'Stahl', 'Acier', 'Staal', 'Acciaio', 'Сталь', 'فولاذ', 'Acero', 'Aço'],
+    ['Çift Yuz', 'Double-Sided', 'Beidseitig', 'Double face', 'Dubbelzijdig', 'Doppia faccia', 'Двустороннее', 'بوجهين', 'Doble cara', 'Dupla face'],
+    ['Çift Yüz', 'Double-Sided', 'Beidseitig', 'Double face', 'Dubbelzijdig', 'Doppia faccia', 'Двустороннее', 'بوجهين', 'Doble cara', 'Dupla face'],
+    ['Çift Taraf', 'Double-Sided', 'Beidseitig', 'Double face', 'Dubbelzijdig', 'Doppia faccia', 'Двустороннее', 'بوجهين', 'Doble cara', 'Dupla face'],
+    ['Satina', 'Satin', 'Satiniert', 'Satiné', 'Gesatineerd', 'Satinato', 'Сатинированное', 'ساتان', 'Satinado', 'Acetinado'],
+    ['Lowe', 'Low-E', 'Low-E', 'Low-E', 'Low-E', 'Low-E', 'Low-E', 'Low-E', 'Low-E', 'Low-E'],
+    ['Vsg', 'VSG', 'VSG', 'VSG', 'VSG', 'VSG', 'VSG', 'VSG', 'VSG', 'VSG'],
+    ['Mm', 'mm', 'mm', 'mm', 'mm', 'mm', 'mm', 'mm', 'mm', 'mm'],
+    ['Warm Edge (Sıcak Kenar)', 'Warm Edge Spacer', 'Warme Kante', 'Intercalaire à bord chaud', 'Thermisch verbeterde afstandhouder', 'Canalina a bordo caldo', 'Тёплая дистанционная рамка', 'فاصل حافة دافئة', 'Intercalario térmico', 'Espaçador térmico'],
+    ['Warm Edge', 'Warm Edge Spacer', 'Warme Kante', 'Intercalaire à bord chaud', 'Thermisch verbeterde afstandhouder', 'Canalina a bordo caldo', 'Тёплая дистанционная рамка', 'فاصل حافة دافئة', 'Intercalario térmico', 'Espaçador térmico'],
+    ['Sıcak Kenar', 'Warm Edge Spacer', 'Warme Kante', 'Intercalaire à bord chaud', 'Thermisch verbeterde afstandhouder', 'Canalina a bordo caldo', 'Тёплая дистанционная рамка', 'فاصل حافة دافئة', 'Intercalario térmico', 'Espaçador térmico'],
+    // --- renkler: İngilizce / Almanca adlar ve bileşik adlar ---
+    ['Altın Meşe', 'Golden Oak', 'Goldeiche', 'Chêne doré', 'Goudeiken', 'Rovere dorato', 'Золотой дуб', 'بلوط ذهبي', 'Roble dorado', 'Carvalho dourado'],
+    ['Golden Oak', 'Golden Oak', 'Goldeiche', 'Chêne doré', 'Goudeiken', 'Rovere dorato', 'Золотой дуб', 'بلوط ذهبي', 'Roble dorado', 'Carvalho dourado'],
+    ['Fındık', 'Hazelnut', 'Haselnuss', 'Noisette', 'Hazelnoot', 'Nocciola', 'Лесной орех', 'بندق', 'Avellana', 'Avelã'],
+    ['Hazelnut', 'Hazelnut', 'Haselnuss', 'Noisette', 'Hazelnoot', 'Nocciola', 'Лесной орех', 'بندق', 'Avellana', 'Avelã'],
+    ['Ceviz', 'Walnut', 'Nussbaum', 'Noyer', 'Notenhout', 'Noce', 'Орех', 'جوز', 'Nogal', 'Nogueira'],
+    ['Nussbaum', 'Walnut', 'Nussbaum', 'Noyer', 'Notenhout', 'Noce', 'Орех', 'جوز', 'Nogal', 'Nogueira'],
+    ['Düz Antrasit Gri', 'Smooth Anthracite Gray', 'Anthrazitgrau glatt', 'Gris anthracite lisse', 'Antracietgrijs glad', 'Grigio antracite liscio', 'Антрацитово-серый гладкий', 'رمادي أنثراسيت أملس', 'Gris antracita liso', 'Cinza antracite liso'],
+    ['Düz', 'Smooth', 'Glatt', 'Lisse', 'Glad', 'Liscio', 'Гладкий', 'أملس', 'Liso', 'Liso'],
+    ['Smooth', 'Smooth', 'Glatt', 'Lisse', 'Glad', 'Liscio', 'Гладкий', 'أملس', 'Liso', 'Liso'],
+    ['İrlanda Meşesi', 'Irish Oak', 'Irische Eiche', 'Chêne irlandais', 'Iers eiken', 'Rovere irlandese', 'Ирландский дуб', 'بلوط أيرلندي', 'Roble irlandés', 'Carvalho irlandês'],
+    ['İrlanda Meşe', 'Irish Oak', 'Irische Eiche', 'Chêne irlandais', 'Iers eiken', 'Rovere irlandese', 'Ирландский дуб', 'بلوط أيرلندي', 'Roble irlandés', 'Carvalho irlandês'],
+    ['Irish Oak', 'Irish Oak', 'Irische Eiche', 'Chêne irlandais', 'Iers eiken', 'Rovere irlandese', 'Ирландский дуб', 'بلوط أيرلندي', 'Roble irlandés', 'Carvalho irlandês'],
+    ['Sheffield Oak Light', 'Sheffield Oak Light', 'Sheffield Eiche hell', 'Chêne Sheffield clair', 'Sheffield eiken licht', 'Rovere Sheffield chiaro', 'Дуб Шеффилд светлый', 'بلوط شيفيلد فاتح', 'Roble Sheffield claro', 'Carvalho Sheffield claro'],
+    ['Black Ulti-Mat', 'Black Ultra-Matte', 'Schwarz ultramatt', 'Noir ultra-mat', 'Zwart ultramat', 'Nero ultra opaco', 'Чёрный ультраматовый', 'أسود فائق المطفي', 'Negro ultramate', 'Preto ultramate'],
+    ['Koyu Kiraz', 'Dark Cherry', 'Dunkle Kirsche', 'Cerisier foncé', 'Donkere kers', 'Ciliegio scuro', 'Тёмная вишня', 'كرز داكن', 'Cerezo oscuro', 'Cerejeira escura'],
+    ['Kristal Beyaz Dişbudak', 'Crystal White Ash', 'Kristallweiße Esche', 'Frêne blanc cristal', 'Kristalwit essen', 'Frassino bianco cristallo', 'Ясень кристально-белый', 'دردار أبيض كريستالي', 'Fresno blanco cristal', 'Freixo branco cristal'],
+    ['Yanmış Ahşap', 'Charred Wood', 'verkohltes Holz', 'bois brûlé', 'verkoold hout', 'legno bruciato', 'обожжённое дерево', 'خشب محروق', 'madera quemada', 'madeira queimada'],
+    ['Zencefil Meşe', 'Ginger Oak', 'Ingwer-Eiche', 'Chêne gingembre', 'Gember eiken', 'Rovere zenzero', 'Имбирный дуб', 'بلوط الزنجبيل', 'Roble jengibre', 'Carvalho gengibre'],
+    ['Sesam Meşe', 'Sesame Oak', 'Sesam-Eiche', 'Chêne sésame', 'Sesam eiken', 'Rovere sesamo', 'Кунжутный дуб', 'بلوط السمسم', 'Roble sésamo', 'Carvalho sésamo'],
+    ['Loire Meşe', 'Loire Oak', 'Loire-Eiche', 'Chêne Loire', 'Loire eiken', 'Rovere Loira', 'Дуб Луара', 'بلوط لوار', 'Roble Loira', 'Carvalho Loire'],
+    ['Truffle Meşe', 'Truffle Oak', 'Trüffel-Eiche', 'Chêne truffe', 'Truffel eiken', 'Rovere tartufo', 'Трюфельный дуб', 'بلوط الكمأة', 'Roble trufa', 'Carvalho trufa'],
+    ['Gri Amanita Meşe', 'Gray Amanita Oak', 'Graue Amanita-Eiche', 'Chêne amanite gris', 'Grijs amanita eiken', 'Rovere amanita grigio', 'Серый дуб Аманита', 'بلوط أمانيتا رمادي', 'Roble amanita gris', 'Carvalho amanita cinza'],
+    ['Süper Mat', 'Super Matte', 'Supermatt', 'Super mat', 'Supermat', 'Super opaco', 'Суперматовый', 'فائق المطفي', 'Supermate', 'Super mate'],
+    ['Süper', 'Super', 'Super', 'Super', 'Super', 'Super', 'Супер', 'فائق', 'Súper', 'Super'],
+    ['Taç Platin', 'Crown Platinum', 'Kronen-Platin', 'Platine couronne', 'Kroon platina', 'Platino corona', 'Платина «Корона»', 'بلاتين التاج', 'Platino corona', 'Platina coroa'],
+    ['Earl Platin', 'Earl Platinum', 'Earl Platin', 'Platine Earl', 'Earl platina', 'Platino Earl', 'Платина Earl', 'بلاتين إيرل', 'Platino Earl', 'Platina Earl'],
+    ['Aydansı', 'Moondance', 'Mondtanz', 'Danse de lune', 'Maandans', 'Danza lunare', 'Лунный танец', 'رقصة القمر', 'Danza lunar', 'Dança lunar'],
+    ['Altın Flaman', 'Flemish Gold', 'Flämisches Gold', 'Or flamand', 'Vlaams goud', 'Oro fiammingo', 'Фламандское золото', 'ذهب فلمنكي', 'Oro flamenco', 'Ouro flamengo'],
+    ['Seylan', 'Ceylon', 'Ceylon', 'Ceylan', 'Ceylon', 'Ceylon', 'Цейлон', 'سيلان', 'Ceilán', 'Ceilão'],
+    ['Kül', 'Ash', 'Asche', 'Cendre', 'As', 'Cenere', 'Пепел', 'رماد', 'Ceniza', 'Cinza'],
+    ['Gümüş', 'Silver', 'Silber', 'Argent', 'Zilver', 'Argento', 'Серебро', 'فضي', 'Plata', 'Prata'],
+    ['Satine', 'Satin', 'Satiniert', 'Satiné', 'Satijn', 'Satinato', 'Сатин', 'ساتان', 'Satinado', 'Acetinado'],
+    ['Sesam', 'Sesame', 'Sesam', 'Sésame', 'Sesam', 'Sesamo', 'Кунжут', 'سمسم', 'Sésamo', 'Sésamo']
+  ]
+  /* Türkçe teklifte de Almanca / İngilizce makale ve renk adları Türkçe görünür (kullanıcı: "tamamen o dilde").
+     Anahtar → Türkçe karşılık; yalnız teklif dili TR iken. */
+  var I18N_TRMAP = {
+    'Altbau-Blendrahmen': 'Pervazlı Kasa',
+    Altbaublendrahmen: 'Pervazlı Kasa',
+    Blendrahmen: 'Kasa',
+    Haustürflügel: 'Giriş Kapısı Kanadı',
+    Haustür: 'Giriş Kapısı',
+    Flügelüberdeckend: 'kanadı örten',
+    Flügel: 'Kanat',
+    'Statik-Blindpfosten': 'Statik Kör Ortakayıt',
+    Blindpfosten: 'Kör Ortakayıt',
+    'Blindpf.': 'Kör Ortakayıt',
+    Pfosten: 'Ortakayıt',
+    Stulpprofil: 'Çift Kanat Ara Profili',
+    Stulpleiste: 'Ara Kapama Çıtası',
+    Stulp: 'Ara Profil',
+    Mittelschluss: 'Orta Kenet',
+    Zargenleiste: 'Kasa Kapama Çıtası',
+    Zarge: 'Kasa',
+    Abdeckprofil: 'Kapama Profili',
+    Anschlagleiste: 'Dayama Çıtası',
+    Sprosse: 'Ara Kayıt',
+    Deckleiste: 'Kapama Çıtası',
+    Sohlbank: 'Denizlik',
+    'Fensterbank Denizlik Profili': 'Denizlik Profili',
+    Fensterbank: 'Denizlik',
+    'Dehnstoß Genleşme Profili': 'Genleşme Profili',
+    'Dehnstoß Genleşme': 'Genleşme',
+    Dehnstoßlisene: 'Genleşme Kapama Çıtası',
+    Dehnstoß: 'Genleşme',
+    Glasleiste: 'Çıta',
+    Flächenbündig: 'Hemyüz',
+    Fläbü: 'Hemyüz',
+    fläbü: 'Hemyüz',
+    Falzluft: 'Kanat Boşluğu',
+    Thermoprofil: 'Termal Profil',
+    'Alu-Vorsatzschale': 'Alüminyum Kaplama',
+    Vorsatzschale: 'Kaplama',
+    Systempass: 'Sistem Belgesi',
+    Dornmaß: 'Dorn Ölçüsü',
+    'Euro-Nut': 'Euro Kanal',
+    'm.D.': 'contalı',
+    Bodenschwelle: 'Zemin Eşiği',
+    Hebeschiebe: 'Kaldır-Sür',
+    Altbau: 'Pervazlı',
+    'Made in Germany': 'Alman Üretimi',
+    'Passive House Certified': 'Pasif Ev Sertifikalı',
+    'Passive House': 'Pasif Ev',
+    'Ultra-Slim': 'Ultra-İnce',
+    Class: 'Sınıf',
+    'Warm Edge (Sıcak Kenar)': 'Sıcak Kenar',
+    'Warm Edge': 'Sıcak Kenar',
+    'Golden Oak': 'Altın Meşe',
+    Hazelnut: 'Fındık',
+    Nussbaum: 'Ceviz',
+    Smooth: 'Düz',
+    'Irish Oak': 'İrlanda Meşesi',
+    'Sheffield Oak Light': 'Sheffield Meşe Açık',
+    'Black Ulti-Mat': 'Siyah Ultra Mat',
+    Grid: 'Izgara',
+    Standard: 'Standart'
+  }
+  I18N_TERMS = I18N_FIX.concat(I18N_TERMS)
   I18N_TERMS.forEach(function (t) {
     var x = t.length < 10 && I18N_ESPT[t[0]]
     if (x) {
@@ -7435,17 +7774,29 @@
   var I18N_RX = {} // dil → { rx, map }
   function i18nPrep(lang) {
     if (I18N_RX[lang]) return I18N_RX[lang]
-    var col = I18N_COLS[lang]
-    if (!col) return null
-    var loc = lang.toLowerCase()
     var map = {}
-    I18N_TERMS.forEach(function (t) {
-      var v = t[col]
-      if (!v) return
-      if (!(t[0] in map)) map[t[0]] = v
-      var up = t[0].toLocaleUpperCase('tr-TR')
-      if (!(up in map)) map[up] = v.toLocaleUpperCase(loc)
-    })
+    if (lang === 'TR') {
+      Object.keys(I18N_TRMAP).forEach(function (k) {
+        map[k] = I18N_TRMAP[k]
+        var up = k.toLocaleUpperCase('tr-TR')
+        if (!(up in map)) map[up] = I18N_TRMAP[k].toLocaleUpperCase('tr-TR')
+        up = k.toUpperCase()
+        if (!(up in map)) map[up] = I18N_TRMAP[k].toLocaleUpperCase('tr-TR')
+      })
+    } else {
+      var col = I18N_COLS[lang]
+      if (!col) return null
+      var loc = lang.toLowerCase()
+      I18N_TERMS.forEach(function (t) {
+        var v = t[col]
+        if (!v) return
+        if (!(t[0] in map)) map[t[0]] = v
+        var up = t[0].toLocaleUpperCase('tr-TR')
+        if (!(up in map)) map[up] = v.toLocaleUpperCase(loc)
+        up = t[0].toUpperCase() // Almanca / İngilizce anahtar: HEBESCHIEBE (Türkçe büyütmede İ olurdu)
+        if (!(up in map)) map[up] = v.toLocaleUpperCase(loc)
+      })
+    }
     var keys = Object.keys(map).sort(function (a, b) {
       return b.length - a.length
     })
@@ -7458,18 +7809,40 @@
     } catch (e) {
       return null
     }
-    var pcs = { EN: 'pcs', DE: 'Stk.', FR: 'pcs', NL: 'st.', IT: 'pz', RU: 'шт.', AR: 'قطعة', ES: 'uds.', PT: 'un.' }[lang]
-    I18N_RX[lang] = { rx: rx, map: map, pcs: pcs }
+    var pcs = { TR: 'ad', EN: 'pcs', DE: 'Stk.', FR: 'pcs', NL: 'st.', IT: 'pz', RU: 'шт.', AR: 'قطعة', ES: 'uds.', PT: 'un.' }[lang]
+    // karolaj "1D × 1Y" (dikey × yatay) → dilde
+    var vh = { EN: ['vert.', 'horiz.'], DE: ['senkr.', 'waagr.'], FR: ['vert.', 'horiz.'], NL: ['vert.', 'hor.'], IT: ['vert.', 'orizz.'], RU: ['верт.', 'гориз.'], AR: ['عمودي', 'أفقي'], ES: ['vert.', 'horiz.'], PT: ['vert.', 'horiz.'] }[lang]
+    I18N_RX[lang] = { rx: rx, map: map, pcs: pcs, vh: vh, lang: lang }
     return I18N_RX[lang]
   }
   function i18nText(s, P) {
     if (!/[A-Za-zÇĞİÖŞÜçğıöşü]/.test(s)) return s
-    var o = s.replace(P.rx, function (m, pre, w) {
+    // ürün kodları (AL.86.KASA, AL.86.KANAT.T) çevrilmez
+    var keep = []
+    var o = s.replace(/\b[A-ZÇĞİÖŞÜ]{2,4}\.\d{2,3}(?:\.[A-ZÇĞİÖŞÜ0-9]+)+/g, function (m) {
+      keep.push(m)
+      return '\u0001' + (keep.length - 1) + '\u0002'
+    })
+    o = o.replace(P.rx, function (m, pre, w) {
       return pre + P.map[w]
     })
     o = o.replace(/(\d) ad(?=[^\p{L}]|$)/gu, '$1 ' + P.pcs)
+    if (P.lang !== 'TR') {
+      o = o.replace(/(\d)[’'](?:li|lı|lu|lü)(?=[^\p{L}]|$)/gu, '$1×') // "3’lü conta" → "3× gasket"
+      o = o.replace(/(\d) ?(cm|mm)[’']l[iı]k(?=[^\p{L}]|$)/gu, '$1 $2') // "17 cm'lik" → "17 cm"
+      if (P.vh)
+        o = o.replace(/(\d+)D × (\d+)Y\b/g, function (m, a, b) {
+          return a + ' ' + P.vh[0] + ' × ' + b + ' ' + P.vh[1]
+        })
+    }
     // "Altın Meşe (Golden Oak)" → çeviri sonrası "Golden Oak (Golden Oak)" olmasın
-    o = o.replace(/([^()·|—]+?) \(\s*\1\s*\)/g, '$1')
+    o = o.replace(/([^()·|—]+?) \(\s*\1\s*\)/gi, '$1')
+    // "[Flush / Flächenbündig]" → "[Flush / Flush]" olmasın
+    o = o.replace(/([\[(])\s*([^\[\]()\/]+?)\s*\/\s*\2\s*([\])])/g, '$1$2$3')
+    if (keep.length)
+      o = o.replace(/\u0001(\d+)\u0002/g, function (m, i) {
+        return keep[+i]
+      })
     return o
   }
   function quoteLang() {
@@ -7789,7 +8162,7 @@
         floorDecorate(sh, lang)
         var want = lang.toLowerCase()
         if (sh.getAttribute('lang') !== want) sh.setAttribute('lang', want) // büyük harf başlıklar dile göre (PROFILE, İ değil)
-        var P = lang === 'TR' ? null : i18nPrep(lang)
+        var P = i18nPrep(lang)
         var US = qdUS(),
           ENV = enVariant()
         var cust = ''
@@ -8718,7 +9091,7 @@
     var c = pr.commercial || {},
       lang = docLang(),
       L = UD_L[lang] || UD_L.EN,
-      P = lang === 'TR' ? null : i18nPrep(lang)
+      P = i18nPrep(lang)
     function tr(x) {
       x = String(x || '')
       return P && x ? i18nText(x, P) : x
@@ -9272,7 +9645,7 @@
       co = st.company || {}
     var lang = docLang(),
       L = DOC_L[lang],
-      P = quoteLang() === 'TR' ? null : i18nPrep(quoteLang())
+      P = i18nPrep(quoteLang())
     var t = OZKV.calcTotals(pr.positions, cat, c, st, pr.priceOverrides || {})
     // şartlar: teklif sayfasındaki şartlar kutusu (teklif dilinde, zaten çevrilmiş)
     var terms = ''
@@ -10280,6 +10653,28 @@
     ES: { det: 'Detalles del producto', cin: 'Color interior', cout: 'Color exterior', size: 'Medida exterior (An × Al)', open: 'Hojas / apertura', fixed: 'Fijo', acc: 'Herrajes y accesorios', qty: 'Cant.', perf: 'Prestaciones', uw: 'Transmitancia térmica (Uw)', ug: 'Ug', g: 'g', tv: 'Transmisión luminosa', wt: 'Peso', per: 'Perímetro', area: 'Superficie', unit: 'unidad', tot: 'total', gl: 'Lista de vidrios', comp: 'Composición', gsize: 'Medida del vidrio', msg: 'Notas', rw: 'Aislamiento acústico Rw (C;Ctr)', big: 'Vidrio de más de 3 m²: se recomienda vidrio templado de 6 mm', sumT: 'Resumen térmico y de peso', pos: 'Pos.', avg: 'Uw medio', totW: 'Peso total', totP: 'Perímetro total', totA: 'Superficie total', conf: 'Aprobación del cliente', confTxt: 'He comprobado medidas, colores, sentidos de apertura, vidrios y herrajes, y apruebo esta oferta.', sign: 'Firma / sello', date: 'Fecha', name: 'Nombre', xs: 'Sección del perfil', alt: 'Alternativas', orig: 'Original', altN: 'Alternativa', pick: 'Se aplica el precio de la opción que elija el cliente; el total se basa en la opción original.', diff: 'Diferencia', uprice: 'Precio unitario', lprice: 'Total', ops: { tiltturn: 'Oscilobatiente', turn: 'Practicable', tilt: 'Abatible', slide: 'Corredera', liftslide: 'Elevable corredera', door: 'Hoja de puerta' }, l: 'izquierda', r: 'derecha' },
     PT: { det: 'Detalhes do produto', cin: 'Cor interior', cout: 'Cor exterior', size: 'Medida exterior (L × A)', open: 'Folhas / abertura', fixed: 'Fixo', acc: 'Ferragens e acessórios', qty: 'Qtd.', perf: 'Desempenho', uw: 'Transmissão térmica (Uw)', ug: 'Ug', g: 'g', tv: 'Transmissão luminosa', wt: 'Peso', per: 'Perímetro', area: 'Área', unit: 'unid.', tot: 'total', gl: 'Lista de vidros', comp: 'Composição', gsize: 'Medida do vidro', msg: 'Notas', rw: 'Isolamento acústico Rw (C;Ctr)', big: 'Vidro com mais de 3 m²: recomenda-se vidro temperado de 6 mm', sumT: 'Resumo térmico e de peso', pos: 'Pos.', avg: 'Uw médio', totW: 'Peso total', totP: 'Perímetro total', totA: 'Área total', conf: 'Aprovação do cliente', confTxt: 'Verifiquei medidas, cores, sentidos de abertura, vidros e ferragens, e aprovo esta proposta.', sign: 'Assinatura / carimbo', date: 'Data', name: 'Nome', xs: 'Corte do perfil', alt: 'Alternativas', orig: 'Original', altN: 'Alternativa', pick: 'Aplica-se o preço da opção escolhida pelo cliente; o total baseia-se na opção original.', diff: 'Diferença', uprice: 'Preço unitário', lprice: 'Total', ops: { tiltturn: 'Oscilobatente', turn: 'Batente', tilt: 'Basculante', slide: 'Correr', liftslide: 'Elevar e correr', door: 'Folha de porta' }, l: 'esquerda', r: 'direita' },
   }
+  // Kapı eşiği satırı (Detaylı teklif › Ürün ayrıntıları): {a} = eşik yüksekliği, {b} = eşik altı yükseltme
+  var QD_THR = {
+    TR: ['Eşik', 'Alüminyum düşük eşik, ısı bariyerli ({a})', 'eşik altı yükseltme profili {b}'],
+    EN: ['Threshold', 'Low aluminum threshold, thermally broken ({a})', 'sub-threshold extension profile {b}'],
+    DE: ['Schwelle', 'Alu-Bodenschwelle, thermisch getrennt ({a})', 'Schwellen-Aufstockprofil {b}'],
+    NL: ['Dorpel', 'Lage aluminium dorpel, thermisch onderbroken ({a})', 'ophoogprofiel onder de dorpel {b}'],
+    FR: ['Seuil', 'Seuil bas en aluminium à rupture thermique ({a})', 'profil de rehausse sous seuil {b}'],
+    IT: ['Soglia', 'Soglia ribassata in alluminio a taglio termico ({a})', 'profilo di rialzo sotto soglia {b}'],
+    RU: ['Порог', 'Низкий алюминиевый порог с терморазрывом ({a})', 'подпороговый профиль-подставка {b}'],
+    AR: ['العتبة', 'عتبة ألومنيوم منخفضة بعازل حراري ({a})', 'بروفيل رفع أسفل العتبة {b}'],
+    ES: ['Umbral', 'Umbral bajo de aluminio con rotura de puente térmico ({a})', 'perfil de recrecido bajo el umbral {b}'],
+    PT: ['Soleira', 'Soleira baixa em alumínio com corte térmico ({a})', 'perfil de elevação sob a soleira {b}'],
+  }
+  function qdThr(p, lang, us) {
+    if (!p || p.threshold !== 'alu20') return null
+    var X = QD_THR[lang] || QD_THR.EN
+    var mm = function (v) { return us ? qdIn(v) : v + ' mm' }
+    var v = X[1].replace('{a}', mm(20))
+    var ex = p.thresholdExt
+    if (ex && ex.enabled && +ex.heightDeductMm > 0) v += ' + ' + X[2].replace('{b}', mm(+ex.heightDeductMm))
+    return [X[0], v]
+  }
   // ABD birimleri (inç modu): NFRC adları
   var QD_US = { uw: 'U-factor (NFRC)', ug: 'Center-of-glass U-factor', g: 'SHGC', tv: 'VT (visible transmittance)', avg: 'Average U-factor' }
   function qdL(lang, us) {
@@ -10287,13 +10682,7 @@
     if (!us) return L
     var o = Object.assign({}, L)
     if (/^EN/.test(String(lang).toUpperCase()) || !QD[String(lang).toUpperCase()]) Object.assign(o, QD_US)
-    else {
-      o.uw = 'U-factor (NFRC)'
-      o.ug = 'U-factor (COG)'
-      o.g = 'SHGC'
-      o.tv = 'VT'
-      o.avg = 'Ø U-factor'
-    }
+    // diğer dillerde kendi adları (Uw, Ug, g, Tv) kalır; yalnız birim ABD
     return o
   }
   function qdUS() {
@@ -10427,6 +10816,8 @@
         qdCell(n, T.size, qdWH(geo.W_total, geo.H_total, us)),
         qdCell(n, T.open, qdSashes(geo, T)),
       ]
+      var thr = qdThr(p, lang, us)
+      if (thr) rows.push(qdCell(n, thr[0], thr[1]))
       var perf = [
         [T.uw, qdU(E.uw != null ? E.uw : ub.uwRounded, us, lang)],
         [T.ug, g0.ug != null ? qdU(g0.ug, us, lang) : '–'],
@@ -10508,7 +10899,7 @@
                   n.jsx('caption', { children: T.gl }),
                   n.jsx('thead', {
                     children: n.jsxs('tr', {
-                      children: ['#', T.comp, us ? 'U' : 'Ug', 'Rw', us ? 'SHGC' : 'g', us ? 'VT' : 'Tv', T.gsize, T.area].map(function (h, i) {
+                      children: ['#', T.comp, us && /^EN/.test(lang) ? 'U' : 'Ug', 'Rw', us && /^EN/.test(lang) ? 'SHGC' : 'g', us && /^EN/.test(lang) ? 'VT' : 'Tv', T.gsize, T.area].map(function (h, i) {
                         return n.jsx('th', { className: i >= 6 ? 'ozk-qd-r' : '', children: h }, 'h' + i)
                       }),
                     }),
@@ -10864,7 +11255,8 @@
     }
     var NUM = '(\\d+(?:[.,]\\d+)*)'
     t = t.replace(/\b(Uw|Ug|Uf|Up|Usb)\s*=\s*(\d+(?:[.,]\d+)?)(\s*W\/m²K)?/g, function (m, k, v, u) {
-      var nm = k === 'Uw' ? 'U-factor' : k === 'Ug' ? 'COG U' : k === 'Uf' ? 'Frame U' : k === 'Up' ? 'Panel U' : 'Box U'
+      // NFRC adları yalnız İngilizcede; diğer dillerde simge aynı (Uw, Ug…), birim ABD
+      var nm = !/^EN/.test(String(lang || 'EN').toUpperCase()) ? k : k === 'Uw' ? 'U-factor' : k === 'Ug' ? 'COG U' : k === 'Uf' ? 'Frame U' : k === 'Up' ? 'Panel U' : 'Box U'
       return nm + '=' + f(usNum(v) * 0.1761, 2) + (u ? ' Btu/h·ft²·°F' : '')
     })
     t = t.replace(new RegExp(NUM + '\\s*W\\/m²K', 'g'), function (m, v) {
@@ -10881,7 +11273,7 @@
     t = t.replace(/\b(\d{2})\s*[×x]\s*(\d{2})(\s+Alu)/g, function (m, a, b, r) {
       return qdIn(+a) + ' × ' + qdIn(+b) + r
     })
-    t = t.replace(/\bUg\s*\(W\/m²K\)/g, 'COG U (Btu/h·ft²·°F)').replace(/\(W\/m²K\)/g, '(Btu/h·ft²·°F)')
+    t = t.replace(/\bUg\s*\(W\/m²K\)/g, /^EN/.test(String(lang || 'EN').toUpperCase()) ? 'COG U (Btu/h·ft²·°F)' : 'Ug (Btu/h·ft²·°F)').replace(/\(W\/m²K\)/g, '(Btu/h·ft²·°F)')
     t = t.replace(new RegExp(NUM + '\\s*[×x]\\s*' + NUM + '\\s*mm\\b', 'g'), function (m, a, b) {
       return qdIn(usNum(a)) + ' × ' + qdIn(usNum(b))
     })
@@ -10901,10 +11293,10 @@
       return f(usNum(v) * 3.28084, 1) + ' ft'
     })
     t = t.replace(/\bg\s*=\s*%\s*(\d+)/g, function (m, v) {
-      return 'SHGC = ' + (v / 100).toFixed(2)
+      return (/^EN/.test(String(lang || 'EN').toUpperCase()) ? 'SHGC = ' : 'g = ') + (v / 100).toFixed(2).replace('.', D)
     })
     t = t.replace(/\b(?:LT|Tv)\s*=\s*%\s*(\d+)/g, function (m, v) {
-      return 'VT = ' + (v / 100).toFixed(2)
+      return (/^EN/.test(String(lang || 'EN').toUpperCase()) ? 'VT = ' : 'Tv = ') + (v / 100).toFixed(2).replace('.', D)
     })
     t = t.replace(/\(mm\)/g, '(in)')
     t = t.replace(/"\s*mm\b/g, '"') // parçalı çizim yazısında sayı çevrildi, birim ayrı kaldıysa
@@ -11026,7 +11418,7 @@
       us = qdUS(),
       T = qdL(lang, us),
       QTL = qt(lang)
-    var P = lang === 'TR' ? null : i18nPrep(lang)
+    var P = i18nPrep(lang)
     function tr(x) {
       x = String(x || '')
       return P && x ? i18nText(x, P) : x
@@ -11141,6 +11533,14 @@
     xsOpen: xsOpen,
     usConv: usConv,
     enConv: enConv,
+    // denetim (test) için: teklif ekranındaki çeviri zinciri (çizim/fiyat etkisi yok)
+    i18nT: function (s, lang, env) {
+      var P = i18nPrep(lang)
+      var t = s.indexOf('(') >= 0 ? s.replace(Q_NAME_PRICE, '') : s
+      if (P && !I18N_SKIP.test(t)) t = i18nText(t, P)
+      if (lang === 'EN') t = enConv(t, env || 'US')
+      return t
+    },
     applyAntet: applyAntet,
     issuedPanel: issuedPanel,
     ws: ws,
