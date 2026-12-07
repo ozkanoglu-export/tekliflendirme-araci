@@ -584,7 +584,7 @@ for _kind, _tail in (('ts', rf',{ID}=\3\.slideLeftHandle\?\?"flush_pull"'), ('hs
     if _kind == 'ts':
         # INOVA Şema C (sabit + 2 sürme + sabit): her hareketli kanat için bir aksesuar seti → 2 set
         # (kullanıcı 07.12: "inova da şema C de tek aksesuar fiyatı atıyor, her kanat için bir aksesuar atması lazım").
-        # Yalnız INOVA; 770 C (THERMO_SLIDE_4_SET), SYNEGO Slide C ve Şema A değişmez.
+        # 770 C (THERMO_SLIDE_4_SET = çift kanat seti) ve Şema A değişmez.
         _f0 = js.index(f'function {_fn}({_a},{_b},{_c}){{')
         _fseg = js[_f0:_f0 + 3000]
         _cv = re.search(rf'({ID})={re.escape(_b)}\.slideScheme==="4_panel"', _fseg).group(1)
@@ -592,9 +592,11 @@ for _kind, _tail in (('ts', rf',{ID}=\3\.slideLeftHandle\?\?"flush_pull"'), ('hs
         _hk = re.search(rf'hardwareKey:({ID}),handleMode:', _fseg)
         if not _hk:
             sys.exit('DESEN BULUNAMADI: INOVA Şema C donanım')
+        _sv = re.search(rf'({ID})={re.escape(_c)}\.key==="REHAU_SYNEGO_SLIDE"', _fseg).group(1)
         _p = _f0 + _hk.start()
-        js = js[:_p] + f'hwQty:{_iv}&&{_cv}?2:1,' + js[_p:]
-        print('  ✓ INOVA Şema C: 2 hareketli kanat → 2 aksesuar seti')
+        # SYNEGO Slide Şema C de 2 set (kullanıcı 07.12: "hepsinde her kanat için set olsun"); 770 C zaten çift kanat seti (THERMO_SLIDE_4_SET) → değişmez
+        js = js[:_p] + f'hwQty:({_iv}||{_sv})&&{_cv}?2:1,' + js[_p:]
+        print('  ✓ INOVA / SYNEGO Slide Şema C: 2 hareketli kanat → 2 aksesuar seti')
         # Double INOVA: ortada kayıt (HOK profili) yok, iki kanat ortada birleşir (kullanıcı 07.12)
         _fseg = js[_f0:_f0 + 4000]
         _hp = re.search(rf'(?<![\w$])({ID})\.hoks\.push\(\{{leafId:', _fseg)
@@ -603,6 +605,17 @@ for _kind, _tail in (('ts', rf',{ID}=\3\.slideLeftHandle\?\?"flush_pull"'), ('hs
         _p = _f0 + _hp.start()
         js = js[:_p] + f'{_iv}||' + js[_p:]
         print('  ✓ Double INOVA (Şema C): ortada kayıt yok')
+    if _kind == 'hs':
+        # HST / 880 Şema C (2 sabit + 2 hareketli): her hareketli kanat için bir set (kullanıcı 07.12)
+        _f0 = js.index(f'function {_fn}({_a},{_b},{_c}){{')
+        _fseg = js[_f0:_f0 + 3000]
+        _cv = re.search(rf'({ID})={re.escape(_b)}\.slideScheme==="4_panel"', _fseg).group(1)
+        _hk = re.search(rf'hardwareKey:({ID}),handleMode:', _fseg)
+        if not _hk:
+            sys.exit('DESEN BULUNAMADI: HST Şema C donanım')
+        _p = _f0 + _hk.start()
+        js = js[:_p] + f'hwQty:{_cv}?2:1,' + js[_p:]
+        print('  ✓ HST / 880 Şema C: 2 hareketli kanat → 2 aksesuar seti')
 
 _mt = find1(rf'if\(({ID})\.kind==="slide2"\)\{{const ({ID})=({ID})\|\|"Sürme";return ({ID})\+\(({ID})\.slideScheme==="4_panel"\?', 'poz açıklaması (sürme)')
 js = js[:_mt.start()] + f'{{const _oz={OZ}&&OZKV.slideTitle&&OZKV.slideTitle({_mt.group(5)},{_mt.group(1)},{_mt.group(3)});if(_oz)return {_mt.group(4)}+_oz}}' + js[_mt.start():]
