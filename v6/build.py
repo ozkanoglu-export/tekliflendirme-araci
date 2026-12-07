@@ -610,6 +610,26 @@ _wt = find1(rf'({ID})\.isAluPanelDoor\|\|({ID})\(({ID})=>\(\{{\.\.\.\3,\[\1\.kin
 js = js[:_wt.start()] + f'{OZ}&&OZKV.takeScheme&&OZKV.takeScheme({_wt.group(5)}),' + js[_wt.start():]
 print('  ✓ yeni poz: seçilen şema pozda')
 
+# "Ekle": son seçilen profille devam + yanında ⇄ profil değiştir (kullanıcı 07.12) — oluşturma fonksiyonu aynı
+_wtd = find1(rf'({ID})=\(({ID}),({ID})\)=>\{{const ({ID})=({ID})\?\.color\|\|({ID})\?\.color\|\|"WHITE"', 'yeni poz fonksiyonu (ad)')
+_wtn, _wtp = _wtd.group(1), _wtd.group(2)
+_ts = f'{OZ}&&OZKV.takeScheme&&OZKV.takeScheme({_wt.group(5)}),'
+if js.count(_ts) != 1:
+    sys.exit('DESEN BULUNAMADI: takeScheme eklemesi')
+if not 0 < js.index(_ts) - _wtd.start() < 20000:
+    sys.exit('DESEN: yeni poz fonksiyonu beklenenden farklı')
+js = js.replace(_ts, _ts + f'{OZ}&&OZKV.noteAdd&&OZKV.noteAdd({_wtp},{_wt.group(5)}),', 1)
+_nt = find1(rf',({ID})=({ID})=>\{{if\(\2==="alu_panel_door"\)\{{{re.escape(_wtn)}\("alu_panel_door","ALU_PANEL_86"\);return\}}({ID})\(\2\)\}}', 'poz ekle (seçici açma)')
+_ntn = _nt.group(1)
+def _ekle(m):
+    t = m.group(3) or '"Yeni Poz Ekle (REHAU / ADOPEN seçimi)"'
+    return (f'{m.group(1)}.jsxs("button",{{onClick:()=>({OZ}&&OZKV.quickAdd&&OZKV.quickAdd({_wtn}))||{_ntn}("single"),'
+            f'title:{OZ}&&OZKV.quickAddTitle?OZKV.quickAddTitle():{t},className:"{m.group(4)}",children:[{m.group(5)}," Ekle"]}}),'
+            f'{OZ}&&OZKV.addSwitch?OZKV.addSwitch({m.group(1)},()=>{_ntn}("single")):null')
+sub(rf'({ID})\.jsxs\("button",\{{onClick:\(\)=>{re.escape(_ntn)}\("single"\),(title:("[^"]*"),)?className:"([^"]*)",children:\[({ID}\.jsx\({ID},\{{size:\d+\}}\))," Ekle"\]\}}\)',
+    _ekle, 'Ekle düğmeleri (son profil + ⇄)', expected=2)
+print('  ✓ Ekle: son seçilen profille doğrudan poz, yanında ⇄ profil değiştir')
+
 # Donanım seti adedi: leaf.hwQty (yalnız yeni sürme şemalarında = hareketli kanat sayısı; yoksa 1 → orijinal fiyat aynen)
 sub(rf'({ID})\.hardwareKey&&({ID})\.set\(\1\.hardwareKey,\(\2\.get\(\1\.hardwareKey\)\?\?0\)\+1\)',
     lambda m: f'{m.group(1)}.hardwareKey&&{m.group(2)}.set({m.group(1)}.hardwareKey,({m.group(2)}.get({m.group(1)}.hardwareKey)??0)+({m.group(1)}.hwQty||1))',

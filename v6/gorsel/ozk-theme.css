@@ -1732,3 +1732,6 @@ html[data-ozk-theme='day'] .ozk-alt-row button, html[data-ozk-theme='day'] .ozk-
   .print-sheet .ozk-qsum-k { grid-template-columns: 1fr 1fr; }
   .ozk-xs-b { grid-template-columns: 1fr; }
 }
+
+/* v13.99 — "Ekle" yanında profil değiştir (⇄ son seçilen seri) */
+.ozk-addswitch-n{display:inline-block;max-width:64px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom}

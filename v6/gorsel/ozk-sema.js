@@ -336,6 +336,60 @@
     return out
   }
 
+  // ---------------------------------------------------------------- "Ekle": son seçilen profille devam (kullanıcı 07.12)
+  // Seri seçicide seçilen profil hatırlanır (localStorage ozk.lastAdd); "Ekle" artık seçiciyi açmadan aynı profilden
+  // yeni poz ekler. Yanındaki küçük ⇄ düğmesi seçiciyi açar, yeni seçim hatırlanır. Pencere/kapı şablonundan
+  // (HOK, kapı…) seçilen profil "Ekle"de tek kanat pencere olarak devam eder; sürme serisinde aynı sürme tipi.
+  // Fiyat ve çizim, seçicide aynı seriye tıklamakla birebir aynıdır (aynı oluşturma fonksiyonu çağrılır).
+  var LK = 'ozk.lastAdd'
+  var CASE = { single: 1, hok: 1, triple: 1, transom: 1, door: 1, pvc_panel_door: 1, coupled_door_win: 1 }
+  function lastAdd() {
+    try {
+      var o = JSON.parse(localStorage.getItem(LK) || 'null')
+      if (!o || !o.series || !o.preset) return null
+      var app = OZ.app && OZ.app(), cat = app && app.getCatalog && app.getCatalog()
+      var se = cat && cat.series && cat.series[o.series]
+      if (cat && cat.series && !se) return null
+      o.name = se ? String(se.shortName || se.name || o.series).split(' (')[0] : o.series
+      o.brand = se ? String(se.brand || '') : ''
+      return o
+    } catch (e) {
+      return null
+    }
+  }
+  function noteAdd(preset, ut) {
+    if (!ut || !ut.series || preset === 'alu_panel_door' || ut.series === 'ALU_PANEL_86') return
+    try {
+      localStorage.setItem(LK, JSON.stringify({ preset: CASE[preset] ? 'single' : preset, series: ut.series, scheme: CASE[preset] ? '' : ut.slideScheme || '' }))
+    } catch (e) {}
+  }
+  function quickAdd(create) {
+    if (OZ.isRO && OZ.isRO()) return false
+    var o = lastAdd()
+    if (!o || typeof create !== 'function') return false
+    if (o.scheme) pend = { series: o.series, scheme: o.scheme }
+    create(o.preset, o.series)
+    return true
+  }
+  function quickAddTitle() {
+    var o = lastAdd()
+    return o ? 'Yeni poz: ' + (o.brand ? o.brand + ' ' : '') + o.name + (o.scheme && o.scheme !== '2_panel' ? ' · ' + ((find(o.series, o.scheme) || [])[1] || '') : '') + ' (son seçilen profil) — profili değiştirmek için ⇄' : 'Yeni Poz Ekle (REHAU / ADOPEN seçimi)'
+  }
+  function addSwitch(n, open) {
+    var o = lastAdd()
+    if (!o) return null
+    return n.jsx('button', {
+      type: 'button', onClick: open, 'data-ozk-addswitch': '1',
+      title: 'Profili değiştir — şu an: ' + (o.brand ? o.brand + ' ' : '') + o.name,
+      className: 'ozk-addswitch flex h-7 items-center gap-0.5 rounded-md border border-brand-500/50 bg-brand-600/15 px-1.5 text-[10px] font-semibold text-brand-200 hover:bg-brand-600/30',
+      children: ['⇄ ', n.jsx('span', { className: 'ozk-addswitch-n', children: o.name })],
+    }, 'ozk-addswitch')
+  }
+
+  OZ.noteAdd = noteAdd
+  OZ.quickAdd = quickAdd
+  OZ.quickAddTitle = quickAddTitle
+  OZ.addSwitch = addSwitch
   OZ.slideX = slideX
   OZ.slideTitle = slideTitle
   OZ.schemeUI = schemeUI

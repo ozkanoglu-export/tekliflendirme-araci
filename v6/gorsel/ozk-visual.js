@@ -2763,7 +2763,7 @@
                 children: [
                   n.jsx('thead', {
                     children: n.jsxs('tr', {
-                      children: [T.glass, 'Ug (W/m²K)', T.thick, T.g, T.lt, T.rw].map(function (x) {
+                      children: (qdUS() ? [T.glass, 'COG U-factor (Btu/h·ft²·°F)', T.thick, 'SHGC', 'VT', T.rw] : [T.glass, 'Ug (W/m²K)', T.thick, T.g, T.lt, T.rw]).map(function (x) {
                         return n.jsx('th', { children: x }, x)
                       }),
                     }),
@@ -7820,7 +7820,14 @@
               })
               .join(cust)
           } else t = i18nText(s0, P)
-          if (US) t = nd.parentNode && nd.parentNode.closest && nd.parentNode.closest('svg') ? usSvg(usConv(t, lang)) : usConv(t, lang)
+          if (US) {
+            if (nd.parentNode && nd.parentNode.closest && nd.parentNode.closest('svg')) {
+              t = usSvg(usConv(t, lang))
+              // "EŞİK ALTI YÜKSELTME (" "135" " mm)": sayı inç oldu, ayrı kalan " mm" düşer
+              var pv = nd.previousSibling
+              if (/^\s*mm\b/.test(t) && pv && pv.nodeType === 3 && /"\s*$/.test(pv.nodeValue)) t = t.replace(/^\s*mm/, '')
+            } else t = usCell(nd, usConv(t, lang), lang)
+          }
           if (lang === 'EN') t = enConv(t, ENV)
           if (t !== s) {
             I18N_ORIG.set(nd, { orig: s, out: t })
@@ -8835,7 +8842,7 @@
         col ? esc(col) : '',
         [p.floor ? floorName(p.floor, lang) : '', p.note ? tr(p.note) : ''].filter(Boolean).map(esc).join(' · '),
         U.prod && p.prodNote ? '<span class="ozk-ud-pn">⚙ ' + esc(p.prodNote) + '</span>' : '',
-        esc(L[10]) + ': ' + num(per, 1) + ' m · ' + esc(L[11]) + ': ' + num(area, 2) + ' m²',
+        qdUS() ? esc(L[10]) + ': ' + qdM(per, true, lang) + ' · ' + esc(L[11]) + ': ' + qdA(area, true, lang) : esc(L[10]) + ': ' + num(per, 1) + ' m · ' + esc(L[11]) + ': ' + num(area, 2) + ' m²',
       ].filter(Boolean)
       var dw = d.vw / S,
         dh = d.vh / S
@@ -9935,6 +9942,46 @@
     ES: ['FUERA DE GARANTÍA', 'Esta posición está fuera de los límites técnicos señalados por el sistema; no está cubierta por la garantía del fabricante.', 'Motivo'],
     PT: ['FORA DA GARANTIA', 'Esta posição está fora dos limites técnicos assinalados pelo sistema; não está coberta pela garantia do fabricante.', 'Motivo'],
   }
+  /* Garanti dışı sebebi müşteri dilinde (kullanıcı 07.12: çeviriler sade ve anlaşılır). Programın teşhis cümleleri Türkçe;
+     bilinenler kalıpla çevrilir, bilinmeyen sebep yabancı dilde yazılmaz (genel cümle yeterli). İnç modunda birimler ABD. */
+  var WN_RX = [
+    [/^Cam kalınlığı \((\d+) mm\), (.+?) maks\. cam aralığını \((\d+) mm\) aşıyor!?$/, 'gmax'],
+    [/^Cam kalınlığı \((\d+) mm\), (.+?) min\. cam aralığının \((\d+) mm\) altında!?$/, 'gmin'],
+    [/^Kanat genişliği \((\d+) mm\) seri sınırını aşıyor$/, 'wmax'],
+    [/^Kanat genişliği \((\d+) mm\) minimumun altında$/, 'wmin'],
+    [/^Kanat yüksekliği \((\d+) mm\) seri sınırını aşıyor$/, 'hmax'],
+    [/^Kanat yüksekliği \((\d+) mm\) minimumun altında$/, 'hmin'],
+    [/^Cam alanı \(([\d.,]+) m²\) sınırı aşıyor$/, 'area'],
+    [/^Vasistas oran uyarısı \((\d+)×(\d+)\)$/, 'tilt'],
+    [/^(.+?): Tahmini kanat ağırlığı ~(\d+) kg \(>(\d+) kg\)$/, 'sw'],
+    [/^(.+?): Sabit cam ağırlığı ~(\d+) kg \(>(\d+) kg\)$/, 'fw'],
+    [/^(.+?): Cam birim ağırlığı \(([\d.,]+) kg\/m²\) > (\d+) kg\/m²$/, 'gw'],
+    [/^(.+?) profili kemer bükümünü desteklemiyor$/, 'arch'],
+    [/^Cam ölçüsü sıfırın altında$/, 'gneg'],
+  ]
+  var WN_T = {
+    EN: { gmax: 'Glass thickness ($1 mm) is more than the maximum for $2 ($3 mm)', gmin: 'Glass thickness ($1 mm) is less than the minimum for $2 ($3 mm)', wmax: 'Sash width ($1 mm) is over the series limit', wmin: 'Sash width ($1 mm) is under the minimum', hmax: 'Sash height ($1 mm) is over the series limit', hmin: 'Sash height ($1 mm) is under the minimum', area: 'Glass area ($1 m²) is over the limit', tilt: 'Tilt sash proportions ($1 mm × $2 mm)', sw: '$1: estimated sash weight about $2 kg (limit $3 kg)', fw: '$1: fixed glass weight about $2 kg (limit $3 kg)', gw: '$1: glass weight $2 kg/m² (limit $3 kg/m²)', arch: '$1 profile cannot be bent into an arch', gneg: 'Glass size is below zero' },
+    DE: { gmax: 'Glasstärke ($1 mm) über dem Maximum von $2 ($3 mm)', gmin: 'Glasstärke ($1 mm) unter dem Minimum von $2 ($3 mm)', wmax: 'Flügelbreite ($1 mm) über der Systemgrenze', wmin: 'Flügelbreite ($1 mm) unter dem Minimum', hmax: 'Flügelhöhe ($1 mm) über der Systemgrenze', hmin: 'Flügelhöhe ($1 mm) unter dem Minimum', area: 'Glasfläche ($1 m²) über der Grenze', tilt: 'Kippflügel-Proportionen ($1 mm × $2 mm)', sw: '$1: Flügelgewicht ca. $2 kg (Grenze $3 kg)', fw: '$1: Festglasgewicht ca. $2 kg (Grenze $3 kg)', gw: '$1: Glasgewicht $2 kg/m² (Grenze $3 kg/m²)', arch: 'Profil $1 kann nicht gebogen werden', gneg: 'Glasmaß unter null' },
+    NL: { gmax: 'Glasdikte ($1 mm) boven het maximum van $2 ($3 mm)', gmin: 'Glasdikte ($1 mm) onder het minimum van $2 ($3 mm)', wmax: 'Vleugelbreedte ($1 mm) boven de systeemgrens', wmin: 'Vleugelbreedte ($1 mm) onder het minimum', hmax: 'Vleugelhoogte ($1 mm) boven de systeemgrens', hmin: 'Vleugelhoogte ($1 mm) onder het minimum', area: 'Glasoppervlak ($1 m²) boven de grens', tilt: 'Verhouding kipvleugel ($1 mm × $2 mm)', sw: '$1: vleugelgewicht ca. $2 kg (grens $3 kg)', fw: '$1: gewicht vast glas ca. $2 kg (grens $3 kg)', gw: '$1: glasgewicht $2 kg/m² (grens $3 kg/m²)', arch: 'Profiel $1 kan niet gebogen worden', gneg: 'Glasmaat onder nul' },
+    FR: { gmax: 'Épaisseur du vitrage ($1 mm) supérieure au maximum de $2 ($3 mm)', gmin: 'Épaisseur du vitrage ($1 mm) inférieure au minimum de $2 ($3 mm)', wmax: 'Largeur d’ouvrant ($1 mm) au-delà de la limite du système', wmin: 'Largeur d’ouvrant ($1 mm) sous le minimum', hmax: 'Hauteur d’ouvrant ($1 mm) au-delà de la limite du système', hmin: 'Hauteur d’ouvrant ($1 mm) sous le minimum', area: 'Surface de vitrage ($1 m²) au-delà de la limite', tilt: 'Proportions de l’abattant ($1 mm × $2 mm)', sw: '$1 : poids d’ouvrant env. $2 kg (limite $3 kg)', fw: '$1 : poids du vitrage fixe env. $2 kg (limite $3 kg)', gw: '$1 : poids du vitrage $2 kg/m² (limite $3 kg/m²)', arch: 'Le profil $1 ne peut pas être cintré', gneg: 'Dimension de vitrage inférieure à zéro' },
+    IT: { gmax: 'Spessore vetro ($1 mm) oltre il massimo di $2 ($3 mm)', gmin: 'Spessore vetro ($1 mm) sotto il minimo di $2 ($3 mm)', wmax: 'Larghezza anta ($1 mm) oltre il limite del sistema', wmin: 'Larghezza anta ($1 mm) sotto il minimo', hmax: 'Altezza anta ($1 mm) oltre il limite del sistema', hmin: 'Altezza anta ($1 mm) sotto il minimo', area: 'Superficie vetro ($1 m²) oltre il limite', tilt: 'Proporzioni anta a vasistas ($1 mm × $2 mm)', sw: '$1: peso anta circa $2 kg (limite $3 kg)', fw: '$1: peso vetro fisso circa $2 kg (limite $3 kg)', gw: '$1: peso vetro $2 kg/m² (limite $3 kg/m²)', arch: 'Il profilo $1 non si può curvare', gneg: 'Misura vetro sotto zero' },
+    RU: { gmax: 'Толщина стекла ($1 мм) больше максимума для $2 ($3 мм)', gmin: 'Толщина стекла ($1 мм) меньше минимума для $2 ($3 мм)', wmax: 'Ширина створки ($1 мм) больше предела системы', wmin: 'Ширина створки ($1 мм) меньше минимума', hmax: 'Высота створки ($1 мм) больше предела системы', hmin: 'Высота створки ($1 мм) меньше минимума', area: 'Площадь стекла ($1 м²) больше предела', tilt: 'Пропорции откидной створки ($1 мм × $2 мм)', sw: '$1: вес створки около $2 кг (предел $3 кг)', fw: '$1: вес глухого стекла около $2 кг (предел $3 кг)', gw: '$1: вес стекла $2 кг/м² (предел $3 кг/м²)', arch: 'Профиль $1 нельзя гнуть в арку', gneg: 'Размер стекла меньше нуля' },
+    AR: { gmax: 'سماكة الزجاج ($1 مم) أكبر من الحد الأقصى لـ $2 ($3 مم)', gmin: 'سماكة الزجاج ($1 مم) أقل من الحد الأدنى لـ $2 ($3 مم)', wmax: 'عرض الضلفة ($1 مم) أكبر من حد النظام', wmin: 'عرض الضلفة ($1 مم) أقل من الحد الأدنى', hmax: 'ارتفاع الضلفة ($1 مم) أكبر من حد النظام', hmin: 'ارتفاع الضلفة ($1 مم) أقل من الحد الأدنى', area: 'مساحة الزجاج ($1 م²) أكبر من الحد', tilt: 'نسب الضلفة القلابة ($1 مم × $2 مم)', sw: '$1: وزن الضلفة حوالي $2 كغ (الحد $3 كغ)', fw: '$1: وزن الزجاج الثابت حوالي $2 كغ (الحد $3 كغ)', gw: '$1: وزن الزجاج $2 كغ/م² (الحد $3 كغ/م²)', arch: 'لا يمكن ثني المقطع $1 على شكل قوس', gneg: 'مقاس الزجاج أقل من الصفر' },
+    ES: { gmax: 'Espesor del vidrio ($1 mm) mayor que el máximo de $2 ($3 mm)', gmin: 'Espesor del vidrio ($1 mm) menor que el mínimo de $2 ($3 mm)', wmax: 'Ancho de hoja ($1 mm) por encima del límite del sistema', wmin: 'Ancho de hoja ($1 mm) por debajo del mínimo', hmax: 'Alto de hoja ($1 mm) por encima del límite del sistema', hmin: 'Alto de hoja ($1 mm) por debajo del mínimo', area: 'Superficie de vidrio ($1 m²) por encima del límite', tilt: 'Proporciones de la hoja abatible ($1 mm × $2 mm)', sw: '$1: peso de la hoja aprox. $2 kg (límite $3 kg)', fw: '$1: peso del vidrio fijo aprox. $2 kg (límite $3 kg)', gw: '$1: peso del vidrio $2 kg/m² (límite $3 kg/m²)', arch: 'El perfil $1 no se puede curvar', gneg: 'Medida de vidrio menor que cero' },
+    PT: { gmax: 'Espessura do vidro ($1 mm) acima do máximo de $2 ($3 mm)', gmin: 'Espessura do vidro ($1 mm) abaixo do mínimo de $2 ($3 mm)', wmax: 'Largura da folha ($1 mm) acima do limite do sistema', wmin: 'Largura da folha ($1 mm) abaixo do mínimo', hmax: 'Altura da folha ($1 mm) acima do limite do sistema', hmin: 'Altura da folha ($1 mm) abaixo do mínimo', area: 'Área de vidro ($1 m²) acima do limite', tilt: 'Proporções da folha basculante ($1 mm × $2 mm)', sw: '$1: peso da folha aprox. $2 kg (limite $3 kg)', fw: '$1: peso do vidro fixo aprox. $2 kg (limite $3 kg)', gw: '$1: peso do vidro $2 kg/m² (limite $3 kg/m²)', arch: 'O perfil $1 não pode ser curvado', gneg: 'Medida do vidro abaixo de zero' },
+  }
+  function wnReason(t, lang) {
+    if (lang === 'TR') return t
+    var T = WN_T[lang] || WN_T.EN
+    for (var i = 0; i < WN_RX.length; i++) {
+      var m = WN_RX[i][0].exec(t)
+      if (m)
+        return T[WN_RX[i][1]].replace(/\$(\d)/g, function (x, k) {
+          return m[+k] || ''
+        })
+    }
+    return ''
+  }
   function warrantyAttrs(geo, coupled) {
     try {
       var ds = []
@@ -9952,8 +9999,17 @@
           add(u.geo)
         })
       if (!ds.length) return {}
-      var w = WN[quoteLang()] || WN.EN
-      return { 'data-ozk-wn': '⚠ ' + w[0] + ' — ' + w[1] + '\n' + w[2] + ': ' + ds.join(' · ') }
+      var lg = quoteLang()
+      var w = WN[lg] || WN.EN
+      ds = ds
+        .map(function (t) {
+          var x = wnReason(t, lg)
+          if (x && qdUS()) x = usConv(x, lg)
+          if (x && lg === 'EN') x = enConv(x, enVariant())
+          return x
+        })
+        .filter(Boolean)
+      return { 'data-ozk-wn': '⚠ ' + w[0] + ' — ' + w[1] + (ds.length ? '\n' + w[2] + ': ' + ds.join(' · ') : '') }
     } catch (e) {
       return {}
     }
@@ -10817,6 +10873,15 @@
     t = t.replace(/Ψg\s*=\s*(\d+(?:[.,]\d+)?)/g, function (m, v) {
       return 'Ψg=' + f(parseFloat(String(v).replace(',', '.')) * 0.5778, 3) + ' Btu/h·ft·°F'
     })
+    // cam kapasitesi gibi liste: "22, 24, 32-34, 42 mm" → her biri inç
+    t = t.replace(/((?:\d+(?:-\d+)?,\s*)+\d+(?:-\d+)?)\s*mm\b/g, function (m, list) {
+      return list.replace(/\d+/g, function (v) { return qdIn(+v) })
+    })
+    // sineklik kasa profili "30×40 Alu" (mm)
+    t = t.replace(/\b(\d{2})\s*[×x]\s*(\d{2})(\s+Alu)/g, function (m, a, b, r) {
+      return qdIn(+a) + ' × ' + qdIn(+b) + r
+    })
+    t = t.replace(/\bUg\s*\(W\/m²K\)/g, 'COG U (Btu/h·ft²·°F)').replace(/\(W\/m²K\)/g, '(Btu/h·ft²·°F)')
     t = t.replace(new RegExp(NUM + '\\s*[×x]\\s*' + NUM + '\\s*mm\\b', 'g'), function (m, a, b) {
       return qdIn(usNum(a)) + ' × ' + qdIn(usNum(b))
     })
@@ -10842,6 +10907,26 @@
       return 'VT = ' + (v / 100).toFixed(2)
     })
     t = t.replace(/\(mm\)/g, '(in)')
+    t = t.replace(/"\s*mm\b/g, '"') // parçalı çizim yazısında sayı çevrildi, birim ayrı kaldıysa
+    return t
+  }
+  // tablo hücresi (programın "Kullanılan camlar" tablosu): Ug sütununda yalın sayı → U-factor, g / ışık geçirgenliği %54 → 0.54
+  function usCell(nd, t, lang) {
+    try {
+      var td = nd.parentNode && nd.parentNode.closest && nd.parentNode.closest('td')
+      if (!td) return t
+      var tb = td.closest('table')
+      if (!tb || tb.closest('.ozk-qd,.ozk-qsum,.ozk-qalt')) return t
+      var hr = tb.tHead && tb.tHead.rows[0] ? tb.tHead.rows[0] : tb.rows[0]
+      var hc = hr && hr.cells[td.cellIndex]
+      if (!hc || hc === td) return t
+      var h = hc.textContent || ''
+      var D = qdDec(lang)
+      if (/^\s*\d+(?:[.,]\d+)?\s*$/.test(t) && /W\/m²K|Btu/.test(h)) return (parseFloat(t.replace(',', '.')) * 0.1761).toFixed(2).replace('.', D)
+      var m = /^\s*%\s?(\d+(?:[.,]\d+)?)\s*$|^\s*(\d+(?:[.,]\d+)?)\s?%\s*$/.exec(t)
+      if (m && /(^|\s)g\b|SHGC|\bVT\b|ışık|light|licht|lumi|luce|luz|свет|الضوء|transm/i.test(h))
+        return (parseFloat((m[1] || m[2]).replace(',', '.')) / 100).toFixed(2).replace('.', D)
+    } catch (e) {}
     return t
   }
   // çizimdeki ölçü yazıları (programın kendi çizimi bazı ölçüleri inç modunda da mm yazıyor): yalın sayı, h=650, P:195 → inç
