@@ -8325,7 +8325,7 @@
       })
       xr.parentNode.insertBefore(er, xr.nextSibling)
     }
-    er.style.display = quoteLang() === 'EN' ? '' : 'none'
+    er.style.display = 'none' // v13.102: seçim artık dil düğmelerinde (EN-US / EN-GB)
     // uygulamanın kendi seçili / seçili değil düğme stili (gece/gündüz temasıyla birlikte doğru renk)
     var ON = 'rounded-lg border px-3 py-1 text-[11px] font-semibold border-brand-400 bg-brand-600 text-white on'
     var OFF = 'rounded-lg border px-3 py-1 text-[11px] font-semibold border-ink-800 bg-ink-950 text-ink-400'

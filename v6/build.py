@@ -267,6 +267,12 @@ def _jsobj(d):
 sub(E('"التركيب والسقالات غير مشمولة (عقد توريد فقط)."]}}'),
     lambda m: '"التركيب والسقالات غير مشمولة (عقد توريد فقط)."]},ES:' + _jsobj(_im.ES) + ',PT:' + _jsobj(_im.PT) + '}', 'teklif sözlüğü: ES + PT')
 sub(E('{code:"AR",flag:"🇸🇦",label:"العربية",rtl:!0}]'), '{code:"AR",flag:"🇸🇦",label:"العربية",rtl:!0},{code:"ES",flag:"🇪🇸",label:"Español"},{code:"PT",flag:"🇵🇹",label:"Português"}]', 'dil listesi (bayraklı): ES + PT')
+# Teklif dili: İngilizce iki düğme (EN-US varsayılan / EN-GB) — commercial.enVariant; başlık 10 dil (kullanıcı 07.12: "hâlâ GB")
+sub(E('"Teklif Dili (8 Dil — TR / EN / DE / NL / FR / IT / RU / AR)"'), '"Teklif Dili (10 Dil · İngilizce: ABD / İngiliz)"', 'teklif dili başlığı 10 dil')
+sub(E('children:Bv.map(E=>n.jsxs("button",{onClick:()=>b({language:E.code}),className:`flex items-center justify-center gap-1 rounded-lg border py-1.5 text-[11px] font-bold transition ${c.language===E.code?'),
+    'children:Bv.flatMap(E=>E.code==="EN"?[{...E,flag:"🇺🇸",v:"US"},{...E,flag:"🇬🇧",v:"GB"}]:[E]).map(E=>n.jsxs("button",{onClick:()=>b(E.v?{language:"EN",enVariant:E.v}:{language:E.code}),className:`flex items-center justify-center gap-1 rounded-lg border py-1.5 text-[11px] font-bold transition ${c.language===E.code&&(!E.v||(c.enVariant==="GB"?"GB":"US")===E.v)?',
+    'teklif dili: EN-US / EN-GB düğmeleri')
+sub(E('children:[n.jsx("span",{children:E.flag})," ",E.code]},E.code))'), 'children:[n.jsx("span",{children:E.flag})," ",E.v?"EN-"+E.v:E.code]},E.code+(E.v||"")))', 'teklif dili: EN-US / EN-GB yazısı')
 sub(E('{code:"AR",label:"العربية (AR)"}]'), '{code:"AR",label:"العربية (AR)"},{code:"ES",label:"Español (ES)"},{code:"PT",label:"Português (PT)"}]', 'dil listesi: ES + PT')
 
 # Kat sınıflandırma (E1): poz alanı `floor` kayıtta korunur, çizim panelinde "🏢 Kat" seçimi, listede kat etiketi
