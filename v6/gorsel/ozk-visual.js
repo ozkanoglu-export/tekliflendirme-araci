@@ -10678,6 +10678,17 @@
     if (ex && ex.enabled && +ex.heightDeductMm > 0) v += ' + ' + X[2].replace('{b}', mm(+ex.heightDeductMm))
     return [X[0], v]
   }
+  // Kompakt poz kartı: alüminyum eşik satırı (kullanıcı 07.12: "alüminyum eşik varsa mutlaka yazmalı"); fiyattaki bayrakla aynı (geo.threshold = kapı + alu20)
+  function qThrLine(n, E, c) {
+    try {
+      if (!E || !E.geo || !E.geo.threshold) return null
+      var t = qdThr(E.pos, String((c && c.language) || 'TR').toUpperCase(), qdUS())
+      if (!t) return null
+      return n.jsxs('div', { children: [n.jsxs('span', { className: 'text-slate-400', children: [t[0], ': '] }), t[1]] })
+    } catch (e) {
+      return null
+    }
+  }
   // ABD birimleri (inç modu): NFRC adları
   var QD_US = { uw: 'U-factor (NFRC)', ug: 'Center-of-glass U-factor', g: 'SHGC', tv: 'VT (visible transmittance)', avg: 'Average U-factor' }
   function qdL(lang, us) {
@@ -11529,6 +11540,7 @@
     terms: terms,
     specSection: specSection,
     qDetail: qDetail,
+    qThrLine: qThrLine,
     qSummary: qSummary,
     qAlt: qAlt,
     altUI: altUI,

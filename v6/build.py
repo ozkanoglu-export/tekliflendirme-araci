@@ -676,6 +676,28 @@ sub(rf'value:({ID})\.series,onChange:({ID})=>({ID})\(\2\.target\.value\),classNa
                f'{OZ}&&OZKV.noteSeries&&OZKV.noteSeries({m.group(1)},{m.group(2)}.target.value)}},'
                'className:"h-9 w-full rounded-lg border border-ink-700 bg-ink-900 px-2 text-xs text-white"'),
     'Profil Serisi seçimi → son profil')
+# Alüminyum eşik her teklif modunda (Sade/Tam/Detaylı) poz özelliklerinde yazsın (kullanıcı 07.12: "alüminyum eşik varsa mutlaka yazmalı")
+# Koşul fiyattakiyle aynı geometri bayrağı (A.threshold) → yalnız eşik fiyatlanan pozlarda yazar; fiyat değişmez.
+sub(rf'(({ID})\.thresholdExtH>0&&({ID})\.push\(`Eşik Altı Özel Yükseltme \(-\$\{{\2\.thresholdExtH\}}mm\)`\))',
+    lambda m: f'{m.group(2)}.threshold&&{m.group(3)}.push("20 mm Alüminyum Düşük Eşik"),{m.group(1)}',
+    'Teklif özelliği: alüminyum eşik')
+# ADOPEN Perge basit sürme: otomatik 4+12+4 Isıcam Sinerji (kullanıcı 07.12: "ADOPEN basit sürmede otomatik olarak onu atsın").
+# Yalnız yeni poz / seri değişiminde varsayılan cam; mevcut pozların camı ve fiyat hesabı değişmez, kullanıcı sonra istediği camı seçer.
+sub(rf'(function ({ID})\(({ID}),({ID})\)\{{const ({ID})=\4\?\?({ID});if\(!\3\|\|\3\.isAluPanelDoor\)return"DC4164SN";)',
+    lambda m: m.group(1) + f'if({m.group(3)}.key==="PERGE_SURME"&&{m.group(5)}.glasses.DC4124SN)return"DC4124SN";',
+    'Perge varsayılan cam (seri temel camı)')
+sub(rf'(const ({ID})=\(({ID}),({ID})\)=>\{{if\(!\4\|\|\4\.isAluPanelDoor\)return \3;)(const {ID}=({ID})\.glasses\[\3\])',
+    lambda m: m.group(1) + f'if({m.group(4)}.key==="PERGE_SURME"&&{m.group(6)}.glasses.DC4124SN)return"DC4124SN";' + m.group(5),
+    'Perge varsayılan cam (yeni poz)')
+def _perge_bt(m):
+    P, X, HT, KE, EN, YE = m.group(3), m.group(5), m.group(6), m.group(7), m.group(8), m.group(9)
+    return (m.group(1) + f'{P}==="PERGE_SURME"&&{KE}.series!=={P}&&!{YE}&&{X}.glasses.DC4124SN&&'
+            f'({HT}="DC4124SN",{EN}="ADOPEN basit sürme → 4+12+4 Isıcam Sinerji temel seçildi (İsterseniz değiştirebilirsiniz)");')
+sub(rf'((?<![\w$])({ID})=({ID})=>\{{const ({ID})=({ID})\.series\[\3\],.{{0,1500}}?let ({ID})=({ID})\.glass,({ID})="";if\({ID}&&!({ID})\)\{{.{{0,900}}?İkili Cam\$\{{{ID}\}} temel seçildi \(İsterseniz değiştirebilirsiniz\)`\}}\}})',
+    _perge_bt, 'Perge varsayılan cam (seri değişimi)')
+sub(r'(([\w$]+)\.isAluPanelDoor\?"82 mm 4-Cam Alu Panel \(RC2\)":\(window\.OZKV\?OZKV\.gName\([^)]*\):[\w$]+\.name\)\]\}\),)',
+    lambda m: m.group(1) + f'{OZ}&&OZKV.qThrLine?OZKV.qThrLine({QJ},E,{QCOM}):null,',
+    'kompakt kart: alüminyum eşik satırı')
 
 # Donanım seti adedi: leaf.hwQty (yalnız yeni sürme şemalarında = hareketli kanat sayısı; yoksa 1 → orijinal fiyat aynen)
 sub(rf'({ID})\.hardwareKey&&({ID})\.set\(\1\.hardwareKey,\(\2\.get\(\1\.hardwareKey\)\?\?0\)\+1\)',
