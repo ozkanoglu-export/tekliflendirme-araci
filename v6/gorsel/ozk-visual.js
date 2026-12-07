@@ -5982,6 +5982,10 @@
     var rq = R.useState([]),
       reqs = rq[0],
       setReqs = rq[1]
+    // v13.98: varsayılan yalnız kendi projelerin; başkasınınkini üstteki kişi seçiciden (düzenleme kuralları aynı: sahiplik/devir)
+    var ws = R.useState('mine'),
+      who = ws[0],
+      setWho = ws[1]
     function load() {
       erpCall('pcd:list', {})
         .then(function (r) {
@@ -6028,7 +6032,18 @@
     if (!ERP.on) return null
     var SL = { draft: 'Taslak', quoted: 'Teklif verildi', sold: 'Satış', cancelled: 'İptal', archived: 'Arşiv' }
     var ql = q.toLocaleLowerCase('tr')
+    var people = []
+    ;(rows || []).forEach(function (x) {
+      if (!x.mine && x.owner && !people.some(function (p) { return p[0] === x.owner }))
+        people.push([x.owner, x.owner_name || '?'])
+    })
+    people.sort(function (a, b) {
+      return a[1].localeCompare(b[1], 'tr')
+    })
+    var whoOk = who === 'mine' || who === 'all' || people.some(function (p) { return p[0] === who })
+    var whoV = whoOk ? who : 'mine'
     var list = (rows || []).filter(function (x) {
+      if (whoV === 'mine' ? !x.mine : whoV !== 'all' && x.owner !== whoV) return false
       return !ql || [x.title, x.quote_no, x.customer, x.owner_name, x.country].join(' ').toLocaleLowerCase('tr').indexOf(ql) >= 0
     })
     return n.jsxs('div', {
@@ -6037,10 +6052,26 @@
         n.jsxs('div', {
           className: 'flex flex-wrap items-center justify-between gap-2 border-b border-ink-800 pb-2',
           children: [
-            n.jsx('span', { className: 'font-bold text-sky-300', children: '☁ ERP Projeleri — otomatik taslaklar dahil (' + (rows ? rows.length : '…') + ')' }),
+            n.jsx('span', { className: 'font-bold text-sky-300', children: '☁ ERP Projeleri — otomatik taslaklar dahil (' + (rows ? list.length : '…') + ')' }),
             n.jsxs('div', {
               className: 'flex items-center gap-1.5',
               children: [
+                n.jsx('select', {
+                  'data-ozk-who': '',
+                  value: whoV,
+                  title: 'Kimin projeleri — başkasının projesini açabilirsin, değiştirmek için yine sahibinden izin gerekir',
+                  onChange: function (ev) {
+                    setWho(ev.target.value)
+                  },
+                  className: 'h-7 max-w-[170px] rounded border border-ink-700 bg-ink-950 px-1.5 text-[11px] text-white',
+                  children: [n.jsx('option', { value: 'mine', children: 'Benim projelerim' }, 'mine')]
+                    .concat(
+                      people.map(function (p) {
+                        return n.jsx('option', { value: p[0], children: p[1] }, p[0])
+                      }),
+                    )
+                    .concat([n.jsx('option', { value: 'all', children: 'Herkes' }, 'all')]),
+                }),
                 n.jsx('input', {
                   value: q,
                   onChange: function (ev) {
@@ -6113,6 +6144,12 @@
                   )
                 }),
               ],
+            })
+          : null,
+        rows && !list.length
+          ? n.jsx('div', {
+              className: 'ozk-who-empty text-[11px] text-ink-400',
+              children: whoV === 'mine' && people.length ? 'Senin projen yok — başkasının projelerini görmek için üstten kişi seç.' : 'Proje yok.',
             })
           : null,
         n.jsx('div', {
@@ -7753,15 +7790,19 @@
         var want = lang.toLowerCase()
         if (sh.getAttribute('lang') !== want) sh.setAttribute('lang', want) // büyük harf başlıklar dile göre (PROFILE, İ değil)
         var P = lang === 'TR' ? null : i18nPrep(lang)
+        var US = qdUS(),
+          ENV = enVariant()
         var cust = ''
         try {
           var cu = APP.getProject().customer || {}
           cust = String(cu.company || '').trim()
         } catch (e) {}
+        usMerge(sh, US, lang, ENV, P, cust)
         var w = document.createTreeWalker(sh, NodeFilter.SHOW_TEXT, null)
         var nd
         while ((nd = w.nextNode())) {
           // aslı saklanır: dil geri değişince (ör. TR) çevrilmiş yazı kalmasın
+          if (nd.__us && nd.nodeValue === nd.__us.out[0]) continue // parçalı yazı birlikte çevrildi (usMerge); tekrar çevrilmez
           var rec = I18N_ORIG.get(nd)
           var s = rec && nd.nodeValue === rec.out ? rec.orig : nd.nodeValue
           if (!s || s.length < 2) continue
@@ -7779,6 +7820,8 @@
               })
               .join(cust)
           } else t = i18nText(s0, P)
+          if (US) t = nd.parentNode && nd.parentNode.closest && nd.parentNode.closest('svg') ? usSvg(usConv(t, lang)) : usConv(t, lang)
+          if (lang === 'EN') t = enConv(t, ENV)
           if (t !== s) {
             I18N_ORIG.set(nd, { orig: s, out: t })
             if (nd.nodeValue !== t) nd.nodeValue = t
@@ -7813,7 +7856,7 @@
       if (!dims && (/\bitalic\b/.test(c) || /font-bold text-slate-700/.test(c))) rows[k].classList.add('ozk-q2')
     }
     var ths = sh.querySelectorAll('thead th:first-child')
-    for (var j = 0; j < ths.length; j++) if ((ths[j].textContent || '').trim() === '#') ths[j].closest('table').classList.add('ozk-q2')
+    for (var j = 0; j < ths.length; j++) if ((ths[j].textContent || '').trim() === '#' && !ths[j].closest('.ozk-qd')) ths[j].closest('table').classList.add('ozk-q2')
   }
   // Poz görselleri: 'fit' = teklifi sığdır (çizim sütunu geniş, boşluk yok) · 'page' = her sayfaya bir poz (büyük görsel)
   var QLAY = 'ozk.quote.layout'
@@ -7845,9 +7888,17 @@
   }
   function qToggleUi() {
     var root = document.documentElement
-    if (qFull()) root.setAttribute('data-ozk-qfull', '1')
-    else root.removeAttribute('data-ozk-qfull')
+    var qm = qMode()
+    if (root.getAttribute('data-ozk-qfull') !== qm) root.setAttribute('data-ozk-qfull', qm)
+    var xsv = qXs() ? '1' : '0'
+    if (root.getAttribute('data-ozk-qxs') !== xsv) root.setAttribute('data-ozk-qxs', xsv)
     root.setAttribute('data-ozk-qlay', qLayout())
+    // inç modu / İngilizce yazım değişince teklif yazıları yeniden çevrilir
+    var usig = (qdUS() ? 'in' : 'mm') + enVariant()
+    if (qToggleUi._u !== usig) {
+      qToggleUi._u = usig
+      i18nSchedule()
+    }
     var kb = Array.prototype.slice.call(document.querySelectorAll('aside button')).filter(function (b) {
       return /Kompakt/.test(b.textContent || '')
     })[0]
@@ -7855,7 +7906,7 @@
     var host = kb.parentElement
     var t = document.getElementById('ozk-qdetail')
     if (!t) {
-      t = qRow('ozk-qdetail', 'Teknik ayrıntı', [['0', 'Sade'], ['1', 'Tam']], function (v) {
+      t = qRow('ozk-qdetail', 'Teknik ayrıntı', [['0', 'Sade'], ['1', 'Tam'], ['2', 'Detaylı']], function (v) {
         try {
           localStorage.setItem(QFULL, v)
         } catch (er) {}
@@ -7871,6 +7922,27 @@
       })
       t.parentNode.insertBefore(l, t.nextSibling)
     }
+    var xr = document.getElementById('ozk-qxs')
+    if (!xr) {
+      xr = qRow('ozk-qxs', 'Profil kesiti', [['0', 'Gizle'], ['1', 'Teklifte göster'], ['doc', '📐 Kesit çıktısı']], function (v) {
+        if (v === 'doc') return xsOpen()
+        try {
+          localStorage.setItem(QXS, v)
+        } catch (er) {}
+      })
+      l.parentNode.insertBefore(xr, l.nextSibling)
+    }
+    var er = document.getElementById('ozk-envar')
+    if (!er) {
+      er = qRow('ozk-envar', 'İngilizce', [['US', '🇺🇸 ABD'], ['GB', '🇬🇧 İngiliz']], function (v) {
+        if (roBlock()) return
+        editPJ(function (pr) {
+          return Object.assign({}, pr, { commercial: Object.assign({}, pr.commercial, { enVariant: v === 'GB' ? 'GB' : 'US' }) })
+        })
+      })
+      xr.parentNode.insertBefore(er, xr.nextSibling)
+    }
+    er.style.display = quoteLang() === 'EN' ? '' : 'none'
     // uygulamanın kendi seçili / seçili değil düğme stili (gece/gündüz temasıyla birlikte doğru renk)
     var ON = 'rounded-lg border px-3 py-1 text-[11px] font-semibold border-brand-400 bg-brand-600 text-white on'
     var OFF = 'rounded-lg border px-3 py-1 text-[11px] font-semibold border-ink-800 bg-ink-950 text-ink-400'
@@ -7878,9 +7950,15 @@
       var c = on ? ON : OFF
       if (el.className !== c) el.className = c
     }
-    var full = qFull()
-    mark(t.querySelector('[data-v="0"]'), !full)
-    mark(t.querySelector('[data-v="1"]'), full)
+    mark(t.querySelector('[data-v="0"]'), qm === '0')
+    mark(t.querySelector('[data-v="1"]'), qm === '1')
+    mark(t.querySelector('[data-v="2"]'), qm === '2')
+    mark(xr.querySelector('[data-v="0"]'), xsv === '0')
+    mark(xr.querySelector('[data-v="1"]'), xsv === '1')
+    mark(xr.querySelector('[data-v="doc"]'), false)
+    var ev = enVariant()
+    mark(er.querySelector('[data-v="US"]'), ev === 'US')
+    mark(er.querySelector('[data-v="GB"]'), ev === 'GB')
     var lay = qLayout()
     mark(l.querySelector('[data-v="fit"]'), lay === 'fit')
     mark(l.querySelector('[data-v="page"]'), lay === 'page')
@@ -10130,6 +10208,781 @@
     if (s === mv) return { slideTravelM: half }
     return null
   }
+  /* ===== v13.98 Detaylı teklif (kullanıcı 07.12, Polonya Eko-Okna örneği: "bizim teklifler de en az bu kadar detaylı olsun ve
+     detaylar ayrı ayrı verilsin") + inç modunda ABD birimleri (in, lb, ft², ft, NFRC U-factor Btu/h·ft²·°F = W/m²K × 0,1761,
+     SHGC = g, VT = Tv) + profil kesiti (cross section) + alternatif poz (pos.alternatives; toplamlara GİRMEZ, ayrı fiyat).
+     Yalnız görünüm: fiyat hesabı (Furkan'ın mantığı) aynen; satırların kendi hesap sonucu (line) okunur. */
+  var QD = {
+    TR: { det: 'Ürün ayrıntıları', cin: 'İç renk', cout: 'Dış renk', size: 'Dış ölçü (G × Y)', open: 'Kanatlar / açılım', fixed: 'Sabit bölme', acc: 'Aksesuar ve donanım', qty: 'Adet', perf: 'Performans değerleri', uw: 'Isı geçirgenliği (Uw)', ug: 'Ug', g: 'g', tv: 'Işık geçirgenliği', wt: 'Ağırlık', per: 'Çevre', area: 'Alan', unit: 'birim', tot: 'toplam', gl: 'Cam listesi', comp: 'Cam yapısı', gsize: 'Cam ölçüsü', msg: 'Bilgiler', rw: 'Ses yalıtımı Rw (C;Ctr)', big: 'Bu camın alanı 3 m²’nin üzerinde: 6 mm (temperli) cam önerilir', sumT: 'Isı geçirgenlik ve ağırlık özeti', pos: 'Poz', avg: 'Ortalama Uw', totW: 'Toplam ağırlık', totP: 'Toplam çevre', totA: 'Toplam alan', conf: 'Müşteri onayı', confTxt: 'Ölçüleri, renkleri, açılım yönlerini, camları ve aksesuarları kontrol ettim; bu teklifi onaylıyorum.', sign: 'İmza / Kaşe', date: 'Tarih', name: 'Ad Soyad', xs: 'Profil kesiti', alt: 'Alternatifler', orig: 'Orijinal', altN: 'Alternatif', pick: 'Müşteri hangi seçeneği isterse o fiyat geçerlidir; ana toplam orijinal seçeneğe göredir.', diff: 'Fark', uprice: 'Birim fiyat', lprice: 'Toplam', ops: { tiltturn: 'Çift açılım', turn: 'Açılır', tilt: 'Vasistas', slide: 'Sürme', liftslide: 'Kaldır-sür', door: 'Kapı kanadı' }, l: 'sol', r: 'sağ' },
+    EN: { det: 'Product details', cin: 'Inside color', cout: 'Outside color', size: 'Outer size (W × H)', open: 'Sashes / opening', fixed: 'Fixed pane', acc: 'Hardware & accessories', qty: 'Qty', perf: 'Performance', uw: 'Thermal transmittance (Uw)', ug: 'Ug', g: 'g', tv: 'Light transmittance', wt: 'Weight', per: 'Perimeter', area: 'Area', unit: 'each', tot: 'total', gl: 'Glass list', comp: 'Glass build-up', gsize: 'Glass size', msg: 'Notes', rw: 'Sound insulation Rw (C;Ctr)', big: 'This glass is larger than 3 m²: 6 mm (tempered) glass is recommended', sumT: 'Thermal & weight summary', pos: 'Item', avg: 'Average Uw', totW: 'Total weight', totP: 'Total perimeter', totA: 'Total area', conf: 'Customer approval', confTxt: 'I have checked the sizes, colors, opening directions, glass and hardware, and I approve this quote.', sign: 'Signature / stamp', date: 'Date', name: 'Name', xs: 'Profile cross section', alt: 'Alternatives', orig: 'Original', altN: 'Alternative', pick: 'The price of the option the customer chooses applies; the main total is based on the original option.', diff: 'Difference', uprice: 'Unit price', lprice: 'Total', ops: { tiltturn: 'Tilt & turn', turn: 'Side-hung', tilt: 'Tilt', slide: 'Sliding', liftslide: 'Lift & slide', door: 'Door leaf' }, l: 'left', r: 'right' },
+    DE: { det: 'Produktdetails', cin: 'Farbe innen', cout: 'Farbe außen', size: 'Außenmaß (B × H)', open: 'Flügel / Öffnung', fixed: 'Festverglasung', acc: 'Beschlag & Zubehör', qty: 'Menge', perf: 'Leistungswerte', uw: 'Wärmedurchgang (Uw)', ug: 'Ug', g: 'g', tv: 'Lichtdurchlässigkeit', wt: 'Gewicht', per: 'Umrandung', area: 'Fläche', unit: 'Stück', tot: 'gesamt', gl: 'Glasliste', comp: 'Glasaufbau', gsize: 'Glasmaß', msg: 'Hinweise', rw: 'Schalldämmung Rw (C;Ctr)', big: 'Glasfläche über 3 m²: 6 mm (ESG) wird empfohlen', sumT: 'Zusammenfassung Wärmekoeffizient & Gewicht', pos: 'Pos.', avg: 'Mittlerer Uw', totW: 'Gesamtgewicht', totP: 'Umlaufende Meter', totA: 'Gesamtfläche', conf: 'Bestätigung des Kunden', confTxt: 'Ich habe Maße, Farben, Öffnungsrichtungen, Verglasung und Zubehör geprüft und bestätige dieses Angebot.', sign: 'Unterschrift / Stempel', date: 'Datum', name: 'Name', xs: 'Profilschnitt', alt: 'Alternativen', orig: 'Original', altN: 'Alternative', pick: 'Es gilt der Preis der vom Kunden gewählten Option; die Gesamtsumme basiert auf der Originaloption.', diff: 'Differenz', uprice: 'Stückpreis', lprice: 'Gesamt', ops: { tiltturn: 'Dreh-Kipp', turn: 'Dreh', tilt: 'Kipp', slide: 'Schiebe', liftslide: 'Hebe-Schiebe', door: 'Türflügel' }, l: 'links', r: 'rechts' },
+    NL: { det: 'Productdetails', cin: 'Kleur binnen', cout: 'Kleur buiten', size: 'Buitenmaat (B × H)', open: 'Vleugels / opening', fixed: 'Vast glas', acc: 'Beslag & toebehoren', qty: 'Aantal', perf: 'Prestaties', uw: 'Warmtedoorgang (Uw)', ug: 'Ug', g: 'g', tv: 'Lichttoetreding', wt: 'Gewicht', per: 'Omtrek', area: 'Oppervlakte', unit: 'stuk', tot: 'totaal', gl: 'Glaslijst', comp: 'Glasopbouw', gsize: 'Glasmaat', msg: 'Opmerkingen', rw: 'Geluidsisolatie Rw (C;Ctr)', big: 'Glas groter dan 3 m²: 6 mm (gehard) glas aanbevolen', sumT: 'Overzicht warmtedoorgang & gewicht', pos: 'Pos.', avg: 'Gemiddelde Uw', totW: 'Totaal gewicht', totP: 'Totale omtrek', totA: 'Totale oppervlakte', conf: 'Akkoord klant', confTxt: 'Ik heb maten, kleuren, draairichtingen, beglazing en beslag gecontroleerd en ga akkoord met deze offerte.', sign: 'Handtekening / stempel', date: 'Datum', name: 'Naam', xs: 'Profieldoorsnede', alt: 'Alternatieven', orig: 'Origineel', altN: 'Alternatief', pick: 'De prijs van de door de klant gekozen optie geldt; het totaal is gebaseerd op de originele optie.', diff: 'Verschil', uprice: 'Stukprijs', lprice: 'Totaal', ops: { tiltturn: 'Draai-kiep', turn: 'Draai', tilt: 'Kiep', slide: 'Schuif', liftslide: 'Hef-schuif', door: 'Deurvleugel' }, l: 'links', r: 'rechts' },
+    FR: { det: 'Détails du produit', cin: 'Couleur intérieure', cout: 'Couleur extérieure', size: 'Dimensions hors tout (L × H)', open: 'Ouvrants / ouverture', fixed: 'Partie fixe', acc: 'Quincaillerie & accessoires', qty: 'Qté', perf: 'Performances', uw: 'Transmission thermique (Uw)', ug: 'Ug', g: 'g', tv: 'Transmission lumineuse', wt: 'Poids', per: 'Périmètre', area: 'Surface', unit: 'unité', tot: 'total', gl: 'Liste des vitrages', comp: 'Composition', gsize: 'Dimension vitrage', msg: 'Remarques', rw: 'Isolation acoustique Rw (C;Ctr)', big: 'Vitrage de plus de 3 m² : verre trempé 6 mm recommandé', sumT: 'Récapitulatif thermique & poids', pos: 'Pos.', avg: 'Uw moyen', totW: 'Poids total', totP: 'Périmètre total', totA: 'Surface totale', conf: 'Accord du client', confTxt: 'J’ai vérifié les dimensions, couleurs, sens d’ouverture, vitrages et accessoires, et j’accepte ce devis.', sign: 'Signature / cachet', date: 'Date', name: 'Nom', xs: 'Coupe du profilé', alt: 'Alternatives', orig: 'Original', altN: 'Alternative', pick: 'Le prix de l’option choisie par le client s’applique ; le total est basé sur l’option originale.', diff: 'Écart', uprice: 'Prix unitaire', lprice: 'Total', ops: { tiltturn: 'Oscillo-battant', turn: 'Battant', tilt: 'Soufflet', slide: 'Coulissant', liftslide: 'Levant-coulissant', door: 'Vantail de porte' }, l: 'gauche', r: 'droite' },
+    IT: { det: 'Dettagli prodotto', cin: 'Colore interno', cout: 'Colore esterno', size: 'Misura esterna (L × H)', open: 'Ante / apertura', fixed: 'Parte fissa', acc: 'Ferramenta e accessori', qty: 'Q.tà', perf: 'Prestazioni', uw: 'Trasmittanza termica (Uw)', ug: 'Ug', g: 'g', tv: 'Trasmissione luminosa', wt: 'Peso', per: 'Perimetro', area: 'Superficie', unit: 'cad.', tot: 'totale', gl: 'Elenco vetri', comp: 'Composizione', gsize: 'Misura vetro', msg: 'Note', rw: 'Isolamento acustico Rw (C;Ctr)', big: 'Vetro oltre 3 m²: consigliato vetro temperato 6 mm', sumT: 'Riepilogo trasmittanza e peso', pos: 'Pos.', avg: 'Uw medio', totW: 'Peso totale', totP: 'Perimetro totale', totA: 'Superficie totale', conf: 'Accettazione del cliente', confTxt: 'Ho verificato misure, colori, sensi di apertura, vetri e accessori e accetto questa offerta.', sign: 'Firma / timbro', date: 'Data', name: 'Nome', xs: 'Sezione del profilo', alt: 'Alternative', orig: 'Originale', altN: 'Alternativa', pick: 'Vale il prezzo dell’opzione scelta dal cliente; il totale si basa sull’opzione originale.', diff: 'Differenza', uprice: 'Prezzo unitario', lprice: 'Totale', ops: { tiltturn: 'Anta-ribalta', turn: 'Anta', tilt: 'Vasistas', slide: 'Scorrevole', liftslide: 'Alzante scorrevole', door: 'Anta porta' }, l: 'sinistra', r: 'destra' },
+    RU: { det: 'Детали изделия', cin: 'Цвет внутри', cout: 'Цвет снаружи', size: 'Габарит (Ш × В)', open: 'Створки / открывание', fixed: 'Глухая часть', acc: 'Фурнитура и аксессуары', qty: 'Кол-во', perf: 'Характеристики', uw: 'Теплопередача (Uw)', ug: 'Ug', g: 'g', tv: 'Светопропускание', wt: 'Вес', per: 'Периметр', area: 'Площадь', unit: 'шт.', tot: 'всего', gl: 'Список стекол', comp: 'Формула стеклопакета', gsize: 'Размер стекла', msg: 'Примечания', rw: 'Звукоизоляция Rw (C;Ctr)', big: 'Стекло более 3 м²: рекомендуется закалённое стекло 6 мм', sumT: 'Сводка теплопередачи и веса', pos: 'Поз.', avg: 'Средний Uw', totW: 'Общий вес', totP: 'Общий периметр', totA: 'Общая площадь', conf: 'Подтверждение заказчика', confTxt: 'Я проверил размеры, цвета, направления открывания, стекла и фурнитуру и подтверждаю это предложение.', sign: 'Подпись / печать', date: 'Дата', name: 'Ф.И.О.', xs: 'Сечение профиля', alt: 'Альтернативы', orig: 'Оригинал', altN: 'Альтернатива', pick: 'Действует цена варианта, выбранного заказчиком; итог рассчитан по оригинальному варианту.', diff: 'Разница', uprice: 'Цена за шт.', lprice: 'Сумма', ops: { tiltturn: 'Поворотно-откидная', turn: 'Поворотная', tilt: 'Откидная', slide: 'Раздвижная', liftslide: 'Подъёмно-раздвижная', door: 'Дверная створка' }, l: 'левая', r: 'правая' },
+    AR: { det: 'تفاصيل المنتج', cin: 'اللون الداخلي', cout: 'اللون الخارجي', size: 'المقاس الخارجي (ع × ط)', open: 'الدرف / الفتح', fixed: 'جزء ثابت', acc: 'الإكسسوارات والملحقات', qty: 'الكمية', perf: 'قيم الأداء', uw: 'معامل انتقال الحرارة (Uw)', ug: 'Ug', g: 'g', tv: 'نفاذية الضوء', wt: 'الوزن', per: 'المحيط', area: 'المساحة', unit: 'للوحدة', tot: 'الإجمالي', gl: 'قائمة الزجاج', comp: 'تركيب الزجاج', gsize: 'مقاس الزجاج', msg: 'ملاحظات', rw: 'العزل الصوتي Rw (C;Ctr)', big: 'مساحة الزجاج أكبر من 3 م²: يُنصح بزجاج مقسّى 6 مم', sumT: 'ملخص العزل الحراري والوزن', pos: 'البند', avg: 'متوسط Uw', totW: 'الوزن الإجمالي', totP: 'المحيط الإجمالي', totA: 'المساحة الإجمالية', conf: 'موافقة العميل', confTxt: 'راجعت المقاسات والألوان واتجاهات الفتح والزجاج والإكسسوارات وأوافق على هذا العرض.', sign: 'التوقيع / الختم', date: 'التاريخ', name: 'الاسم', xs: 'مقطع البروفيل', alt: 'البدائل', orig: 'الأصلي', altN: 'بديل', pick: 'يُطبّق سعر الخيار الذي يختاره العميل؛ الإجمالي محسوب على الخيار الأصلي.', diff: 'الفرق', uprice: 'سعر الوحدة', lprice: 'الإجمالي', ops: { tiltturn: 'قلاب ومفصلي', turn: 'مفصلي', tilt: 'قلاب', slide: 'سحاب', liftslide: 'رفع وسحب', door: 'درفة باب' }, l: 'يسار', r: 'يمين' },
+    ES: { det: 'Detalles del producto', cin: 'Color interior', cout: 'Color exterior', size: 'Medida exterior (An × Al)', open: 'Hojas / apertura', fixed: 'Fijo', acc: 'Herrajes y accesorios', qty: 'Cant.', perf: 'Prestaciones', uw: 'Transmitancia térmica (Uw)', ug: 'Ug', g: 'g', tv: 'Transmisión luminosa', wt: 'Peso', per: 'Perímetro', area: 'Superficie', unit: 'unidad', tot: 'total', gl: 'Lista de vidrios', comp: 'Composición', gsize: 'Medida del vidrio', msg: 'Notas', rw: 'Aislamiento acústico Rw (C;Ctr)', big: 'Vidrio de más de 3 m²: se recomienda vidrio templado de 6 mm', sumT: 'Resumen térmico y de peso', pos: 'Pos.', avg: 'Uw medio', totW: 'Peso total', totP: 'Perímetro total', totA: 'Superficie total', conf: 'Aprobación del cliente', confTxt: 'He comprobado medidas, colores, sentidos de apertura, vidrios y herrajes, y apruebo esta oferta.', sign: 'Firma / sello', date: 'Fecha', name: 'Nombre', xs: 'Sección del perfil', alt: 'Alternativas', orig: 'Original', altN: 'Alternativa', pick: 'Se aplica el precio de la opción que elija el cliente; el total se basa en la opción original.', diff: 'Diferencia', uprice: 'Precio unitario', lprice: 'Total', ops: { tiltturn: 'Oscilobatiente', turn: 'Practicable', tilt: 'Abatible', slide: 'Corredera', liftslide: 'Elevable corredera', door: 'Hoja de puerta' }, l: 'izquierda', r: 'derecha' },
+    PT: { det: 'Detalhes do produto', cin: 'Cor interior', cout: 'Cor exterior', size: 'Medida exterior (L × A)', open: 'Folhas / abertura', fixed: 'Fixo', acc: 'Ferragens e acessórios', qty: 'Qtd.', perf: 'Desempenho', uw: 'Transmissão térmica (Uw)', ug: 'Ug', g: 'g', tv: 'Transmissão luminosa', wt: 'Peso', per: 'Perímetro', area: 'Área', unit: 'unid.', tot: 'total', gl: 'Lista de vidros', comp: 'Composição', gsize: 'Medida do vidro', msg: 'Notas', rw: 'Isolamento acústico Rw (C;Ctr)', big: 'Vidro com mais de 3 m²: recomenda-se vidro temperado de 6 mm', sumT: 'Resumo térmico e de peso', pos: 'Pos.', avg: 'Uw médio', totW: 'Peso total', totP: 'Perímetro total', totA: 'Área total', conf: 'Aprovação do cliente', confTxt: 'Verifiquei medidas, cores, sentidos de abertura, vidros e ferragens, e aprovo esta proposta.', sign: 'Assinatura / carimbo', date: 'Data', name: 'Nome', xs: 'Corte do perfil', alt: 'Alternativas', orig: 'Original', altN: 'Alternativa', pick: 'Aplica-se o preço da opção escolhida pelo cliente; o total baseia-se na opção original.', diff: 'Diferença', uprice: 'Preço unitário', lprice: 'Total', ops: { tiltturn: 'Oscilobatente', turn: 'Batente', tilt: 'Basculante', slide: 'Correr', liftslide: 'Elevar e correr', door: 'Folha de porta' }, l: 'esquerda', r: 'direita' },
+  }
+  // ABD birimleri (inç modu): NFRC adları
+  var QD_US = { uw: 'U-factor (NFRC)', ug: 'Center-of-glass U-factor', g: 'SHGC', tv: 'VT (visible transmittance)', avg: 'Average U-factor' }
+  function qdL(lang, us) {
+    var L = QD[String(lang || 'TR').toUpperCase()] || QD.EN
+    if (!us) return L
+    var o = Object.assign({}, L)
+    if (/^EN/.test(String(lang).toUpperCase()) || !QD[String(lang).toUpperCase()]) Object.assign(o, QD_US)
+    else {
+      o.uw = 'U-factor (NFRC)'
+      o.ug = 'U-factor (COG)'
+      o.g = 'SHGC'
+      o.tv = 'VT'
+      o.avg = 'Ø U-factor'
+    }
+    return o
+  }
+  function qdUS() {
+    try {
+      return ((APP && APP.getSettings()) || {}).unitSystem === 'in'
+    } catch (e) {
+      return false
+    }
+  }
+  function qdDec(lang) {
+    return /^(EN|AR)/.test(String(lang || 'TR').toUpperCase()) ? '.' : ','
+  }
+  function qdN(v, d, lang) {
+    v = +v || 0
+    return v.toFixed(d).replace('.', qdDec(lang))
+  }
+  // inç: 1/16 hassasiyetle kesirli (ABD yazımı 70 7/8")
+  function qdIn(mm) {
+    var n = Math.round(((+mm || 0) / 25.4) * 16),
+      w = Math.floor(n / 16),
+      r = n - w * 16,
+      d = 16
+    if (!r) return w + '"'
+    while (r % 2 === 0) {
+      r /= 2
+      d /= 2
+    }
+    return (w ? w + ' ' : '') + r + '/' + d + '"'
+  }
+  function qdWH(w, h, us) {
+    return us ? qdIn(w) + ' × ' + qdIn(h) : Math.round(w) + ' × ' + Math.round(h) + ' mm'
+  }
+  function qdU(u, us, lang) {
+    return us ? qdN(u * 0.1761, 2, lang) + ' Btu/h·ft²·°F' : qdN(u, 2, lang) + ' W/m²K'
+  }
+  function qdKg(kg, us, lang) {
+    return us ? qdN(kg * 2.20462, 1, lang) + ' lb' : qdN(kg, 1, lang) + ' kg'
+  }
+  function qdM(m, us, lang) {
+    return us ? qdN(m * 3.28084, 1, lang) + ' ft' : qdN(m, 1, lang) + ' m'
+  }
+  function qdA(a, us, lang) {
+    return us ? qdN(a * 10.7639, 2, lang) + ' ft²' : qdN(a, 2, lang) + ' m²'
+  }
+  function qdPct(p, us, lang) {
+    if (p == null || p === '') return '–'
+    return us ? qdN(p / 100, 2, lang) : '%' + p
+  }
+  // Teklifte ayrıntı düzeyi: 0 sade · 1 tam · 2 detaylı (varsayılan, kullanıcı 07.12)
+  function qMode() {
+    try {
+      var v = localStorage.getItem(QFULL)
+      return v === '0' || v === '1' ? v : '2'
+    } catch (e) {
+      return '2'
+    }
+  }
+  // Kesit (cross section) teklifte: kullanıcı isterse (varsayılan kapalı)
+  var QXS = 'ozk.quote.xs'
+  function qXs() {
+    try {
+      return localStorage.getItem(QXS) === '1'
+    } catch (e) {
+      return false
+    }
+  }
+  function qdSeriesOf(line, cat) {
+    var keys = [line.pos.series]
+    ;(line.pos.coupledUnits || []).forEach(function (u) {
+      var k = u.series || (u.unitPos && u.unitPos.series)
+      if (k && keys.indexOf(k) < 0) keys.push(k)
+    })
+    return keys
+      .map(function (k) {
+        return cat.series && cat.series[k]
+      })
+      .filter(Boolean)
+  }
+  function qdColor(cat, key) {
+    var c = (cat.colors && cat.colors[key]) || null
+    return c ? c.name : key || '–'
+  }
+  function qdSashes(geo, T) {
+    var m = {},
+      order = []
+    ;(geo.sashes || []).forEach(function (s) {
+      var k = s.door && s.opening !== 'liftslide' && s.opening !== 'slide' ? 'door' : s.opening || 'turn'
+      var lbl = (T.ops[k] || T.ops.turn) + (s.hinge === 'left' || s.hinge === 'right' ? ' (' + (s.hinge === 'left' ? T.l : T.r) + ')' : '')
+      if (!m[lbl]) {
+        m[lbl] = 0
+        order.push(lbl)
+      }
+      m[lbl]++
+    })
+    var out = order.map(function (k) {
+      return m[k] + ' × ' + k
+    })
+    var fixed = Math.max(0, (geo.panes || []).length - (geo.sashes || []).length)
+    if (fixed) out.push(fixed + ' × ' + T.fixed)
+    return out.join(' · ') || '–'
+  }
+  function qdAcc(line, us, lang) {
+    return (line.cost || [])
+      .filter(function (x) {
+        return x && (x.group === 'hardware' || x.group === 'extra')
+      })
+      .map(function (x) {
+        var u = String(x.unit || '')
+        var q = /^adet$/i.test(u) ? String(Math.round(+x.quantity || 0)) : /^mt$/i.test(u) ? qdM(+x.quantity || 0, us, lang) : /m²/.test(u) ? qdA(+x.quantity || 0, us, lang) : qdN(+x.quantity || 0, 2, lang) + ' ' + u
+        return [String(x.label || '').replace(Q_NAME_PRICE, ''), q]
+      })
+  }
+  function qdCell(n, k, v, cls) {
+    return n.jsxs('tr', { className: cls || '', children: [n.jsx('th', { children: k }), n.jsx('td', { children: v })] }, k)
+  }
+  // Poz kartı: ayrıntı tablosu (renkler ayrı ayrı, ölçü, kanatlar, aksesuar + adet, performans, cam listesi, bilgiler) + kesit
+  function qDetail(n, E, L, cat, c, fmt) {
+    try {
+      var lang = String(c.language || 'TR').toUpperCase(),
+        us = qdUS(),
+        T = qdL(lang, us),
+        p = E.pos,
+        geo = E.geo,
+        q = Math.max(1, +p.qty || 1)
+      var g0 = (cat.glasses && cat.glasses[p.glass]) || {}
+      var acc = qdAcc(E, us, lang)
+      var ub = E.uwBreakdown || {}
+      var rows = [
+        qdCell(n, T.cin, qdColor(cat, p.color)),
+        qdCell(n, T.cout, qdColor(cat, p.colorOutside || p.color)),
+        qdCell(n, T.size, qdWH(geo.W_total, geo.H_total, us)),
+        qdCell(n, T.open, qdSashes(geo, T)),
+      ]
+      var perf = [
+        [T.uw, qdU(E.uw != null ? E.uw : ub.uwRounded, us, lang)],
+        [T.ug, g0.ug != null ? qdU(g0.ug, us, lang) : '–'],
+        [T.g, qdPct(g0.solarFactor, us, lang)],
+        [T.tv, qdPct(g0.lightTransmittance, us, lang)],
+        [T.wt, qdKg(E.unitWeightKg, us, lang) + (q > 1 ? ' · ' + T.tot + ' ' + qdKg(E.unitWeightKg * q, us, lang) : '')],
+        [T.per, qdM(E.perimeterM, us, lang)],
+        [T.area, qdA(E.grossArea, us, lang) + (q > 1 ? ' · ' + T.tot + ' ' + qdA(E.grossArea * q, us, lang) : '')],
+      ]
+      var gl = (E.glass || []).length ? E.glass : []
+      var big = false
+      var gRows = []
+      var idx = 0
+      ;(geo.panes || []).forEach(function (pn) {
+        idx++
+        var gg = (cat.glasses && cat.glasses[pn.glassKey]) || g0
+        var a = Math.max(0, (pn.w * pn.h) / 1e6)
+        if (a > 3 && !pn.panelKind) big = true
+        var nm = pn.panelKind ? (pn.panelKind === 'alu' ? 'Alu panel' : 'PVC panel') + (pn.panelModel ? ' ' + pn.panelModel : '') : gName(gg, lang)
+        gRows.push(
+          n.jsxs(
+            'tr',
+            {
+              children: [
+                n.jsx('td', { className: 'ozk-qd-n', children: L + 1 + '.' + String(idx).padStart(2, '0') }),
+                n.jsx('td', { children: nm }),
+                n.jsx('td', { children: pn.panelKind ? '–' : gg.ug != null ? qdN(us ? gg.ug * 0.1761 : gg.ug, 2, lang) : '–' }),
+                n.jsx('td', { children: pn.panelKind ? '–' : gg.rwDb ? gg.rwDb + ' dB' : '–' }),
+                n.jsx('td', { children: pn.panelKind ? '–' : qdPct(gg.solarFactor, us, lang) }),
+                n.jsx('td', { children: pn.panelKind ? '–' : qdPct(gg.lightTransmittance, us, lang) }),
+                n.jsx('td', { className: 'ozk-qd-r', children: qdWH(pn.w, pn.h, us) }),
+                n.jsx('td', { className: 'ozk-qd-r', children: qdA(a, us, lang) }),
+              ],
+            },
+            'g' + idx,
+          ),
+        )
+      })
+      var msgs = []
+      if (g0.rwDb) msgs.push(T.rw + ': ' + g0.rwDb + ' (-3;-7) dB')
+      if (big) msgs.push(T.big)
+      var detail = n.jsxs('div', {
+        className: 'ozk-qd',
+        children: [
+          n.jsxs('div', {
+            className: 'ozk-qd-grid',
+            children: [
+              n.jsxs('table', { className: 'ozk-qd-t', children: [n.jsx('caption', { children: T.det }), n.jsx('tbody', { children: rows })] }),
+              n.jsxs('table', {
+                className: 'ozk-qd-t ozk-qd-perf',
+                children: [
+                  n.jsx('caption', { children: T.perf }),
+                  n.jsx('tbody', {
+                    children: perf.map(function (r) {
+                      return qdCell(n, r[0], r[1])
+                    }),
+                  }),
+                ],
+              }),
+            ],
+          }),
+          acc.length
+            ? n.jsxs('table', {
+                className: 'ozk-qd-t ozk-qd-acc',
+                children: [
+                  n.jsx('caption', { children: T.acc }),
+                  n.jsx('tbody', {
+                    children: acc.map(function (a, i) {
+                      return n.jsxs('tr', { children: [n.jsx('td', { children: a[0] }), n.jsx('td', { className: 'ozk-qd-r', children: a[1] })] }, 'a' + i)
+                    }),
+                  }),
+                ],
+              })
+            : null,
+          gRows.length
+            ? n.jsxs('table', {
+                className: 'ozk-qd-t ozk-qd-gl',
+                children: [
+                  n.jsx('caption', { children: T.gl }),
+                  n.jsx('thead', {
+                    children: n.jsxs('tr', {
+                      children: ['#', T.comp, us ? 'U' : 'Ug', 'Rw', us ? 'SHGC' : 'g', us ? 'VT' : 'Tv', T.gsize, T.area].map(function (h, i) {
+                        return n.jsx('th', { className: i >= 6 ? 'ozk-qd-r' : '', children: h }, 'h' + i)
+                      }),
+                    }),
+                  }),
+                  n.jsx('tbody', { children: gRows }),
+                ],
+              })
+            : null,
+          msgs.length
+            ? n.jsxs('div', {
+                className: 'ozk-qd-msg',
+                children: [
+                  n.jsx('b', { children: T.msg }),
+                  n.jsx('ul', {
+                    children: msgs.map(function (m, i) {
+                      return n.jsx('li', { children: m }, 'm' + i)
+                    }),
+                  }),
+                ],
+              })
+            : null,
+        ],
+      })
+      var xs = qdSeriesOf(E, cat)
+        .map(function (s) {
+          var img = ASSETS['prof_' + s.key]
+          return img
+            ? n.jsxs('figure', { children: [n.jsx('img', { src: img, alt: s.name }), n.jsx('figcaption', { children: (s.brand ? s.brand + ' ' : '') + s.name + (s.thickness ? ' · ' + (us ? qdIn(s.thickness) : s.thickness + ' mm') : '') })] }, s.key)
+            : null
+        })
+        .filter(Boolean)
+      return n.jsxs(n.Fragment, {
+        children: [
+          detail,
+          xs.length ? n.jsxs('div', { className: 'ozk-qxs', children: [n.jsx('div', { className: 'ozk-qxs-h', children: T.xs }), n.jsx('div', { className: 'ozk-qxs-row', children: xs })] }) : null,
+        ],
+      })
+    } catch (err) {
+      return null
+    }
+  }
+  // Teklif sonu özeti: Uw (ABD: U-factor) tablosu + ortalama, toplam ağırlık / çevre / alan, müşteri onayı
+  function qSummary(n, project, cat, c, totals) {
+    try {
+      var lines = (totals && totals.lines) || []
+      if (!lines.length) return null
+      var lang = String(c.language || 'TR').toUpperCase(),
+        us = qdUS(),
+        T = qdL(lang, us)
+      var sA = 0,
+        sUA = 0,
+        sW = 0,
+        sP = 0,
+        sQ = 0
+      var rows = lines.map(function (l, i) {
+        var q = Math.max(1, +l.pos.qty || 1),
+          a = +l.grossArea || 0,
+          u = +(l.uw != null ? l.uw : (l.uwBreakdown || {}).uwRounded) || 0
+        sA += a * q
+        sUA += a * q * u
+        sW += (+l.unitWeightKg || 0) * q
+        sP += (+l.perimeterM || 0) * q
+        sQ += q
+        var uu = us ? u * 0.1761 : u
+        var aa = us ? a * 10.7639 : a
+        return n.jsxs(
+          'tr',
+          {
+            children: [
+              n.jsx('td', { children: posLabel ? posLabel(l.pos, i) : 'POZ ' + (i + 1) }),
+              n.jsx('td', { className: 'ozk-qd-r', children: String(q) }),
+              n.jsx('td', { className: 'ozk-qd-r', children: qdN(uu, 2, lang) }),
+              n.jsx('td', { className: 'ozk-qd-r', children: qdN(aa, 2, lang) }),
+              n.jsx('td', { className: 'ozk-qd-r', children: qdN(aa * q, 2, lang) }),
+              n.jsx('td', { className: 'ozk-qd-r', children: qdN(q * uu * aa, 2, lang) }),
+            ],
+          },
+          'r' + i,
+        )
+      })
+      var avg = sA > 0 ? sUA / sA : 0
+      var uU = us ? 'Btu/h·ft²·°F' : 'W/m²K',
+        aU = us ? 'ft²' : 'm²'
+      return n.jsxs('div', {
+        className: 'ozk-qsum print-avoid-break',
+        children: [
+          n.jsx('h4', { children: T.sumT }),
+          n.jsxs('table', {
+            className: 'ozk-qd-t ozk-qsum-t',
+            children: [
+              n.jsx('thead', {
+                children: n.jsxs('tr', {
+                  children: [T.pos, T.qty, (us ? 'U' : 'Uw') + ' [' + uU + ']', T.area + ' [' + aU + ']', T.totA + ' [' + aU + ']', T.qty + ' × ' + (us ? 'U' : 'Uw') + ' × ' + T.area].map(function (h, i) {
+                    return n.jsx('th', { className: i ? 'ozk-qd-r' : '', children: h }, 'h' + i)
+                  }),
+                }),
+              }),
+              n.jsx('tbody', { children: rows }),
+              n.jsx('tfoot', {
+                children: n.jsxs('tr', {
+                  children: [
+                    n.jsx('td', { children: 'Σ' }),
+                    n.jsx('td', { className: 'ozk-qd-r', children: String(sQ) }),
+                    n.jsx('td', { className: 'ozk-qd-r', children: T.avg + ': ' + qdU(avg, us, lang) }),
+                    n.jsx('td', {}),
+                    n.jsx('td', { className: 'ozk-qd-r', children: qdN(us ? sA * 10.7639 : sA, 2, lang) }),
+                    n.jsx('td', { className: 'ozk-qd-r', children: qdN(us ? sUA * 0.1761 * 10.7639 : sUA, 2, lang) }),
+                  ],
+                }),
+              }),
+            ],
+          }),
+          n.jsxs('div', {
+            className: 'ozk-qsum-k',
+            children: [
+              n.jsxs('div', { children: [n.jsx('span', { children: T.totW }), n.jsx('b', { children: qdKg(sW, us, lang) })] }),
+              n.jsxs('div', { children: [n.jsx('span', { children: T.totP }), n.jsx('b', { children: qdM(sP, us, lang) })] }),
+              n.jsxs('div', { children: [n.jsx('span', { children: T.totA }), n.jsx('b', { children: qdA(sA, us, lang) })] }),
+              n.jsxs('div', { children: [n.jsx('span', { children: T.avg }), n.jsx('b', { children: qdU(avg, us, lang) })] }),
+            ],
+          }),
+        ],
+      })
+    } catch (err) {
+      return null
+    }
+  }
+  /* ---- Alternatif poz (kullanıcı 07.12: "bir poz için farklı 2-3 çizim … müşteri alternatifi seçerse 3 euro orijinali seçerse 4").
+     Alternatifler pozun içinde (pos.alternatives[]) saklanır; proje toplamı / ERP / proforma yalnız ana çizimi görür. Ana çizim
+     ile alternatif "⇄ Bunu çiz" ile yer değiştirir (pozun kimliği, kodu ve katı aynı kalır). Fiyat programın kendi hesabı. */
+  var ALT_SKIP = { id: 1, alternatives: 1, pozCode: 1, floor: 1 }
+  function altLetter(i) {
+    return String.fromCharCode(65 + i)
+  }
+  function altClone(p) {
+    var o = JSON.parse(JSON.stringify(p))
+    delete o.alternatives
+    return o
+  }
+  function altSwap(pos, k) {
+    var alts = (pos.alternatives || []).slice()
+    var alt = alts[k]
+    if (!alt) return pos
+    var main = altClone(pos)
+    main.id = alt.id
+    var next = {}
+    Object.keys(alt).forEach(function (key) {
+      if (!ALT_SKIP[key]) next[key] = alt[key]
+    })
+    next.id = pos.id
+    next.pozCode = pos.pozCode
+    next.floor = pos.floor
+    delete main.pozCode
+    delete main.floor
+    alts[k] = main
+    next.alternatives = alts
+    return next
+  }
+  function altUI(n, w, Vt) {
+    try {
+      if (!w) return null
+      var alts = w.alternatives || []
+      var ro = isRO()
+      function edit(fn) {
+        if (roBlock()) return
+        editPJ(function (pr) {
+          return Object.assign({}, pr, {
+            positions: pr.positions.map(function (p) {
+              return p.id === w.id ? fn(p) : p
+            }),
+          })
+        })
+      }
+      var cur = w.altLabel || 'A'
+      return n.jsxs('div', {
+        className: 'ozk-alt-ui',
+        children: [
+          n.jsxs('div', {
+            className: 'ozk-alt-h',
+            children: [
+              n.jsx('b', { children: '🔀 Alternatif çizimler' }),
+              n.jsx('span', { children: alts.length ? 'Şu an çizilen: ' + cur + (cur === 'A' ? ' (orijinal)' : '') : 'Teklifte ayrı fiyatla gösterilir, toplama girmez' }),
+            ],
+          }),
+          alts.map(function (a, k) {
+            return n.jsxs(
+              'div',
+              {
+                className: 'ozk-alt-row',
+                children: [
+                  n.jsx('b', { children: (a.altLabel || altLetter(k + 1)) + ((a.altLabel || '') === 'A' ? ' · orijinal' : '') }),
+                  n.jsx('span', { children: [a.width + '×' + a.height, a.series, a.glass].filter(Boolean).join(' · ') }),
+                  n.jsx('button', {
+                    type: 'button',
+                    disabled: ro,
+                    title: 'Bu alternatifi çizim alanına al (şu anki çizim alternatiflere geçer)',
+                    onClick: function () {
+                      edit(function (p) {
+                        return altSwap(p, k)
+                      })
+                    },
+                    children: '⇄ Bunu çiz',
+                  }),
+                  n.jsx('button', {
+                    type: 'button',
+                    disabled: ro,
+                    title: 'Alternatifi kaldır',
+                    onClick: function () {
+                      if (!confirm('Alternatif ' + (a.altLabel || '') + ' kaldırılsın mı? (Ana çizim değişmez)')) return
+                      edit(function (p) {
+                        var x = Object.assign({}, p, { alternatives: (p.alternatives || []).filter(function (_, j) { return j !== k }) })
+                        if (!x.alternatives.length) {
+                          delete x.alternatives
+                          delete x.altLabel
+                        }
+                        return x
+                      })
+                    },
+                    children: '🗑',
+                  }),
+                ],
+              },
+              a.id || k,
+            )
+          }),
+          n.jsx('button', {
+            type: 'button',
+            className: 'ozk-alt-add',
+            disabled: ro || alts.length >= 5,
+            onClick: function () {
+              edit(function (p) {
+                var all = ['A'].concat(
+                  (p.alternatives || []).map(function (x) {
+                    return x.altLabel
+                  }),
+                )
+                if (p.altLabel) all.push(p.altLabel)
+                var lt = 'B'
+                for (var i = 1; i < 26; i++)
+                  if (all.indexOf(altLetter(i)) < 0) {
+                    lt = altLetter(i)
+                    break
+                  }
+                var c = altClone(p)
+                c.id = 'alt-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6)
+                c.altLabel = lt
+                delete c.pozCode
+                delete c.floor
+                var x = Object.assign({}, p, { altLabel: p.altLabel || 'A', alternatives: (p.alternatives || []).concat([c]) })
+                return x
+              })
+              toast('Alternatif eklendi — "⇄ Bunu çiz" ile çizim alanına alıp değiştir')
+            },
+            children: '＋ Alternatif ekle (bu çizimin kopyası)',
+          }),
+        ],
+      })
+    } catch (e) {
+      return null
+    }
+  }
+  // Teklif kartında alternatifler: küçük çizim + özellik + ayrı birim / toplam fiyat (programın kendi hesabı)
+  function qAlt(n, E, L, cat, c, fmt) {
+    try {
+      var p = E.pos
+      var alts = p.alternatives || []
+      if (!alts.length || !APP) return null
+      var st = APP.getSettings() || {},
+        pr = APP.getProject() || {}
+      var lang = String(c.language || 'TR').toUpperCase(),
+        us = qdUS(),
+        T = qdL(lang, us),
+        K = window.__ozkKit
+      var q = Math.max(1, +p.qty || 1)
+      function seriesName(k) {
+        var s = cat.series && cat.series[k]
+        return s ? (window.OZKV && OZKV.seriesLabel ? OZKV.seriesLabel(s) : (s.brand || '') + ' ' + s.name) : k
+      }
+      function card(line, lbl, isMain) {
+        var pp = line.pos,
+          g = (cat.glasses && cat.glasses[pp.glass]) || {}
+        var dif = isMain ? null : line.priceUnit - E.priceUnit
+        return n.jsxs(
+          'div',
+          {
+            className: 'ozk-qalt-c' + (isMain ? ' is-main' : ''),
+            children: [
+              n.jsx('div', { className: 'ozk-qalt-l', children: lbl }),
+              K && K.Draw
+                ? n.jsx('div', {
+                    className: 'ozk-qalt-d',
+                    children: n.jsx(K.Draw, { pos: pp, geo: line.geo, catalog: cat, unit: st.unitSystem || 'mm', variant: 'paper', convention: st.symbolConvention || 'din', outsideView: false, showGlassSizes: false }),
+                  })
+                : null,
+              n.jsxs('div', {
+                className: 'ozk-qalt-i',
+                children: [
+                  n.jsx('div', { children: seriesName(pp.series) }),
+                  n.jsx('div', { children: gName(g, lang) || '' }),
+                  n.jsx('div', { children: qdColor(cat, pp.color) + ((pp.colorOutside || pp.color) !== pp.color ? ' / ' + qdColor(cat, pp.colorOutside) : '') }),
+                  n.jsx('div', { children: qdWH(line.geo.W_total, line.geo.H_total, us) + ' · ' + T.uw.replace(/\s*\(.*\)/, '') + ' ' + qdU(line.uw, us, lang) }),
+                  pp.note ? n.jsx('div', { className: 'ozk-qalt-note', children: pp.note }) : null,
+                ],
+              }),
+              n.jsxs('div', {
+                className: 'ozk-qalt-p',
+                children: [
+                  n.jsxs('div', { children: [n.jsx('span', { children: T.uprice }), n.jsx('b', { children: fmt(line.priceUnit) })] }),
+                  n.jsxs('div', { children: [n.jsx('span', { children: T.lprice + ' (' + q + ')' }), n.jsx('b', { children: fmt(line.priceUnit * q) })] }),
+                  dif != null && Math.abs(dif) > 0.004 ? n.jsxs('div', { className: dif < 0 ? 'neg' : 'pos', children: [n.jsx('span', { children: T.diff }), n.jsx('b', { children: (dif > 0 ? '+' : '−') + fmt(Math.abs(dif)) })] }) : null,
+                ],
+              }),
+            ],
+          },
+          lbl,
+        )
+      }
+      var lines = alts.map(function (a) {
+        var x = Object.assign({}, a, { qty: q, id: a.id || p.id + '-alt' })
+        return OZKV.calcTotals([x], cat, c, st, pr.priceOverrides || {}).lines[0]
+      })
+      return n.jsxs('div', {
+        className: 'ozk-qalt',
+        children: [
+          n.jsxs('div', { className: 'ozk-qalt-h', children: [n.jsx('b', { children: T.alt }), n.jsx('span', { children: T.pick })] }),
+          n.jsx('div', {
+            className: 'ozk-qalt-g',
+            children: [card(E, (p.altLabel || 'A') + ' · ' + T.orig, true)].concat(
+              lines.map(function (l, i) {
+                return l ? card(l, (alts[i].altLabel || altLetter(i + 1)) + ' · ' + T.altN, false) : null
+              }),
+            ),
+          }),
+        ],
+      })
+    } catch (e) {
+      return null
+    }
+  }
+  /* ---- Inç modunda teklifteki programın kendi yazıları (net kasa ölçüsü, Uw satırı, çelik, panjur, sineklik, cam listesi …)
+     ABD birimine çevrilir. Yalnız ekranda / baskıda yazı; hesap ve kayıt aynı. Fiyat (€ $ ₺) satırlarına dokunulmaz. */
+  function usNum(s) {
+    s = String(s)
+    if (/^[1-9]\d{0,2}(\.\d{3})+(,\d+)?$/.test(s)) s = s.replace(/\./g, '').replace(',', '.')
+    else s = s.replace(',', '.')
+    return parseFloat(s)
+  }
+  function usConv(t, lang) {
+    if (!t || !/\d/.test(t)) return t
+    var D = qdDec(lang)
+    function f(v, d) {
+      return (+v).toFixed(d).replace('.', D)
+    }
+    var NUM = '(\\d+(?:[.,]\\d+)*)'
+    t = t.replace(/\b(Uw|Ug|Uf|Up|Usb)\s*=\s*(\d+(?:[.,]\d+)?)(\s*W\/m²K)?/g, function (m, k, v, u) {
+      var nm = k === 'Uw' ? 'U-factor' : k === 'Ug' ? 'COG U' : k === 'Uf' ? 'Frame U' : k === 'Up' ? 'Panel U' : 'Box U'
+      return nm + '=' + f(usNum(v) * 0.1761, 2) + (u ? ' Btu/h·ft²·°F' : '')
+    })
+    t = t.replace(new RegExp(NUM + '\\s*W\\/m²K', 'g'), function (m, v) {
+      return f(usNum(v) * 0.1761, 2) + ' Btu/h·ft²·°F'
+    })
+    t = t.replace(/Ψg\s*=\s*(\d+(?:[.,]\d+)?)/g, function (m, v) {
+      return 'Ψg=' + f(parseFloat(String(v).replace(',', '.')) * 0.5778, 3) + ' Btu/h·ft·°F'
+    })
+    t = t.replace(new RegExp(NUM + '\\s*[×x]\\s*' + NUM + '\\s*mm\\b', 'g'), function (m, a, b) {
+      return qdIn(usNum(a)) + ' × ' + qdIn(usNum(b))
+    })
+    t = t.replace(new RegExp('(-?)' + NUM + '\\s*mm\\b', 'g'), function (m, s, a) {
+      return s + qdIn(usNum(a))
+    })
+    t = t.replace(/\b(\d{3,5}) ?× ?(\d{3,5})\b/g, function (m, a, b) {
+      return qdIn(+a) + ' × ' + qdIn(+b)
+    })
+    t = t.replace(new RegExp(NUM + '\\s*kg\\b', 'g'), function (m, v) {
+      return f(usNum(v) * 2.20462, 1) + ' lb'
+    })
+    t = t.replace(new RegExp(NUM + '\\s*m²', 'g'), function (m, v) {
+      return f(usNum(v) * 10.7639, 2) + ' ft²'
+    })
+    t = t.replace(new RegExp(NUM + '\\s?m(?=[\\s,·)]|$)', 'g'), function (m, v) {
+      return f(usNum(v) * 3.28084, 1) + ' ft'
+    })
+    t = t.replace(/\bg\s*=\s*%\s*(\d+)/g, function (m, v) {
+      return 'SHGC = ' + (v / 100).toFixed(2)
+    })
+    t = t.replace(/\b(?:LT|Tv)\s*=\s*%\s*(\d+)/g, function (m, v) {
+      return 'VT = ' + (v / 100).toFixed(2)
+    })
+    t = t.replace(/\(mm\)/g, '(in)')
+    return t
+  }
+  // çizimdeki ölçü yazıları (programın kendi çizimi bazı ölçüleri inç modunda da mm yazıyor): yalın sayı, h=650, P:195 → inç
+  function usSvg(t) {
+    if (/^\s*\d{2,5}\s*$/.test(t)) return t.replace(/\d+/, function (v) { return qdIn(+v) })
+    return t
+      .replace(/\bh=(\d{2,5})\b/g, function (m, v) { return 'h=' + qdIn(+v) })
+      .replace(/\b([A-Z]):(\d{2,5})\b/g, function (m, k, v) { return k + ':' + qdIn(+v) })
+  }
+  // React yazıları parça parça basar ("1800", " × ", "1475", " mm"): yan yana yazı düğümleri birlikte çevrilir; aslı saklanır
+  function usMerge(sh, on, lang, ENV, P, cust) {
+    var els = sh.querySelectorAll('*')
+    for (var i = 0; i < els.length; i++) {
+      var el = els[i]
+      var ns = el.childNodes
+      if (ns.length < 2 || (el.closest && el.closest('svg,[data-ozk-floor],[data-ozk-qc]'))) continue
+      var runs = [],
+        run = []
+      for (var k = 0; k < ns.length; k++) {
+        if (ns[k].nodeType === 3) run.push(ns[k])
+        else {
+          if (run.length > 1) runs.push(run)
+          run = []
+        }
+      }
+      if (run.length > 1) runs.push(run)
+      for (var r = 0; r < runs.length; r++) {
+        var nodes = runs[r]
+        var st = nodes[0].__us
+        // kaynak (çevrilmemiş) yazı: bizim yazdığımız düğümde saklı aslı, React'ın yeniden yazdığında yenisi, i18n'de aslı
+        var src = nodes.map(function (x, j) {
+          if (st && x.nodeValue === st.out[j]) return st.src[j]
+          var rec = I18N_ORIG.get(x)
+          return rec && x.nodeValue === rec.out ? rec.orig : x.nodeValue
+        })
+        nodes[0].__us = null
+        var joined = src.join('')
+        var conv = null
+        if (on && /\d/.test(joined) && !(cust && joined.indexOf(cust) >= 0)) {
+          var s0 = joined.indexOf('(') >= 0 ? joined.replace(Q_NAME_PRICE, '') : joined
+          var tr = !P || I18N_SKIP.test(s0) ? s0 : i18nText(s0, P)
+          conv = usConv(tr, lang)
+          if (lang === 'EN') conv = enConv(conv, ENV)
+          if (conv === tr) conv = null
+        }
+        if (conv == null) {
+          // birlikte çevrilecek bir şey yok: önceki birleştirme geri alınır, düğümler tek tek çevrilir
+          if (st)
+            for (var j = 0; j < nodes.length; j++) {
+              I18N_ORIG.delete(nodes[j])
+              if (nodes[j].nodeValue !== src[j]) nodes[j].nodeValue = src[j]
+            }
+          continue
+        }
+        var out = [conv].concat(src.slice(1).map(function () { return '' }))
+        for (var q = 0; q < nodes.length; q++) {
+          I18N_ORIG.delete(nodes[q])
+          if (nodes[q].nodeValue !== out[q]) nodes[q].nodeValue = out[q]
+        }
+        nodes[0].__us = { src: src, out: out }
+      }
+    }
+  }
+  /* ---- O5 İngilizce: varsayılan ABD İngilizcesi; teklif panelinde "🇬🇧 UK" seçilirse İngiliz yazımı (commercial.enVariant = 'GB') */
+  var EN_US2GB = [
+    [/\bcolor(s?)\b/g, 'colour$1'], [/\bColor(s?)\b/g, 'Colour$1'], [/\baluminum\b/g, 'aluminium'], [/\bAluminum\b/g, 'Aluminium'],
+    [/\bcenter\b/g, 'centre'], [/\bCenter\b/g, 'Centre'], [/\bgray\b/g, 'grey'], [/\bGray\b/g, 'Grey'], [/\bmeter(s?)\b/g, 'metre$1'],
+    [/\bMeter(s?)\b/g, 'Metre$1'], [/\bfavorite\b/g, 'favourite'], [/\b([Gg])alvanized\b/g, '$1alvanised'],
+  ]
+  var EN_GB2US = [
+    [/\bcolour(s?)\b/g, 'color$1'], [/\bColour(s?)\b/g, 'Color$1'], [/\baluminium\b/g, 'aluminum'], [/\bAluminium\b/g, 'Aluminum'],
+    [/\bcentre\b/g, 'center'], [/\bCentre\b/g, 'Center'], [/\bgrey\b/g, 'gray'], [/\bGrey\b/g, 'Gray'], [/\bmetre(s?)\b/g, 'meter$1'],
+    [/\bMetre(s?)\b/g, 'Meter$1'], [/\bfavourite\b/g, 'favorite'], [/\b([Gg])alvanised\b/g, '$1alvanized'], [/\b([Ii])nsulated glass unit\b/g, '$1nsulated glass'], [/\bcheque\b/g, 'check'], [/\bTotalling\b/g, 'Totaling'], [/\btotalling\b/g, 'totaling'],
+    [/\bfly ?screen(s?)\b/gi, 'insect screen$1'], [/\bAmount due\b/g, 'Amount due'],
+  ]
+  function enVariant() {
+    try {
+      var pr = APP && APP.getProject()
+      return (pr && pr.commercial && pr.commercial.enVariant) === 'GB' ? 'GB' : 'US'
+    } catch (e) {
+      return 'US'
+    }
+  }
+  function enConv(t, v) {
+    if (!t || !/[A-Za-z]/.test(t)) return t
+    var L = v === 'GB' ? EN_US2GB : EN_GB2US
+    for (var i = 0; i < L.length; i++) t = t.replace(L[i][0], L[i][1])
+    return t
+  }
+  /* ---- O2 Kesit çıktısı (cross section): projedeki her serinin profil kesiti büyük + seri bilgileri + hangi pozlarda kullanıldığı.
+     Fiyat yok; teklifle birlikte ya da ayrı müşteriye verilebilir. */
+  function xsOpen() {
+    if (!APP) return toast('Önce bir proje açın')
+    var pr = APP.getProject(),
+      cat = APP.getCatalog()
+    var lang = docLang(),
+      us = qdUS(),
+      T = qdL(lang, us),
+      QTL = qt(lang)
+    var P = lang === 'TR' ? null : i18nPrep(lang)
+    function tr(x) {
+      x = String(x || '')
+      return P && x ? i18nText(x, P) : x
+    }
+    var used = {}
+    ;(pr.positions || []).forEach(function (p, i) {
+      ;[p.series].concat((p.coupledUnits || []).map(function (u) { return u.series || (u.unitPos && u.unitPos.series) })).forEach(function (k) {
+        if (!k) return
+        ;(used[k] = used[k] || []).push(posLabel ? posLabel(p, i) : 'POZ ' + (i + 1))
+      })
+    })
+    var keys = Object.keys(used)
+    if (!keys.length) return toast('Projede poz yok')
+    var cu = pr.customer || {}
+    var html =
+      '<div class="ozk-xs-doc"><div class="ozk-xs-top"><h2>' + esc(T.xs) + '</h2><div>' + esc([cu.company, cu.contactName].filter(Boolean).join(' — ')) + (pr.quoteNo ? ' · #' + esc(pr.quoteNo) : '') + '</div></div>' +
+      keys
+        .map(function (k) {
+          var s = (cat.series && cat.series[k]) || { name: k }
+          var img = ASSETS['prof_' + k]
+          var rows = [
+            [QTL.depth, s.thickness ? (us ? qdIn(s.thickness) : s.thickness + ' mm') : ''],
+            [QTL.ch, s.chambers || ''],
+            ['Uf', s.uf ? qdU(s.uf, us, lang) : ''],
+            [QTL.gr, s.glassRange ? (us ? usConv(String(s.glassRange), lang) : s.glassRange) : ''],
+            [QTL.cls, s.profileClass || ''],
+            [QTL.hw, s.hardwareBrand || ''],
+            [T.pos, used[k].join(', ')],
+          ].filter(function (r) {
+            return r[1] !== '' && r[1] != null
+          })
+          return (
+            '<section class="ozk-xs-s"><h3>' + esc((s.brand ? s.brand + ' ' : '') + s.name) + '</h3><div class="ozk-xs-b">' +
+            (img ? '<img src="' + img + '" alt="">' : '<div class="ozk-xs-no">—</div>') +
+            '<table>' + rows.map(function (r) { return '<tr><th>' + esc(r[0]) + '</th><td>' + esc(tr(String(r[1]))) + '</td></tr>' }).join('') + '</table></div></section>'
+          )
+        })
+        .join('') +
+      '</div>'
+    docOpen('xs', T.xs, html)
+  }
   window.OZKV = {
     app: function () {
       return APP
@@ -10195,6 +11048,14 @@
     montajLine: montajLine,
     terms: terms,
     specSection: specSection,
+    qDetail: qDetail,
+    qSummary: qSummary,
+    qAlt: qAlt,
+    altUI: altUI,
+    altSwap: altSwap,
+    xsOpen: xsOpen,
+    usConv: usConv,
+    enConv: enConv,
     applyAntet: applyAntet,
     issuedPanel: issuedPanel,
     ws: ws,

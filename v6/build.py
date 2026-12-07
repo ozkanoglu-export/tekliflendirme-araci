@@ -287,7 +287,11 @@ sub(E('C(`${ut.title} eklendi${'), 'C(`${ut.title||"POZ "+We} eklendi${', 'poz a
 sub(E('value:w.title,onChange:P=>Vt({title:P.target.value}),'), 'value:w.title,placeholder:`${Hn(w,e)} (boş bırakılabilir)`,onChange:P=>Vt({title:P.target.value}),', 'poz adı: yer tutucu')
 # N4 poz notları: `note` (müşteriye) zaten vardı; `prodNote` (üretim) kayıtta korunur, ana panelde iki not kutusu
 sub(E('note:i.note||"",'), 'note:i.note||"",prodNote:typeof i.prodNote=="string"&&i.prodNote?i.prodNote:void 0,', 'not: üretim notu kayıtta korunur')
-sub(E('OZKV.floorUI(n,w,Vt):null,'), 'OZKV.floorUI(n,w,Vt):null,' + OZ + '&&OZKV.noteUI?OZKV.noteUI(n,w,Vt):null,', 'not: ana panelde müşteri + üretim notu')
+sub(E('OZKV.floorUI(n,w,Vt):null,'), 'OZKV.floorUI(n,w,Vt):null,' + OZ + '&&OZKV.noteUI?OZKV.noteUI(n,w,Vt):null,' + OZ + '&&OZKV.altUI?OZKV.altUI(n,w,Vt):null,', 'not: ana panelde müşteri + üretim notu + alternatif çizimler')
+# v13.98 O4 poz adedi elle yazılır (kullanıcı 07.12: "poz adetleri manuel olarak yazıyla artırılabilsin"); −/+ aynen kalır
+sub(E('n.jsx("span",{className:"min-w-[22px] px-1 text-center font-bold text-gold-300",title:"Poz Adedi",children:P.qty})'),
+    'n.jsx("input",{type:"number",min:1,step:1,inputMode:"numeric",value:P.qty,title:"Poz Adedi — yazarak da değiştirebilirsin",onFocus:Ye=>Ye.target.select(),onKeyDown:Ye=>Ye.stopPropagation(),onChange:Ye=>{const v=parseInt(Ye.target.value,10);v>0&&v<1e5&&r(Q,X=>({...X,qty:v}))},className:"ozk-qty-in w-[42px] min-w-[22px] bg-transparent px-1 text-center font-bold text-gold-300 outline-none"})',
+    'poz listesi: adet yazılabilir')
 sub(E('placeholder:"Poz özel notu...",'), 'placeholder:"Müşteriye not (teklifte görünür)...",', 'not: eski not kutusu adı')
 # Karolaj rengi ayrı (B5, kullanıcı: "karolaj rengi seçilsin, teklifte ve 3D'de görünsün"): sineklik rengi yalnız sinekliği değiştirir,
 # karolajın kendi renk seçimi var; 3D çubuklar karolaj renginde, teklif satırında renk adı. Fiyat renge bağlı değil (değişmez).
@@ -348,7 +352,14 @@ sub(rf'(className:"mb-1 text-\[10px\] font-bold uppercase tracking-wider text-\[
 sub(rf'({E(QJ)}\.jsx\("li",\{{children:{E(QJ)}\.jsxs\("strong",\{{className:"text-slate-800",children:\[{E(QH)}\.delivery,": ",{E(QCOM)}\.incoterm,)',
     rf'{QCOM}.market==="domestic"?null:\1', 'teslim şekli maddesi: yurt içinde yok')
 sub(rf'({E(QJ)}\.jsxs\("div",\{{className:"print-avoid-break grid grid-cols-1 gap-5 border-t-2 border-\[#002b5c\] pt-4 md:grid-cols-\[1fr_260px\]")',
-    rf'{OZ}?OZKV.specSection({QJ},{QP},{QC},{QCOM},{QE}):null,\1', 'profil sistemleri & cam özeti')
+    rf'{OZ}&&OZKV.qSummary?OZKV.qSummary({QJ},{QP},{QC},{QCOM},{QE}):null,{OZ}?OZKV.specSection({QJ},{QP},{QC},{QCOM},{QE}):null,\1', 'özet (Uw / ağırlık / onay) + profil sistemleri & cam özeti')
+# v13.98 O1 detaylı teklif (Eko-Okna gibi): Avrupa detaylı kartın sağ sütununa ayrıntı tablosu + kesit, kartın altına alternatifler
+sub(E('[re.w," × ",re.h]})]},ne)})})]})]})]})]},_.id)},w=(E,L)=>'),
+    lambda _m: f'[re.w," × ",re.h]}})]}},ne)}})}})]}})]}})]}}),{OZ}&&OZKV.qDetail?OZKV.qDetail({QJ},E,L,{QC},{QCOM},{QG}):null,{OZ}&&OZKV.qAlt?OZKV.qAlt({QJ},E,L,{QC},{QCOM},{QG}):null]}},_.id)}},w=(E,L)=>',
+    'teklif kartı: ayrıntı + kesit + alternatifler')
+sub(E('e.lines.map((E,L)=>c.quoteCardStyle==="eu_detail"?C(E,L):w(E,L))'),
+    lambda _m: f'e.lines.map((E,L)=>c.quoteCardStyle==="eu_detail"?C(E,L):{QJ}.jsxs({QJ}.Fragment,{{children:[w(E,L),{OZ}&&OZKV.qAlt?OZKV.qAlt({QJ},E,L,{QC},{QCOM},{QG}):null]}},E.pos.id))',
+    'kompakt kart: alternatifler')
 
 
 # ------------------------------------------------------------ projeler: verilen teklifler
