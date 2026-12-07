@@ -581,6 +581,28 @@ for _kind, _tail in (('ts', rf',{ID}=\3\.slideLeftHandle\?\?"flush_pull"'), ('hs
         sys.exit(f'DESEN BULUNAMADI: sürme geometrisi başı {_fn}')
     js = js.replace(_old, f'function {_fn}({_a},{_b},{_c}){{if({OZ}&&OZKV.slideX&&OZKV.slideX({_a},{_b},{_c},"{_kind}",{_k0}))return;const{{')
     print(f'  ✓ sürme şemaları: {_kind} geometrisi ({_fn})')
+    if _kind == 'ts':
+        # INOVA Şema C (sabit + 2 sürme + sabit): her hareketli kanat için bir aksesuar seti → 2 set
+        # (kullanıcı 07.12: "inova da şema C de tek aksesuar fiyatı atıyor, her kanat için bir aksesuar atması lazım").
+        # Yalnız INOVA; 770 C (THERMO_SLIDE_4_SET), SYNEGO Slide C ve Şema A değişmez.
+        _f0 = js.index(f'function {_fn}({_a},{_b},{_c}){{')
+        _fseg = js[_f0:_f0 + 3000]
+        _cv = re.search(rf'({ID})={re.escape(_b)}\.slideScheme==="4_panel"', _fseg).group(1)
+        _iv = re.search(rf'({ID})={re.escape(_c)}\.key==="REHAU_INOVA"', _fseg).group(1)
+        _hk = re.search(rf'hardwareKey:({ID}),handleMode:', _fseg)
+        if not _hk:
+            sys.exit('DESEN BULUNAMADI: INOVA Şema C donanım')
+        _p = _f0 + _hk.start()
+        js = js[:_p] + f'hwQty:{_iv}&&{_cv}?2:1,' + js[_p:]
+        print('  ✓ INOVA Şema C: 2 hareketli kanat → 2 aksesuar seti')
+        # Double INOVA: ortada kayıt (HOK profili) yok, iki kanat ortada birleşir (kullanıcı 07.12)
+        _fseg = js[_f0:_f0 + 4000]
+        _hp = re.search(rf'(?<![\w$])({ID})\.hoks\.push\(\{{leafId:', _fseg)
+        if not _hp or _fseg.count('.hoks.push(') != 1:
+            sys.exit('DESEN BULUNAMADI: INOVA Şema C orta kayıt')
+        _p = _f0 + _hp.start()
+        js = js[:_p] + f'{_iv}||' + js[_p:]
+        print('  ✓ Double INOVA (Şema C): ortada kayıt yok')
 
 _mt = find1(rf'if\(({ID})\.kind==="slide2"\)\{{const ({ID})=({ID})\|\|"Sürme";return ({ID})\+\(({ID})\.slideScheme==="4_panel"\?', 'poz açıklaması (sürme)')
 js = js[:_mt.start()] + f'{{const _oz={OZ}&&OZKV.slideTitle&&OZKV.slideTitle({_mt.group(5)},{_mt.group(1)},{_mt.group(3)});if(_oz)return {_mt.group(4)}+_oz}}' + js[_mt.start():]
@@ -635,6 +657,12 @@ def _ekle(m):
 sub(rf'({ID})\.jsxs\("button",\{{onClick:\(\)=>{re.escape(_ntn)}\("single"\),(title:("[^"]*"),)?className:"([^"]*)",children:\[({ID}\.jsx\({ID},\{{size:\d+\}}\))," Ekle"\]\}}\)',
     _ekle, 'Ekle düğmeleri (son profil + ⇄)', expected=2)
 print('  ✓ Ekle: son seçilen profille doğrudan poz, yanında ⇄ profil değiştir')
+# Sağ panel "Profil Serisi" değişikliği de son seçilen profil olur (kullanıcı 07.12: "bütün profillerde aynı olması lazım")
+sub(rf'value:({ID})\.series,onChange:({ID})=>({ID})\(\2\.target\.value\),className:"h-9 w-full rounded-lg border border-ink-700 bg-ink-900 px-2 text-xs text-white"',
+    lambda m: (f'value:{m.group(1)}.series,onChange:{m.group(2)}=>{{{m.group(3)}({m.group(2)}.target.value);'
+               f'{OZ}&&OZKV.noteSeries&&OZKV.noteSeries({m.group(1)},{m.group(2)}.target.value)}},'
+               'className:"h-9 w-full rounded-lg border border-ink-700 bg-ink-900 px-2 text-xs text-white"'),
+    'Profil Serisi seçimi → son profil')
 
 # Donanım seti adedi: leaf.hwQty (yalnız yeni sürme şemalarında = hareketli kanat sayısı; yoksa 1 → orijinal fiyat aynen)
 sub(rf'({ID})\.hardwareKey&&({ID})\.set\(\1\.hardwareKey,\(\2\.get\(\1\.hardwareKey\)\?\?0\)\+1\)',

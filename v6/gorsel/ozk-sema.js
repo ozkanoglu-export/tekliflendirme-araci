@@ -56,7 +56,7 @@
     ],
     REHAU_INOVA: [
       ['2_panel', 'Şema A', A, '2 BÖLMELİ'],
-      ['4_panel', 'Şema C', C, ''],
+      ['4_panel', 'Şema C (Double INOVA)', 'Sabit + 2 sürme + sabit · ortada kayıt yok, kanatlar ortada birleşir (4 bölme)', ''],
       ['c_side', '3 Bölmeli', 'Yanlar sürme, ortası geniş sabit', '3 BÖLMELİ'],
     ],
   }
@@ -363,6 +363,20 @@
       localStorage.setItem(LK, JSON.stringify({ preset: CASE[preset] ? 'single' : preset, series: ut.series, scheme: CASE[preset] ? '' : ut.slideScheme || '' }))
     } catch (e) {}
   }
+  // Sağ paneldeki "Profil Serisi" değişikliği de son seçilen profil sayılır (kullanıcı 07.12: "bütün profillerde aynı
+  // olması lazım"). Açılır seri → tek kanat; sürme serisi → kendi sürme tipi (şema yeni seride varsa korunur).
+  var KIND = { slide2: 'slide', thermoslide: 'thermoslide', liftslide: 'hs' }
+  function noteSeries(pos, key) {
+    try {
+      var app = OZ.app && OZ.app(), cat = app && app.getCatalog && app.getCatalog()
+      var se = cat && cat.series && cat.series[key]
+      if (!se || se.isAluPanelDoor || key === 'ALU_PANEL_86') return
+      var pr = KIND[se.kind] || (se.kind === 'casement' ? 'single' : '')
+      if (!pr) return
+      var sc = pr !== 'single' && pos && pos.slideScheme && find(key, pos.slideScheme) ? pos.slideScheme : ''
+      localStorage.setItem(LK, JSON.stringify({ preset: pr, series: key, scheme: sc }))
+    } catch (e) {}
+  }
   function quickAdd(create) {
     if (OZ.isRO && OZ.isRO()) return false
     var o = lastAdd()
@@ -387,6 +401,7 @@
   }
 
   OZ.noteAdd = noteAdd
+  OZ.noteSeries = noteSeries
   OZ.quickAdd = quickAdd
   OZ.quickAddTitle = quickAddTitle
   OZ.addSwitch = addSwitch
