@@ -7430,6 +7430,7 @@
      Sütunlar: TR | EN | DE | FR | NL | IT | RU | AR | ES | PT. Bu satırlar I18N_TERMS'ün ÖNÜNE eklenir (aynı anahtarda bunlar geçerli).
      Yalnız teklif yazısı değişir; fiyat / ölçü / kayıt değişmez. */
   var I18N_FIX = [
+    ['Parçalı panjur, kutu sayısı', 'Split roller shutter, number of boxes', 'Geteilter Rollladen, Anzahl Kästen', 'Volet roulant fractionné, nombre de coffres', 'Gedeeld rolluik, aantal kasten', 'Avvolgibile diviso, numero di cassonetti', 'Секционная рольставня, коробов', 'شتر مقسّم، عدد الصناديق', 'Persiana dividida, número de cajones', 'Estore dividido, número de caixas'],
     ['HOK', 'Floating Mullion', 'Stulp', 'battement', 'stolp', 'battuta', 'штульп', 'قائم التقاء', 'encuentro', 'encontro'],
     ['Çift Kanat HOK', 'Double Sash with Floating Mullion,', 'Zweiflügelig mit Stulp', 'Deux vantaux à battement', 'Dubbel stolp', 'Due ante con battuta', 'Двустворчатое штульповое', 'ضلفتان بقائم التقاء', 'Doble hoja con encuentro', 'Duas folhas com encontro'],
     ['Çift Kanat Fransız (HOK)', 'Double Sash with Floating Mullion', 'Zweiflügelig mit Stulp (ohne Pfosten)', 'Deux vantaux à battement (sans meneau)', 'Dubbel stolpraam (zonder middenstijl)', 'Due ante con battuta (senza montante)', 'Двустворчатое штульповое (без импоста)', 'ضلفتان بدون قائم وسطي', 'Doble hoja con encuentro (sin parteluz)', 'Duas folhas com encontro (sem montante)'],
@@ -10689,6 +10690,136 @@
       return null
     }
   }
+  // ---- Parçalı panjur (kullanıcı 07.12: "yataydaki her bölüm için ayrı bir panjur … tek parça panjur kutusu atmasın") ----
+  // Bölmeler = kasayı tam boy kesen dikey kayıtlar (geo.mullions, dir 'v', depth 0). Fiyat m² ile aynı (toplam genişlik aynı);
+  // çizim, 3D, dikme kesimi (her parçaya 2), panjur satırları parça parça. shutter.split yoksa hiçbir şey değişmez.
+  function shCuts(pos, geo) {
+    try {
+      if (!pos || !pos.shutter || !pos.shutter.enabled || !geo) return null
+      var H = geo.H || 0, el = geo.extLeft || 0, Wt = geo.W_total || 0
+      var ax = (geo.mullions || []).filter(function (m) { return m && m.dir === 'v' && !m.depth && m.from <= 1 && m.to >= H - 1 })
+        .map(function (m) { return Math.round(el + m.axis) }).sort(function (a, b) { return a - b })
+      var out = [], last = 0
+      ax.forEach(function (x) { if (x - last >= 150 && Wt - x >= 150) { out.push(x); last = x } })
+      return out.length ? out : null
+    } catch (e) {
+      return null
+    }
+  }
+  function shParts(pos, geo, force) {
+    if (!pos || !pos.shutter || !(pos.shutter.split || force)) return null
+    var c = shCuts(pos, geo)
+    if (!c) return null
+    var xs = [0].concat(c, [geo.W_total]), w = []
+    for (var i = 1; i < xs.length; i++) w.push(Math.round(xs[i] - xs[i - 1]))
+    return { cuts: c, widths: w, n: w.length }
+  }
+  function shG(geo) {
+    return geo && geo.shutterSplit ? shParts({ shutter: { enabled: true, split: true } }, geo) : null
+  }
+  // Kutu yazısı en geniş parçanın ortasına (parça arasına denk gelmesin)
+  function shMid(W, inFrame) {
+    var p = shG(W)
+    if (!p) return inFrame ? W.W / 2 : W.W_total / 2
+    var xs = [0].concat(p.cuts, [W.W_total]), bi = 0
+    p.widths.forEach(function (w, i) { if (w > p.widths[bi]) bi = i })
+    var m = (xs[bi] + xs[bi + 1]) / 2
+    return inFrame ? m - (W.extLeft || 0) : m
+  }
+  function shN(pos, geo) {
+    var p = shParts(pos, geo)
+    return p ? p.n : 1
+  }
+  function shLabel(pos, geo) {
+    var p = shParts(pos, geo)
+    return p ? ' · Parçalı panjur, kutu sayısı: ' + p.n + ' (' + p.widths.map(function (w) { return w + ' mm' }).join(' + ') + ')' : ''
+  }
+  // Üretim panjur satırları: parça başına bir satır (toplam m² aynı; yandaki taşma yalnız dış parçalarda)
+  function shPush(arr, pos, geo, row) {
+    var p = shParts(pos, geo)
+    if (!p || !row.boxWmm) return arr.push(row)
+    var oh = geo.shutterWallSideOverhang || 0, hh = row.unitAreaM2 * 1e6 / row.boxWmm
+    p.widths.forEach(function (w, i) {
+      var bw = w + (i === 0 ? oh : 0) + (i === p.n - 1 ? oh : 0), a = bw * hh / 1e6
+      arr.push(Object.assign({}, row, { unitLabel: (row.unitLabel || '') + ' · Panjur ' + (i + 1) + '/' + p.n, boxWmm: bw, unitAreaM2: a, totalAreaM2: a * (row.qty || 1), splitPart: i + 1, splitOf: p.n }))
+    })
+    return arr.length
+  }
+  // Panjur panelinde seçenek
+  function shSplitUi(n, pos, geo, set) {
+    try {
+      var sh = pos.shutter || {}, p = shParts(pos, geo, true)
+      return n.jsxs('label', {
+        className: 'flex cursor-pointer items-start gap-2 rounded-lg border border-rose-500/25 bg-rose-950/20 p-2 text-[11px]',
+        children: [
+          n.jsx('input', { type: 'checkbox', checked: !!sh.split, disabled: !p && !sh.split, onChange: function (e) { var s = Object.assign({}, sh); if (e.target.checked) s.split = true; else delete s.split; set({ shutter: s }) }, className: 'mt-0.5 h-4 w-4 rounded accent-rose-500' }),
+          n.jsxs('span', { children: [
+            n.jsx('b', { className: 'text-rose-200', children: 'Parçalı panjur (her dikey bölmeye ayrı kutu)' }),
+            n.jsx('span', { className: 'block text-[10px] text-ink-400', children: p ? p.n + ' kutu: ' + p.widths.join(' + ') + ' mm · fiyat aynı (m²)' : 'Bu pozda kasayı tam boy kesen dikey kayıt yok — tek kutu' }),
+          ] }),
+        ],
+      })
+    } catch (e) {
+      return null
+    }
+  }
+  // 2D: kasa üstündeki (ayrı) kutuda parça araları — mutlak koordinat (x0 = birimin sol kenarı)
+  function shSvgBox(n, W, x0, y0, X, C, Ve) {
+    try {
+      var p = shG(W)
+      if (!p || !(W.shutterH > 0)) return null
+      var g = Math.max(18, X * 6), bg = C ? '#ffffff' : '#0b1120', st = (Ve && Ve.stroke) || '#334155'
+      return n.jsx('g', { children: p.cuts.map(function (c, i) {
+        var x = x0 + c
+        return n.jsxs('g', { children: [
+          n.jsx('rect', { x: x - g / 2, y: y0 - 1, width: g, height: W.shutterH + 2, fill: bg }),
+          n.jsx('line', { x1: x - g / 2, y1: y0, x2: x - g / 2, y2: y0 + W.shutterH, stroke: st, strokeWidth: X * 1.3 }),
+          n.jsx('line', { x1: x + g / 2, y1: y0, x2: x + g / 2, y2: y0 + W.shutterH, stroke: st, strokeWidth: X * 1.3 }),
+        ] }, 'shb' + i)
+      }) })
+    } catch (e) {
+      return null
+    }
+  }
+  // 2D: kasa içinde — ortadaki dikmeler (her parçaya ayrı dikme) + doğrama üstü kutuda parça araları (kasa koordinatı)
+  function shSvgIn(n, W, o) {
+    try {
+      var p = shG(W)
+      if (!p) return null
+      var X = o.X, gw = W.shutterGuideWidth || 53, el = W.extLeft || 0, g = Math.max(18, X * 6), bg = o.C ? '#ffffff' : '#0b1120'
+      var Pe = o.Pe || {}, Ve = o.Ve || {}
+      return n.jsx('g', { children: p.cuts.map(function (c, i) {
+        var x = c - el, kids = []
+        if (o.at && W.shutterH > 0) {
+          kids.push(n.jsx('rect', { x: x - g / 2, y: -1, width: g, height: W.shutterH + 2, fill: bg }, 'g'))
+          kids.push(n.jsx('line', { x1: x - g / 2, y1: 0, x2: x - g / 2, y2: W.shutterH, stroke: Ve.stroke, strokeWidth: X * 1.3 }, 'l1'))
+          kids.push(n.jsx('line', { x1: x + g / 2, y1: 0, x2: x + g / 2, y2: W.shutterH, stroke: Ve.stroke, strokeWidth: X * 1.3 }, 'l2'))
+        }
+        kids.push(n.jsx('rect', { x: x - gw, y: o.ft, width: gw * 2, height: o.ke, fill: Pe.fill, fillOpacity: o.c ? 0.92 : 0.24, stroke: Pe.stroke, strokeWidth: X * 0.85 }, 'r'))
+        kids.push(n.jsx('line', { x1: x, y1: o.ft, x2: x, y2: o.ft + o.ke, stroke: Pe.stroke, strokeWidth: X * 0.85 }, 'm'))
+        return n.jsx('g', { children: kids }, 'shi' + i)
+      }) })
+    } catch (e) {
+      return null
+    }
+  }
+  // 3D: parça araları (kutu kapakları) + ortadaki dikmeler
+  function sh3d(geo, fe, U, T) {
+    try {
+      var p = shG(geo)
+      if (!p) return
+      var cap = new T.Pn({ color: 0x334155, roughness: 0.8, metalness: 0.1 })
+      p.cuts.forEach(function (c) {
+        var x = c * U
+        var b = new T.Wt(new T.on(0.008, T.Ge + 0.004, T.be + 0.004), cap)
+        b.position.set(x, T.At + T.Ge / 2, T.wt)
+        fe.add(b)
+        var r = new T.Wt(new T.on(T.Ie * 2, T.ft, T.st), T.qe)
+        r.position.set(x, T.ft / 2, T.ke)
+        fe.add(r)
+      })
+    } catch (e) {}
+  }
   // ABD birimleri (inç modu): NFRC adları
   var QD_US = { uw: 'U-factor (NFRC)', ug: 'Center-of-glass U-factor', g: 'SHGC', tv: 'VT (visible transmittance)', avg: 'Average U-factor' }
   function qdL(lang, us) {
@@ -11541,6 +11672,15 @@
     specSection: specSection,
     qDetail: qDetail,
     qThrLine: qThrLine,
+    shParts: shParts,
+    shN: shN,
+    shMid: shMid,
+    shLabel: shLabel,
+    shPush: shPush,
+    shSplitUi: shSplitUi,
+    shSvgBox: shSvgBox,
+    shSvgIn: shSvgIn,
+    sh3d: sh3d,
     qSummary: qSummary,
     qAlt: qAlt,
     altUI: altUI,

@@ -699,6 +699,47 @@ sub(r'(([\w$]+)\.isAluPanelDoor\?"82 mm 4-Cam Alu Panel \(RC2\)":\(window\.OZKV\
     lambda m: m.group(1) + f'{OZ}&&OZKV.qThrLine?OZKV.qThrLine({QJ},E,{QCOM}):null,',
     'kompakt kart: alüminyum eşik satırı')
 
+# ---- Parçalı panjur (kullanıcı 07.12): shutter.split → her tam boy dikey bölmeye ayrı kutu. Fiyat m² aynı; split yoksa hiçbir şey değişmez ----
+sub(rf'(guideColor:({ID})\.guideColor\|\|{ID})(\}},frameExt:\{{enabled:!!{ID}\.frameExt\?\.enabled)',
+    lambda m: m.group(1) + f',...({m.group(2)}.split?{{split:!0}}:{{}})' + m.group(3),
+    'panjur: split alanı korunur')
+sub(rf'(({ID})=\{{)(W_total:({ID}),H_total:{ID},W:{ID},H:{ID},shutterH:)',
+    lambda m: m.group(1) + '...(i.shutter?.enabled&&i.shutter.split?{shutterSplit:!0}:{}),' + m.group(3),
+    'panjur: geometri bayrağı (shutterSplit)')
+sub(rf'(if\(({ID})\.shutter\?\.enabled\)\{{const ({ID})=({ID})\[\2\.shutter\.type\]\?\?\4\.monoblock,{ID}=({ID})\[\3\.extraKey\].{{0,700}}?label:`\$\{{\3\.label\}}\$\{{{ID}\}})( \(\$\{{({ID})\.shutterH\}}×)',
+    lambda m: m.group(1) + '${window.OZKV&&OZKV.shLabel?OZKV.shLabel(' + m.group(2) + ',' + m.group(7) + '):""}' + m.group(6),
+    'panjur fiyat satırı: parçalı etiketi (miktar aynı)')
+sub(rf'(if\(({ID})\.shutter\?\.enabled\)\{{const {ID}=({ID})\.shutterGuideDepth===75\?"PNJ\.DKM\.5375".{{0,500}}?category:"shutter_rail".{{0,200}}?)qty:2,',
+    lambda m: m.group(1) + f'qty:2*(window.OZKV&&OZKV.shN?OZKV.shN({m.group(2)},{m.group(3)}):1),',
+    'panjur dikmesi: her parçaya 2')
+sub(rf'(if\(({ID})\.shutter\.enabled\)\{{const ({ID})={ID}\[\2\.shutter\.type\].{{0,900}}?{ID}\.push\(`\$\{{\3\.label\}}\$\{{(?:\$|{ID})\}})( \(\$\{{({ID})\.shutterH\}}×)',
+    lambda m: m.group(1) + '${window.OZKV&&OZKV.shLabel?OZKV.shLabel(' + m.group(2) + ',' + m.group(5) + '):""}' + m.group(4),
+    'teklif özelliği: parçalı panjur')
+sub(rf'((({ID})\.shutter\?\.enabled&&{ID}\.push\(`Panjur: \$\{{{ID}\[\3\.shutter\.type\]\?\.label\?\?\3\.shutter\.type\}} \(\$\{{({ID})\.shutterH\}}mm\)))`',
+    lambda m: m.group(1) + '${window.OZKV&&OZKV.shLabel?OZKV.shLabel(' + m.group(3) + ',' + m.group(4) + '):""}`',
+    'üretim yazısı: parçalı panjur')
+sub(rf'(if\(({ID})\.shutter\?\.enabled\)\{{const {ID}=({ID})\[\2\.shutter\.type\]\?\?\3\.monoblock,{ID}=({ID})\[\2\.shutter\.slatType\?\?"39N"\],{ID}=({ID})\.W_total.{{0,1300}}?)({ID})\.push\((\{{pozLabel:{ID},unitLabel:.{{0,1000}}?mountNote:{ID}\}})\)',
+    lambda m: m.group(1) + f'(window.OZKV&&OZKV.shPush?OZKV.shPush({m.group(6)},{m.group(2)},{m.group(5)},{m.group(7)}):{m.group(6)}.push({m.group(7)}))',
+    'panjur satırları: parça başına')
+sub(rf'(onChange:({ID})=>({ID})\(\{{shutter:\{{\.\.\.({ID})\.shutter,enabled:\2\.target\.checked\}}\}}\).{{0,600}}?"Dikme 53×",({ID})\.shutterGuideDepth,"mm"\]\}}\)\]\}}\),\4\.shutter\.enabled&&({ID})\.jsxs\("div",\{{className:"[^"]*",children:\[)',
+    lambda m: m.group(1) + f'window.OZKV&&OZKV.shSplitUi?OZKV.shSplitUi({m.group(6)},{m.group(4)},{m.group(5)},{m.group(3)}):null,',
+    'panjur paneli: parçalı seçeneği')
+sub(rf'((({ID})\.shutterH>0&&\3\.shutterType&&!\3\.shutterBoxOverlapFrame&&({ID})\.jsxs\("g",\{{children:\[\3\.shutterExternalMount==="on_wall"&&\4\.jsx\("rect",\{{x:({ID})-({ID})-18,y:({ID})-14,.{{0,200}}?fill:({ID})\?"#f1f5f9":"#1e293b".{{0,200}}?strokeWidth:({ID})\*\.8\}}\).{{0,300}}?:({ID})\.fill,fillOpacity:.{{0,2000}}?\$\{{\3\.shutterDepth\}}mm\)`\}}\)))(\]\}}\),\3\.extTop>0&&)',
+    lambda m: m.group(1) + f',window.OZKV&&OZKV.shSvgBox?OZKV.shSvgBox({m.group(4)},{m.group(3)},{m.group(5)},{m.group(7)},{m.group(9)},{m.group(8)},{m.group(10)}):null' + m.group(11),
+    '2D: ayrı panjur kutusunda parça araları')
+sub(rf'(\.jsx\("text",\{{x:({ID})\+)({ID})\.W_total/2(,y:({ID})\+\3\.shutterH/2\+{ID}\*\.35,.{{0,500}}?transform:{ID}\(\2\+)\3\.W_total/2(,\5\+\3\.shutterH/2\),children:\3\.shutterExternalMount==="on_wall"\?`DIŞTAN TAKMA · DUVARA)',
+    lambda m: m.group(1) + f'(window.OZKV&&OZKV.shMid?OZKV.shMid({m.group(3)},0):{m.group(3)}.W_total/2)' + m.group(4) + f'(window.OZKV&&OZKV.shMid?OZKV.shMid({m.group(3)},0):{m.group(3)}.W_total/2)' + m.group(6),
+    '2D: ayrı kutu yazısı en geniş parçada')
+sub(rf'(\.jsxs\("text",\{{x:)({ID})\.W/2(,y:\2\.shutterH/2\+{ID}\*\.35,.{{0,400}}?transform:{ID}\()\2\.W/2(,\2\.shutterH/2\),children:\["DIŞTAN TAKMA · DOĞRAMA ÜSTÜ \(")',
+    lambda m: m.group(1) + f'(window.OZKV&&OZKV.shMid?OZKV.shMid({m.group(2)},1):{m.group(2)}.W/2)' + m.group(3) + f'(window.OZKV&&OZKV.shMid?OZKV.shMid({m.group(2)},1):{m.group(2)}.W/2)' + m.group(4),
+    '2D: doğrama üstü kutu yazısı en geniş parçada')
+sub(rf'(({ID})\.shutter\?\.enabled&&\(\(\)=>\{{const ({ID})=!!({ID})\.shutterBoxOverlapFrame,{ID}={ID}\.shutterExternalMount==="on_wall",({ID})=\3\?\4\.shutterH:0,({ID})=Math\.max\(10,\4\.H-\5\).{{0,200}}?return ({ID})\.jsxs\("g",\{{className:"pointer-events-none",children:\[.{{0,2600}}?fill:({ID})\.fill,fillOpacity:({ID})\?\.92:\.24,stroke:{ID}\.stroke,strokeWidth:({ID})\*\.85.{{0,400}}?fill:`url\(#slats-\$\{{{ID}\}}\)`,stroke:{ID}\.stroke,strokeWidth:{ID}\*1\.1\}}\))(\])',
+    lambda m: m.group(1) + f',window.OZKV&&OZKV.shSvgIn?OZKV.shSvgIn({m.group(7)},{m.group(4)},{{ft:{m.group(5)},ke:{m.group(6)},at:{m.group(3)},X:{m.group(10)},c:{m.group(9)},C:typeof C!=="undefined"?C:!1,Pe:{m.group(8)},Ve:typeof Ve!=="undefined"?Ve:null}}):null' + m.group(11),
+    '2D: kasa içinde ortadaki panjur dikmeleri')
+sub(rf'(({ID})\.position\.set\(({ID}),({ID})/2,({ID})\),({ID})\.add\(\2\))(,({ID})>\.01\)\{{const {ID}=\4\*\8)',
+    lambda m: m.group(1) + f',window.OZKV&&OZKV.sh3d&&OZKV.sh3d(Z,{m.group(6)},U,{{Wt,on,Pn,qe,At,Ge,wt,be,Ie,ft:{m.group(4)},st,ke:{m.group(5)}}})' + m.group(7),
+    '3D: parçalı panjur')
+
 # Donanım seti adedi: leaf.hwQty (yalnız yeni sürme şemalarında = hareketli kanat sayısı; yoksa 1 → orijinal fiyat aynen)
 sub(rf'({ID})\.hardwareKey&&({ID})\.set\(\1\.hardwareKey,\(\2\.get\(\1\.hardwareKey\)\?\?0\)\+1\)',
     lambda m: f'{m.group(1)}.hardwareKey&&{m.group(2)}.set({m.group(1)}.hardwareKey,({m.group(2)}.get({m.group(1)}.hardwareKey)??0)+({m.group(1)}.hwQty||1))',
