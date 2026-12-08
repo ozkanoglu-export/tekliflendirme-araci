@@ -1654,6 +1654,45 @@
     }
   }
   // 2D kasa: dış görünümde alt kasada tahliye delik kapakları (doğrama renginde)
+  // Orta kayıt istenen ölçüye (kullanıcı 08.12: "yatay ve dikey orta kayıtta istediğimiz ölçüye atabilelim"):
+  // seçili bölmeyi ikiye böler; ölçü = bölmenin başından (dikey: soldan, yatay: üstten) ya da sonundan (yatay: alttan)
+  // orta kayıt eksenine kadar mm. Programın kendi bölme yapısı (Qv ile aynı biçim) — geometri / fiyat aynı hesapla çıkar.
+  function mkId(p) {
+    return p + '_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7)
+  }
+  function splitAt(root, leafId, dir, mm, fromEnd) {
+    var v = Math.round(Number(mm))
+    if (!root || !leafId || !(v >= 150)) return root
+    var newLeaf = function () {
+      return { kind: 'leaf', id: mkId('lf'), fill: 'fixed', opening: 'tiltturn', hinge: 'right', handleMode: 'center', handleHeightMm: 1050 }
+    }
+    var walk = function (node) {
+      if (!node) return node
+      if (node.id === leafId && node.kind === 'leaf') {
+        var a = Object.assign({}, node, { id: mkId('lf') })
+        return {
+          kind: 'split',
+          id: mkId('sp'),
+          dir: dir,
+          children: [
+            { size: fromEnd ? null : v, field: a },
+            { size: fromEnd ? v : null, field: newLeaf() },
+          ],
+        }
+      }
+      if (node.kind === 'split' && node.children) {
+        var ch = false
+        var kids = node.children.map(function (c) {
+          var f = walk(c.field)
+          if (f !== c.field) ch = true
+          return f !== c.field ? Object.assign({}, c, { field: f }) : c
+        })
+        return ch ? Object.assign({}, node, { children: kids }) : node
+      }
+      return node
+    }
+    return walk(root)
+  }
   // Kapı kanatlarının 3D ayarlı menteşeleri: kasa çizildikten sonra, en üstte (iç ve dış görünüşte)
   function doorHinges(n, W, hw, O) {
     try {
@@ -12778,6 +12817,7 @@
     qThrLine: qThrLine,
     hingeFeat: hingeFeat,
     sashDoorHw: sashDoorHw,
+    splitAt: splitAt,
     shParts: shParts,
     shN: shN,
     shMid: shMid,
