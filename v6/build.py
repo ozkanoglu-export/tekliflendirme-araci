@@ -298,6 +298,12 @@ sub(E('OZKV.floorUI(n,w,Vt):null,'), 'OZKV.floorUI(n,w,Vt):null,' + OZ + '&&OZKV
 sub(E('n.jsx("span",{className:"min-w-[22px] px-1 text-center font-bold text-gold-300",title:"Poz Adedi",children:P.qty})'),
     'n.jsx("input",{type:"number",min:1,step:1,inputMode:"numeric",value:P.qty,title:"Poz Adedi — yazarak da değiştirebilirsin",onFocus:Ye=>Ye.target.select(),onKeyDown:Ye=>Ye.stopPropagation(),onChange:Ye=>{const v=parseInt(Ye.target.value,10);v>0&&v<1e5&&r(Q,X=>({...X,qty:v}))},className:"ozk-qty-in w-[42px] min-w-[22px] bg-transparent px-1 text-center font-bold text-gold-300 outline-none"})',
     'poz listesi: adet yazılabilir')
+# v13.112 (kullanıcı 08.12: "adetleri manuel girdiğimiz yeri ufalt, poz numaralarını kapatmış; küçük PC'de soldaki pozlar + şablonlar
+# sütunu çok karışık, entegre et"): Hızlı Şablon Ekle paneli açılır/kapanır (başlığa tıkla; küçük ekranda kapalı başlar, seçim
+# hatırlanır — OZKV.tplToggle). Yalnız görünüm; şablon düğmeleri aynı fonksiyonu çağırır.
+sub(E('n.jsxs("div",{className:"border-t border-ink-800 bg-ink-950/90 p-2.5",children:[n.jsxs("div",{className:"mb-1.5 flex items-center justify-between gap-1",children:[n.jsx("span",{className:"text-[10px] font-bold uppercase tracking-wider text-ink-400",children:"Hızlı Şablon Ekle"})'),
+    'n.jsxs("div",{className:"ozk-tpl border-t border-ink-800 bg-ink-950/90 p-2.5",children:[n.jsxs("div",{className:"ozk-tpl-h mb-1.5 flex items-center justify-between gap-1",role:"button",tabIndex:0,title:"Şablonları aç / kapat",onClick:()=>' + OZ + '&&OZKV.tplToggle&&OZKV.tplToggle(),onKeyDown:Ye=>{(Ye.key==="Enter"||Ye.key===" ")&&(Ye.preventDefault(),' + OZ + '&&OZKV.tplToggle&&OZKV.tplToggle())},children:[n.jsx("span",{className:"text-[10px] font-bold uppercase tracking-wider text-ink-400",children:"Hızlı Şablon Ekle"})',
+    'sol sütun: şablon paneli aç/kapa')
 sub(E('placeholder:"Poz özel notu...",'), 'placeholder:"Müşteriye not (teklifte görünür)...",', 'not: eski not kutusu adı')
 # Karolaj rengi ayrı (B5, kullanıcı: "karolaj rengi seçilsin, teklifte ve 3D'de görünsün"): sineklik rengi yalnız sinekliği değiştirir,
 # karolajın kendi renk seçimi var; 3D çubuklar karolaj renginde, teklif satırında renk adı. Fiyat renge bağlı değil (değişmez).

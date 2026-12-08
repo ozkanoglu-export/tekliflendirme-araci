@@ -8743,6 +8743,21 @@
       nav.parentElement.insertBefore(b, nav)
     }
   }
+  /* v13.112 sol sütun: Hızlı Şablon Ekle paneli açılır/kapanır (kullanıcı 08.12: küçük PC'de pozlar + şablonlar sütunu karışık).
+     Seçim localStorage ozk.tpl; seçim yoksa ekran yüksekliği 900 px altındaysa kapalı. Yalnız görünüm. */
+  function tplAuto() {
+    var v = null
+    try { v = localStorage.getItem('ozk.tpl') } catch (e) {}
+    if (v !== 'open' && v !== 'closed') v = window.innerHeight < 900 ? 'closed' : 'open'
+    document.documentElement.setAttribute('data-ozk-tpl', v)
+  }
+  function tplToggle() {
+    var v = document.documentElement.getAttribute('data-ozk-tpl') === 'closed' ? 'open' : 'closed'
+    try { localStorage.setItem('ozk.tpl', v) } catch (e) {}
+    document.documentElement.setAttribute('data-ozk-tpl', v)
+  }
+  tplAuto()
+  window.addEventListener('resize', tplAuto)
   setInterval(projTab, 400)
   document.addEventListener('click', function () {
     setTimeout(projTab, 30)
@@ -12569,6 +12584,7 @@
     },
     docOpen: docOpen,
     shareHTML: shareHTML,
+    tplToggle: tplToggle,
     roBlock: roBlock,
     slidePair: slidePair,
     isRO: isRO,
