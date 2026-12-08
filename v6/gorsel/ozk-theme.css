@@ -1634,6 +1634,24 @@ html[data-ozk-market='domestic'] .ozk-inco { display: none !important; }
 #ozk-doc .ozk-doc-bar .ozk-ud-ctl select { border: 1px solid rgba(255,255,255,.3); background: #1e293b; color: #fff; border-radius: 8px; padding: 4px 6px; font-size: 12px; }
 #ozk-doc .ozk-doc-bar .ozk-ud-ctl input { width: 15px; height: 15px; accent-color: #38bdf8; }
 .ozk-ud-pn { color: #9a3412; font-weight: 600; }
+/* R3 Poz detay kesiti */
+.ozk-pd-page .ozk-ud-h { margin-bottom: 3mm; }
+.ozk-pd-top { display: flex; gap: 6mm; align-items: flex-start; min-height: 124mm; }
+.ozk-pd-el { flex: none; }
+.ozk-pd-aa { flex: 1; min-width: 0; }
+.ozk-pd-bb { margin-top: 3mm; }
+.ozk-pd-cap { font-size: 10px; color: #334155; margin-bottom: 1.5mm; }
+.ozk-pd-cap b { color: #dc2626; margin-inline-end: 3px; }
+.ozk-pd-info { display: flex; gap: 6mm; margin-top: 3mm; align-items: flex-start; }
+.ozk-pd-t { border-collapse: collapse; font-size: 9.5px; flex: 1; }
+.ozk-pd-t caption { text-align: start; font-weight: 700; font-size: 10px; padding-bottom: 1mm; }
+.ozk-pd-t th { text-align: start; font-weight: 600; color: #475569; padding: .4mm 3mm .4mm 0; white-space: nowrap; vertical-align: top; }
+.ozk-pd-t td { padding: .4mm 0; border-bottom: .2mm solid #e2e8f0; }
+.ozk-pd-t td.r { text-align: end; white-space: nowrap; padding-inline-start: 3mm; }
+.ozk-pd-lgs { display: flex; flex-wrap: wrap; gap: 1mm 4mm; margin-top: 2.5mm; font-size: 9px; color: #334155; }
+.ozk-pd-lg { display: inline-flex; align-items: center; gap: 1.2mm; }
+.ozk-pd-lg i { width: 4mm; height: 2.6mm; border: .2mm solid #1f2933; display: inline-block; }
+.ozk-pd-note { margin-top: 1.5mm; font-size: 8.5px; color: #64748b; }
 .ozk-uf-pn { color: #9a3412 !important; font-size: 11px !important; }
 .ozk-note-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 8px; }
 .ozk-note-f { display: flex; flex-direction: column; gap: 2px; }
