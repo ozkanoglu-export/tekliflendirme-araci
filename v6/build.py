@@ -497,7 +497,8 @@ hw_all = [m for m in re.finditer(rf'({ID})=({ID})\(({ID})\(({ID})\.techSpecs,\4\
 if not hw_all:
     sys.exit('2D aksesuar rengi bulunamadı')
 HW2D = hw_all[-1].group(1)
-sub(E(msf.group(0)), (msf.group(0) + f',{OZ}?OZKV.sashHw({JSX},{msf.group(6)},{HW2D},{OUTV},{O},{P}):null').replace('\\', '\\\\'), '2D: menteşe kapakları (aksesuar rengi)')
+GEO2D = [mm for mm in re.finditer(rf'({ID})\.panes\.map\(\(({ID}),({ID})\)=>\2\.sashIndex===void 0', js[:msf.start()])][-1].group(1)
+sub(E(msf.group(0)), (msf.group(0) + f',{OZ}?OZKV.sashHw({JSX},{msf.group(6)},{HW2D},{OUTV},{O},{P},{GEO2D}):null').replace('\\', '\\\\'), '2D: menteşe kapakları (aksesuar rengi) + kapı menteşesi')
 sub(rf':({ID})\(0,0,({ID})\.W,\2\.H,({ID}),({ID})\.fill,\4\.stroke,\2\.threshold\)',
     lambda m: f':({OZ}?OZKV.frameHw({JSX},{m.group(1)}(0,0,{m.group(2)}.W,{m.group(2)}.H,{m.group(3)},{m.group(4)}.fill,{m.group(4)}.stroke,{m.group(2)}.threshold),{m.group(2)},{HW2D},{OUTV},{O},{P},{m.group(3)},{m.group(4)}.fill):{m.group(1)}(0,0,{m.group(2)}.W,{m.group(2)}.H,{m.group(3)},{m.group(4)}.fill,{m.group(4)}.stroke,{m.group(2)}.threshold))',
     '2D: tahliye delik kapakları (aksesuar rengi)')

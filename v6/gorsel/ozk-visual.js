@@ -1566,10 +1566,42 @@
     )
   }
   // 2D kanat: menteşe tarafında kapaklar (pencere 2, kapı 3); içe açılan kanatta içeriden, dışa açılanda dışarıdan görünür
-  function sashHw(n, s, hw, outside, O, P) {
+  // 2D 3D ayarlı kapı menteşesi (kullanıcı 08.12: "2D çizimini yaparken de görünsün bu menteşe türü"): menteşe kenarında,
+  // kasa–kanat çizgisinin üstünde iki parçalı silindir gövde (metal parlaklığı + pim çizgisi) + kanat plakası. Koyu doğramada da
+  // seçilsin diye açık kontur. Kapıda iç ve dış görünüşün ikisinde de çizilir (müşteri menteşeyi her çizimde görsün).
+  function doorHinge2D(n, k, x, y, w, h, hw, O, dir) {
+    var g = Math.max(4, h * 0.06),
+      kh = (h - g) / 2,
+      sw = Math.max(1.1, O * 0.8),
+      bx = x - w / 2,
+      pw = w * 0.55,
+      px = dir > 0 ? bx + w * 0.7 : bx + w * 0.3 - pw
+    var body = hw.body || '#c9ced4',
+      edge = hw.stroke || '#5b636c'
+    var kn = function (yy, kk) {
+      return [
+        n.jsx('rect', { x: bx - sw, y: yy - sw, width: w + 2 * sw, height: kh + 2 * sw, rx: (w + 2 * sw) / 2, style: { fill: 'none', stroke: '#f3f5f7', strokeOpacity: 0.85, strokeWidth: sw } }, kk + 'o'),
+        n.jsx('rect', { x: bx, y: yy, width: w, height: kh, rx: w / 2, style: { fill: body, stroke: edge, strokeWidth: sw } }, kk + 'b'),
+        n.jsx('rect', { x: bx + w * 0.2, y: yy + kh * 0.08, width: w * 0.22, height: kh * 0.84, rx: w * 0.11, style: { fill: '#ffffff', fillOpacity: 0.55 } }, kk + 'h'),
+        n.jsx('rect', { x: bx + w * 0.66, y: yy + kh * 0.08, width: w * 0.14, height: kh * 0.84, rx: w * 0.07, style: { fill: '#000000', fillOpacity: 0.18 } }, kk + 's'),
+      ]
+    }
+    return n.jsxs(
+      'g',
+      {
+        className: 'pointer-events-none ozk-dhinge',
+        children: [n.jsx('rect', { x: px, y: y + h * 0.12, width: pw, height: h * 0.76, rx: 2, style: { fill: body, fillOpacity: 0.9, stroke: edge, strokeWidth: sw * 0.8 } }, 'pl')]
+          .concat(kn(y, 'a'), kn(y + kh + g, 'c'))
+          .concat([n.jsx('line', { x1: x, y1: y + kh, x2: x, y2: y + kh + g, style: { stroke: edge, strokeWidth: sw * 1.4 } }, 'pin')]),
+      },
+      k,
+    )
+  }
+  function sashHw(n, s, hw, outside, O, P, geo) {
     try {
       if (!s || !hw || !s.rect) return null
       if (s.opening !== 'turn' && s.opening !== 'tiltturn') return null
+      if (s.door || (geo && sashDoorHw(s, geo))) return null // kapı menteşesi kasanın üstünde (frameHw → doorHinges)
       var inward = s.openDirection !== 'outward'
       if (inward === !!outside) return null
       var r = s.rect,
@@ -1615,7 +1647,31 @@
     }
   }
   // 2D kasa: dış görünümde alt kasada tahliye delik kapakları (doğrama renginde)
+  // Kapı kanatlarının 3D ayarlı menteşeleri: kasa çizildikten sonra, en üstte (iç ve dış görünüşte)
+  function doorHinges(n, W, hw, O) {
+    try {
+      if (!W || !hw || !W.sashes) return null
+      var out = []
+      W.sashes.forEach(function (s, si) {
+        if (!s || !s.rect || (s.opening !== 'turn' && s.opening !== 'tiltturn')) return
+        if (!(s.door || sashDoorHw(s, W))) return
+        var r0 = s.rect,
+          bw = Math.max(20, Math.min(28, (s.face || 70) * 0.36)),
+          bh = 116,
+          hx = s.hinge === 'right' ? r0.x + r0.w : r0.x,
+          dir = s.hinge === 'right' ? -1 : 1
+        ;[r0.y + 170, r0.y + r0.h / 2 - bh / 2, r0.y + r0.h - 170 - bh].forEach(function (y, i) {
+          out.push(doorHinge2D(n, 'dh' + si + '-' + i, hx, y, bw, bh, hw, O, dir))
+        })
+      })
+      return out.length ? n.jsx('g', { children: out }, 'ozk-dhinges') : null
+    } catch (e) {
+      return null
+    }
+  }
   function frameHw(n, frame, W, hw, outside, O, P, D, frameFill) {
+    var dh = doorHinges(n, W, hw, O)
+    if (dh) frame = n.jsxs('g', { children: [frame, dh] })
     try {
       if (!outside || !W || W.threshold || !(W.W > 300)) return frame
       hw = drainColor(frameFill)
