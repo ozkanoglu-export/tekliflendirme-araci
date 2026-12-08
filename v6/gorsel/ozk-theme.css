@@ -1652,6 +1652,15 @@ html[data-ozk-market='domestic'] .ozk-inco { display: none !important; }
 .ozk-pd-lg { display: inline-flex; align-items: center; gap: 1.2mm; }
 .ozk-pd-lg i { width: 4mm; height: 2.6mm; border: .2mm solid #1f2933; display: inline-block; }
 .ozk-pd-note { margin-top: 1.5mm; font-size: 8.5px; color: #64748b; }
+.ozk-pd2-h { display: flex; justify-content: space-between; gap: 8mm; align-items: flex-start; font-size: 10.5px; line-height: 1.45; color: #0f172a; border-bottom: .3mm solid #0f172a; padding-bottom: 2mm; margin-bottom: 3mm; min-height: 20mm; }
+.ozk-pd2-h b { font-size: 12px; }
+.ozk-pd2-d { margin-bottom: 3mm; }
+.ozk-pd2-lists { font-size: 9px; line-height: 1.4; color: #0f172a; }
+.ozk-pd2-acc { columns: 2; column-gap: 8mm; }
+.ozk-pd2-acc div, .ozk-pd2-gl div { break-inside: avoid; display: flex; gap: 2mm; }
+.ozk-pd2-acc span, .ozk-pd2-gl span { min-width: 9mm; text-align: end; color: #334155; flex: none; }
+.ozk-pd2-gl { margin-top: 2mm; padding-top: 1.5mm; border-top: .2mm solid #cbd5e1; }
+.ozk-pd2-gl i { font-style: normal; color: #475569; }
 .ozk-uf-pn { color: #9a3412 !important; font-size: 11px !important; }
 .ozk-note-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 8px; }
 .ozk-note-f { display: flex; flex-direction: column; gap: 2px; }

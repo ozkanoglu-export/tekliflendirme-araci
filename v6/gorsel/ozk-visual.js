@@ -8320,8 +8320,7 @@
     }
     var xr = document.getElementById('ozk-qxs')
     if (!xr) {
-      xr = qRow('ozk-qxs', 'Profil kesiti', [['0', 'Gizle'], ['1', 'Teklifte göster'], ['doc', '📐 Kesit çıktısı'], ['pd', '🔎 Poz detay kesiti']], function (v) {
-        if (v === 'doc') return xsOpen()
+      xr = qRow('ozk-qxs', 'Profil kesiti', [['0', 'Gizle'], ['1', 'Teklifte göster'], ['pd', '🔎 Cross section (A-A / B-B)']], function (v) {
         if (v === 'pd') return pdOpen()
         try {
           localStorage.setItem(QXS, v)
@@ -8344,6 +8343,7 @@
     var ON = 'rounded-lg border px-3 py-1 text-[11px] font-semibold border-brand-400 bg-brand-600 text-white on'
     var OFF = 'rounded-lg border px-3 py-1 text-[11px] font-semibold border-ink-800 bg-ink-950 text-ink-400'
     function mark(el, on) {
+      if (!el) return
       var c = on ? ON : OFF
       if (el.className !== c) el.className = c
     }
@@ -8352,7 +8352,7 @@
     mark(t.querySelector('[data-v="2"]'), qm === '2')
     mark(xr.querySelector('[data-v="0"]'), xsv === '0')
     mark(xr.querySelector('[data-v="1"]'), xsv === '1')
-    mark(xr.querySelector('[data-v="doc"]'), false)
+    mark(xr.querySelector('[data-v="pd"]'), false)
     var ev = enVariant()
     mark(er.querySelector('[data-v="US"]'), ev === 'US')
     mark(er.querySelector('[data-v="GB"]'), ev === 'GB')
@@ -11590,8 +11590,6 @@
     ES: ['Detalles de sección', 'Sección vertical', 'Sección horizontal', 'Marco', 'Hoja', 'Montante / travesaño', 'Acristalamiento', 'Junquillo', 'Junta', 'Refuerzo de acero', 'Umbral', 'Cajón de persiana', 'EXTERIOR', 'INTERIOR', 'Sistema', 'Profundidad', 'Alzado (interior)', 'Escala de detalle', 'Sección esquemática: medidas tomadas de esta posición; cámaras del perfil representativas.', 'Anchos vistos', 'Montante móvil'],
     PT: ['Detalhes de corte', 'Corte vertical', 'Corte horizontal', 'Aro', 'Folha', 'Montante / travessa', 'Envidraçado', 'Bite', 'Vedante', 'Reforço de aço', 'Soleira', 'Caixa de estore', 'EXTERIOR', 'INTERIOR', 'Sistema', 'Profundidade', 'Alçado (interior)', 'Escala de pormenor', 'Corte esquemático: medidas desta posição; câmaras do perfil representativas.', 'Larguras vistas', 'Montante móvel'],
   }
-  var PD_SC = [2, 2.5, 3, 4, 5, 6, 8, 10, 12.5, 15]
-  var PD_C = { frame: '#e6ebf1', sash: '#d7e2ee', mull: '#e6ebf1', hok: '#d7e2ee', bead: '#f7f8fa', thr: '#bcc6d0', box: '#eef1f4', guide: '#cfd6dd' }
   function pdAlu(s) {
     return /(^|[^a-z])(alu|alü|al\.)/i.test(String((s && (s.key + ' ' + s.name + ' ' + (s.material || ''))) || ''))
   }
@@ -11609,16 +11607,33 @@
     if (sum > 0 && Math.abs(sum - t) > 3) L = L.map(function (x) { return (x * t) / sum })
     return L
   }
-  // kesit modeli: ax 'v' = A-A (x=c'de dikey kesit, boyunca y), 'h' = B-B (y=c'de yatay kesit, boyunca x)
+  // ---- v2 (kullanıcı 08.12: "crossection muhabbetini yapamamışsın, iyice araştır öğren ona göre çıkar") — Logikal / BASSAN
+  // düzeni: görünüş + AYNI ölçekte, görünüşle hizalı tam boy A-A (sağda) ve B-B (altta) kesit. Profiller gerçek mm ile çok
+  // odacıklı kesit olarak çizilir (duvar, odacık, çelik takviye / ısı yalıtım bariyeri, conta, çıta, cam katmanları + ara
+  // çıta, eşik, panjur kutusu), yanında serinin profil kodları, ölçü zincirleri (kasa · kanat · cam · toplam) ve derinlik.
+  // Vektör (SVG): PDF'te yakınlaştırınca profil ayrıntısı görünür. Ölçüler pozun geometrisinden ve serinin
+  // düşüm değerlerinden; profil iç odacıkları temsilidir. Fiyat / proje / kayıt hiçbir şekilde değişmez.
+  var PD_K = [5, 7.5, 10, 12.5, 15, 20, 25, 30, 40, 50, 60, 75, 100]
+  var PD_COL = { wall: '#2b3238', alu: '#5d6873', cham: '#ffffff', steel: '#9aa4ad', gask: '#000000', glass: '#a9d6f0', spacer: '#7b8794', seal: '#111111', panel: '#c9d1d9', box: '#2b3238', eps: '#f3f4f6' }
+  // cam derinliği: profil derinliği içinde dışa yakın (dış dudak ≥ 8 mm, iç çıta ≥ 8 mm)
+  function pdGpos(d0, d1, gt) {
+    var sp = d1 - d0,
+      off = Math.min(Math.max(sp * 0.17, 8), sp - gt - 8)
+    if (off < 3) off = Math.max(1, (sp - gt) / 2)
+    return [d0 + off, d0 + off + gt]
+  }
+  // kesit modeli: ax 'v' = A-A (x = c'de dikey kesit, boyunca y), 'h' = B-B (y = c'de yatay kesit, boyunca x)
+  // a = kesit boyunca (pozun mm koordinatı), v = derinlik (0 = kasanın dış yüzü, th = iç yüzü)
   function pdModel(pos, geo, cat, ax, c) {
     var s = (cat.series && cat.series[pos.series]) || {}
-    var Fc = s.faces || {}
+    var Fc = s.faces || {},
+      PR = s.profiles || {}
     var Ff = +Fc.frame || 60,
-      Fm = +Fc.mullion || 80,
-      Fs = +Fc.sash || 62
+      Fm = +Fc.mullion || 80
     var th = +s.thickness || 70,
       sth = +s.sashThickness || th
     var slide = /slide/.test(String(s.kind || geo.kind || ''))
+    var alu = pdAlu(s)
     var R0 = ax === 'v' ? 'y' : 'x',
       R1 = ax === 'v' ? 'h' : 'w',
       P0 = ax === 'v' ? 'x' : 'y',
@@ -11632,325 +11647,509 @@
     if (!lv.length) return null
     var A0 = lv[0].rect[R0],
       A1 = lv[lv.length - 1].rect[R0] + lv[lv.length - 1].rect[R1]
+    var S = [],
+      BODY = [],
+      GL = [],
+      LB = [],
+      TK = []
+    var GK = 3,
+      BITE = 12
+    function R(k, a0, a1, v0, v1) {
+      var t
+      if (a1 < a0) { t = a0; a0 = a1; a1 = t }
+      if (v1 < v0) { t = v0; v0 = v1; v1 = t }
+      if (a1 - a0 > 0.05 && v1 - v0 > 0.05) S.push({ k: k, r: [a0, a1, v0, v1] })
+    }
+    function RU(k, e, d, u0, u1, v0, v1) {
+      R(k, e + d * u0, e + d * u1, v0, v1)
+    }
+    function body(e, d, u0, u1, v0, v1, t) {
+      var a0 = e + d * u0,
+        a1 = e + d * u1
+      if (a1 < a0) { var x = a0; a0 = a1; a1 = x }
+      if (a1 - a0 > 6 && v1 - v0 > 6) BODY.push({ a0: a0, a1: a1, v0: v0, v1: v1, t: t })
+    }
+    // kanat derinliği: açılırda kanat kasadan içe 8 mm taşar (dış yüzü kasanın dış dudağına conta ile oturur);
+    // sürmede kanatlar ayrı raylarda (dış / iç)
+    var sv0 = Math.max(6.5, th + 8 - sth),
+      sv1 = sv0 + sth,
+      vL = sv0 - 3.5
+    var sw = slide ? Math.min(sth, th * 0.44) : sth
     var sh = (geo.sashes || [])
-      .map(function (x, i) { return Object.assign({ _i: i }, x) })
       .filter(function (x) { return on(x.rect) })
       .sort(function (a, b) { return a.rect[R0] - b.rect[R0] })
-    var P = []
-    // kanat derinliği: açılır kanat kasadan içe 8 mm taşar; sürmede kanatlar iki ray (dış / iç)
-    var sw = slide ? Math.min(sth, th * 0.44) : sth
-    function sDepth(k) {
-      if (!slide) {
-        var v0 = Math.max(3, th + 8 - sth)
-        return [v0, v0 + sth]
-      }
-      var inner = sh.length < 2 ? true : k % 2 === 0
-      return inner ? [th - 4 - sw, th - 4] : [4, 4 + sw]
-    }
-    var fixD = slide ? [4, 4 + sw] : [0, th]
     sh.forEach(function (x, k) {
-      x._d = sDepth(k)
+      if (!slide) x._d = [sv0, sv1]
+      else {
+        var inner = sh.length < 2 ? true : k % 2 === 0
+        x._d = inner ? [th - 4 - sw, th - 4] : [4, 4 + sw]
+      }
     })
-    // camlar
+    var fixD = slide ? [4, 4 + sw] : [0, th]
+    // camlar (kesitteki)
     var G = (geo.panes || [])
       .filter(function (p) { return on(p.rect) })
       .map(function (p) {
         var a0 = p.rect[R0],
-          a1 = a0 + p.rect[R1]
+          a1 = a0 + p.rect[R1],
+          m = (a0 + a1) / 2
         var hs = null
         if (p.inSash)
           sh.forEach(function (x) {
-            var m = (a0 + a1) / 2
             if (!hs && x.rect[R0] <= m && x.rect[R0] + x.rect[R1] >= m) hs = x
           })
         var d = hs ? hs._d : fixD
         var gg = (cat.glasses && cat.glasses[p.glassKey || pos.glass]) || {}
         var gt = p.panelKind ? 24 : +gg.thicknessMm || 24
-        var vc = d[0] + (d[1] - d[0]) * 0.47
-        return { a0: a0, a1: a1, g0: vc - gt / 2, g1: vc + gt / 2, panel: !!p.panelKind, lay: p.panelKind ? [gt] : pdLayers(gg), sash: hs }
+        var gp = pdGpos(d[0], d[1], gt)
+        var o = { a0: a0, a1: a1, g0: gp[0], g1: gp[1], panel: !!p.panelKind, lay: p.panelKind ? [gt] : pdLayers(gg), sash: hs, g: gg }
+        GL.push(o)
+        return o
       })
-    function gNear(a, side) {
-      // side 'e': cam bu noktadan sonra başlıyor; 's': cam bu noktadan önce bitiyor (yalnız kasaya / orta kayda oturan camlar)
+    // bir kenarın (kasa / orta kayıt yüzü, yön d) leaf içindeki ilk komşusu: kanat kenarı ya da sabit cam kenarı
+    function near(b, d) {
       var best = null
+      sh.forEach(function (x) {
+        var e = d > 0 ? x.rect[R0] : x.rect[R0] + x.rect[R1]
+        var dist = (e - b) * d
+        if (dist >= -1 && dist < 140 && (!best || dist < best.dist)) best = { t: 'sash', e: e, dist: dist, x: x }
+      })
       G.forEach(function (g) {
         if (g.sash) return
-        var d = side === 'e' ? g.a0 - a : a - g.a1
-        if (d > -40 && d < 60 && (!best || Math.abs(d) < best.d)) best = { g: g, d: Math.abs(d) }
+        var e = d > 0 ? g.a0 : g.a1
+        var dist = (e - b) * d
+        if (dist >= -1 && dist < 140 && (!best || dist < best.dist - 0.5)) best = { t: 'glass', e: e, dist: dist, g: g }
       })
-      return best && best.g
+      return best
     }
-    function piece(t, a0, a1, d, gS, gE) {
-      // cam profilin görünen kenarına ulaşmıyorsa (kapı kanadı gibi geniş profil) profil cama kadar uzar: cam 12 mm yuvaya girer
-      if (gE && gE.a0 > a1 - 4) a1 = gE.a0 + 12
-      if (gS && gS.a1 < a0 + 4) a0 = gS.a1 - 12
-      P.push({ t: t, a0: a0, a1: a1, v0: d[0], v1: d[1], gS: gS || null, gE: gE || null })
+    // kasa / orta kayıt yüzü: b = profilin dış kenarı (kasa) ya da ekseni (orta kayıt), d = içe doğru
+    function side(b, d, isFrame, code) {
+      var n = near(b, d)
+      var face = isFrame ? Ff : Fm / 2
+      if (n && n.t === 'sash') {
+        var fs = n.dist
+        if (!slide) {
+          var uB = fs + 8,
+            lipE = Math.max(face, fs + 24)
+          RU('wall', b, d, 0, uB, vL, th)
+          RU('wall', b, d, 0, lipE, 0, vL)
+          RU('gask', b, d, fs + 15, fs + 20, vL, vL + GK)
+          body(b, d, isFrame ? 0 : 0, uB, 0, th)
+        } else {
+          var uC = Math.max(fs - 10, 14),
+            fe = fs + 18
+          RU('wall', b, d, 0, uC, 0, th)
+          RU('wall', b, d, 0, fe, 0, 2.6)
+          RU('wall', b, d, 0, fe, th - 2.6, th)
+          if (sh.length > 1) RU('wall', b, d, 0, fe, th / 2 - 1.4, th / 2 + 1.4)
+          ;[
+            [4, 4 + sw],
+            [th - 4 - sw, th - 4],
+          ].forEach(function (tr) {
+            RU('gask', b, d, fe - 4, fe, tr[0] - 1.6, tr[0])
+            RU('gask', b, d, fe - 4, fe, tr[1], tr[1] + 1.6)
+            if (ax === 'v' && d < 0) RU('wall', b, d, uC, uC + 6, (tr[0] + tr[1]) / 2 - 1.6, (tr[0] + tr[1]) / 2 + 1.6)
+          })
+          body(b, d, 0, uC, 0, th)
+        }
+        return
+      }
+      if (n && n.t === 'glass') {
+        var g = n.g,
+          gE = n.dist,
+          _c = d > 0 ? (g.c0 = 1) : (g.c1 = 1),
+          uB2 = Math.max(gE - 2, 10),
+          sl = gE + BITE
+        RU('wall', b, d, 0, uB2, 0, th)
+        RU('wall', b, d, uB2 - 1, sl, 0, g.g0 - GK)
+        RU('wall', b, d, gE - 0.5, sl, g.g1 + GK, th)
+        RU('gask', b, d, sl - 5, sl - 0.6, g.g0 - GK, g.g0)
+        RU('gask', b, d, sl - 5, sl - 0.6, g.g1, g.g1 + GK)
+        body(b, d, 0, uB2, 0, th)
+        if (th - g.g1 - GK > 7) body(b, d, gE - 0.5, sl, g.g1 + GK, th, 'bead')
+        return
+      }
+      RU('wall', b, d, 0, face, 0, th)
+      body(b, d, 0, face, 0, th)
+    }
+    function lab(a, text, where) {
+      if (text) LB.push({ a: a, t: String(text), w: where })
+    }
+    var code = function (k) {
+      return (PR[k] && PR[k].code) || ''
     }
     // dış kasa / eşik
     var e0 = (lv[0].edges || {})[ES],
       e1 = (lv[lv.length - 1].edges || {})[EE]
-    if (e0 === 'frame' || !e0) piece('frame', A0, A0 + Ff, [0, th], null, gNear(A0 + Ff, 'e'))
-    if (e1 === 'threshold') piece('thr', A1 - 20, A1, [0, th])
-    else if (e1 === 'frame' || !e1) piece('frame', A1 - Ff, A1, [0, th], gNear(A1 - Ff, 's'), null)
-    // bölmeler arası orta kayıt
+    if (e0 === 'frame' || !e0) {
+      side(A0, 1, true)
+      lab(A0 + Ff / 2, code('frame'), 'o')
+    }
+    if (e1 === 'threshold') {
+      // alüminyum eşik (20 mm, ısı bariyerli) + dış su yalağı
+      R('alu', A1 - 20, A1, 0, th)
+      R('alu', A1 - 26, A1 - 20, 0, 4)
+      BODY.push({ a0: A1 - 20, a1: A1, v0: 0, v1: th, t: 'thr' })
+      var tc = String((s.technicalMeta && s.technicalMeta.thresholdCode) || '').split(/[ (/]/)[0]
+      lab(A1 - 10, tc, 'o')
+      // eşik altı kasa yükseltme profili
+      var tx = +geo.thresholdExtH || 0
+      if (tx > 0 && ax === 'v') {
+        R('wall', A1, A1 + tx, 0, th)
+        BODY.push({ a0: A1, a1: A1 + tx, v0: 0, v1: th })
+        var EXT = A1 + tx
+      }
+    } else if (e1 === 'frame' || !e1) {
+      side(A1, -1, true)
+      lab(A1 - Ff / 2, code('frame'), 'o')
+    }
+    // bölmeler arası orta kayıt (iki yüzü)
     for (var i = 1; i < lv.length; i++) {
       var b = lv[i].rect[R0]
       var et = (lv[i].edges || {})[ES]
-      if (et === 'mullion' || et === 'transom' || !et) piece('mull', b - Fm / 2, b + Fm / 2, [0, th], gNear(b - Fm / 2, 's'), gNear(b + Fm / 2, 'e'))
+      if (et === 'mullion' || et === 'transom' || !et) {
+        side(b, -1, false)
+        side(b, 1, false)
+        lab(b, code('mullion'), 'o')
+        TK.push({ a: b, l: 1 })
+      }
     }
-    // kanatlar (iki ucu, cam tarafı çıtalı)
+    // kanat kenarı (dış kenardan cama), açılırda kasanın iç yüzüne binen dudak
+    function sashEdge(e, d, g, d0, d1, cd, fixed) {
+      var gE = g ? (d > 0 ? g.a0 - e : e - g.a1) : (+((s.faces || {}).sash) || 62) - BITE
+      var sl = gE + BITE
+      var lip = slide || fixed ? 0 : 12
+      if (!slide && !fixed && d1 > th + 1.5) {
+        RU('wall', e, d, 0, lip + 2, th + 1, d1)
+        RU('gask', e, d, 2, 7, th - 1.8, th + 1)
+      }
+      RU('wall', e, d, lip, Math.max(gE - 2, lip + 6), d0, d1)
+      if (g) {
+        RU('wall', e, d, gE - 3, sl, d0, g.g0 - GK)
+        RU('wall', e, d, gE - 0.5, sl, g.g1 + GK, d1)
+        RU('gask', e, d, sl - 5, sl - 0.6, g.g0 - GK, g.g0)
+        RU('gask', e, d, sl - 5, sl - 0.6, g.g1, g.g1 + GK)
+        if (d1 - g.g1 - GK > 7) body(e, d, gE - 0.5, sl, g.g1 + GK, d1, 'bead')
+      }
+      body(e, d, lip, Math.max(gE - 2, lip + 6), d0, d1)
+      lab(e + (d * (lip + Math.max(gE - 2, lip + 6))) / 2, cd, 'i')
+      TK.push({ a: e, l: 0 })
+    }
     sh.forEach(function (x) {
       var a0 = x.rect[R0],
         a1 = a0 + x.rect[R1]
       var gIn = G.filter(function (g) { return g.sash === x })
-      var gf = gIn[0] || null,
-        gl = gIn[gIn.length - 1] || null
-      piece('sash', a0, a0 + Fs, x._d, null, gf)
-      piece('sash', a1 - Fs, a1, x._d, gl, null)
+      var cd = code(x.door ? (x.openDirection === 'out' && PR.doorSashOut ? 'doorSashOut' : 'doorSash') : 'winSash') || code('winSash')
+      sashEdge(a0, 1, gIn[0], x._d[0], x._d[1], cd)
+      sashEdge(a1, -1, gIn[gIn.length - 1], x._d[0], x._d[1], cd)
     })
-    // hareketli orta kayıt (HOK) — yalnız yatay kesitte (dikey kayıt)
+    // kasa / orta kayda oturmayan sabit cam kenarı (sürmede sabit bölme): sabit kanat profili
+    var stg = +((s.deductions || {}).sashToGlass) || 61
+    G.forEach(function (g) {
+      if (g.sash) return
+      if (!g.c0) sashEdge(g.a0 - stg, 1, g, fixD[0], slide ? fixD[1] : th, code('winSash'), true)
+      if (!g.c1) sashEdge(g.a1 + stg, -1, g, fixD[0], slide ? fixD[1] : th, code('winSash'), true)
+    })
+    // hareketli orta kayıt (HOK) — yalnız yatay kesitte
     if (ax === 'h')
       (geo.hoks || []).forEach(function (hk) {
         if (hk.y1 <= c && hk.y2 >= c && hk.x > A0 && hk.x < A1) {
-          var d = sh.length ? sh[0]._d : [8, th]
-          piece('hok', hk.x - 18, hk.x + 18, [d[0] - 6, d[0] + (d[1] - d[0]) * 0.7])
+          var d = sh.length ? sh[0]._d : [sv0, sv1]
+          R('wall', hk.x - 18, hk.x + 18, d[0] - 4, d[0] + (d[1] - d[0]) * 0.62)
+          R('gask', hk.x - 2.5, hk.x + 2.5, d[0] + (d[1] - d[0]) * 0.62, d[0] + (d[1] - d[0]) * 0.62 + GK)
+          BODY.push({ a0: hk.x - 18, a1: hk.x + 18, v0: d[0] - 4, v1: d[0] + (d[1] - d[0]) * 0.62 })
+          lab(hk.x, code('hok'), 'i')
         }
       })
     // panjur kutusu (dikey kesit, üstte) / dikmeler (yatay kesit, iki yanda dışta)
     var shOn = pos.shutter && pos.shutter.enabled && +geo.shutterH > 0
+    var BOX = null
     if (shOn && ax === 'v') {
       var D = Math.max(+geo.shutterDepth || 0, th + 60)
-      P.push({ t: 'box', a0: A0 - geo.shutterH, a1: A0, v0: th - D, v1: th, roll: true })
+      BOX = { a0: A0 - geo.shutterH, a1: A0, v0: th - D, v1: th }
     }
+    var GD = []
     if (shOn && ax === 'h') {
       var gw = +geo.shutterGuideWidth || 45,
         gd = +geo.shutterGuideDepth || 22
-      piece('guide', A0, A0 + gw, [-gd, 0])
-      piece('guide', A1 - gw, A1, [-gd, 0])
+      GD.push([A0, A0 + gw, -gd, 0], [A1 - gw, A1, -gd, 0])
+      GD.forEach(function (q) {
+        R('alu', q[0], q[1], q[2], q[3])
+        BODY.push({ a0: q[0], a1: q[1], v0: q[2], v1: q[3], t: 'guide' })
+      })
     }
-    return { P: P, G: G, A0: A0, A1: A1, th: th, s: s, Ff: Ff, Fm: Fm, Fs: Fs, alu: pdAlu(s) }
-  }
-  // kesit pencereleri: profil kümeleri (+ pay); aradaki yalnız-cam aralığı kırık çizgiyle atlanır
-  function pdWins(M) {
-    var rs = M.P.map(function (p) { return [p.a0, p.a1] }).sort(function (a, b) { return a[0] - b[0] })
-    var pad = 28,
-      W = []
-    rs.forEach(function (r) {
-      var a = r[0] - pad,
-        b = r[1] + pad
-      var l = W[W.length - 1]
-      if (l && a <= l[1] + 40) l[1] = Math.max(l[1], b)
-      else W.push([a, b])
+    // denizlik (dikey kesit, kasanın altında dışa taşar)
+    var SILL = null
+    if (ax === 'v' && +geo.fensterbankH > 0 && e1 !== 'threshold') {
+      var fb = +geo.fensterbankH
+      SILL = { a0: A1, a1: A1 + fb, v0: -Math.max(35, th * 0.45), v1: th * 0.3 }
+      R('wall', SILL.a0, SILL.a1, SILL.v0, SILL.v1)
+      BODY.push({ a0: SILL.a0, a1: SILL.a1, v0: SILL.v0, v1: SILL.v1, t: 'sill' })
+    }
+    // ölçü noktaları: kasa dışı, kanat dışı, cam kenarı
+    TK.push({ a: A0, l: 0 }, { a: A1, l: 0 }, { a: A0, l: 1 }, { a: A1, l: 1 })
+    G.forEach(function (g) {
+      TK.push({ a: g.a0, l: 0 }, { a: g.a1, l: 0 })
     })
-    if (W.length) {
-      W[0][0] = Math.max(W[0][0], Math.min.apply(null, rs.map(function (r) { return r[0] })) - 10)
-      W[W.length - 1][1] = Math.min(W[W.length - 1][1], Math.max.apply(null, rs.map(function (r) { return r[1] })) + 10)
+    // aynı derinlikteki bitişik gövdeler tek profil (orta kayıtın iki yüzü)
+    BODY.sort(function (x, y) { return x.a0 - y.a0 })
+    for (var bi = BODY.length - 1; bi > 0; bi--) {
+      var x1 = BODY[bi - 1],
+        x2 = BODY[bi]
+      if (!x1.t && !x2.t && x1.v0 === x2.v0 && x1.v1 === x2.v1 && x2.a0 <= x1.a1 + 0.5) {
+        x1.a1 = Math.max(x1.a1, x2.a1)
+        BODY.splice(bi, 1)
+      }
     }
-    return W
+    var vs = S.map(function (x) { return x.r[2] }).concat([0, BOX ? BOX.v0 : 0]),
+      ve = S.map(function (x) { return x.r[3] }).concat([th, BOX ? BOX.v1 : th])
+    return {
+      S: S, BODY: BODY, G: G, LB: LB, TK: TK, BOX: BOX, SILL: SILL, A0: A0, A1: A1, th: th, d1: slide ? th : sv1, s: s, alu: alu,
+      chambers: Math.max(3, Math.min(8, +s.chambers || 5)),
+      vMin: Math.min.apply(null, vs), vMax: Math.max.apply(null, ve),
+      aMin: BOX ? BOX.a0 : A0, aMax: SILL ? SILL.a1 : EXT || A1, EXT: EXT,
+    }
   }
-  // kesit SVG'si (mm, kâğıt ölçüsü). ax 'v': derinlik yatay (DIŞ solda), boyunca aşağı; 'h': boyunca yatay, derinlik aşağı (DIŞ üstte)
-  function pdSvg(M, ax, k, L, us) {
-    var W = pdWins(M),
-      gap = 7,
-      dimB = 13
-    var vMin = Math.min.apply(null, M.P.map(function (p) { return p.v0 }).concat([0])),
-      vMax = Math.max.apply(null, M.P.map(function (p) { return p.v1 }).concat([M.th]))
-    var depth = (vMax - vMin) / k
-    var along = W.reduce(function (s, w) { return s + (w[1] - w[0]) / k }, 0) + gap * (W.length - 1)
-    var lab = 5
-    var Wd = ax === 'v' ? lab + depth + dimB : along + 10,
-      Hd = ax === 'v' ? along + 10 : lab + depth + dimB
+  // kesit çizimi: pozun mm koordinatında (ölçek dışarıdan). ax 'v': x = derinlik (DIŞ solda), y = boyunca; 'h': x = boyunca, y = derinlik (DIŞ üstte)
+  function pdDraw(M, ax, k, us, L, id) {
     var o = []
-    var cid = 'pd' + Math.random().toString(36).slice(2, 8)
     function N(v) {
       return Math.round(v * 100) / 100
     }
-    function dim(mm) {
-      return us ? qdIn(mm) : String(Math.round(mm))
+    function P(a, v) {
+      return ax === 'v' ? [v, a] : [a, v]
     }
-    // eksen dönüşümü: (a, v) → kâğıt (x, y)
-    var off = [],
-      acc = 5
-    W.forEach(function (w) {
-      off.push(acc)
-      acc += (w[1] - w[0]) / k + gap
-    })
-    function X(wi, a, v) {
-      var A = off[wi] + (a - W[wi][0]) / k,
-        V = lab + (v - vMin) / k
-      return ax === 'v' ? [V, A] : [A, V]
+    function rect(r, attr) {
+      var p = P(r[0], r[2]),
+        q = P(r[1], r[3])
+      return '<rect x="' + N(Math.min(p[0], q[0])) + '" y="' + N(Math.min(p[1], q[1])) + '" width="' + N(Math.abs(q[0] - p[0])) + '" height="' + N(Math.abs(q[1] - p[1])) + '" ' + attr + '/>'
     }
-    function rect(wi, a0, a1, v0, v1, attr) {
-      var p = X(wi, a0, v0),
-        q = X(wi, a1, v1)
-      var x = Math.min(p[0], q[0]),
-        y = Math.min(p[1], q[1])
-      return '<rect x="' + N(x) + '" y="' + N(y) + '" width="' + N(Math.abs(q[0] - p[0])) + '" height="' + N(Math.abs(q[1] - p[1])) + '" ' + attr + '/>'
-    }
-    function line(wi, a0, v0, a1, v1, attr) {
-      var p = X(wi, a0, v0),
-        q = X(wi, a1, v1)
+    function line(a0, v0, a1, v1, attr) {
+      var p = P(a0, v0),
+        q = P(a1, v1)
       return '<line x1="' + N(p[0]) + '" y1="' + N(p[1]) + '" x2="' + N(q[0]) + '" y2="' + N(q[1]) + '" ' + attr + '/>'
     }
-    var sw = 'stroke="#1f2933" stroke-width="0.18"'
-    o.push('<defs><pattern id="' + cid + 'h" width="1.2" height="1.2" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="1.2" stroke="#5f6b76" stroke-width="0.18"/></pattern></defs>')
-    W.forEach(function (w, wi) {
-      var p0 = X(wi, w[0], vMin - 2 * k),
-        p1 = X(wi, w[1], vMax + 2 * k)
-      o.push('<clipPath id="' + cid + 'c' + wi + '"><rect x="' + N(Math.min(p0[0], p1[0])) + '" y="' + N(Math.min(p0[1], p1[1])) + '" width="' + N(Math.abs(p1[0] - p0[0])) + '" height="' + N(Math.abs(p1[1] - p0[1])) + '"/></clipPath>')
-      var g = ['<g clip-path="url(#' + cid + 'c' + wi + ')">']
-      // camlar (katman katman) + ara boşluk çıtası
-      M.G.forEach(function (gl) {
-        if (gl.a1 < w[0] || gl.a0 > w[1]) return
-        if (gl.panel) {
-          g.push(rect(wi, gl.a0, gl.a1, gl.g0, gl.g1, 'fill="#c9d1d9" ' + sw))
-          return
-        }
-        var v = gl.g0
-        gl.lay.forEach(function (t, li) {
-          if (li % 2 === 0) g.push(rect(wi, gl.a0, gl.a1, v, v + t, 'fill="#bfe0f4" stroke="#3b82b5" stroke-width="0.15"'))
-          else {
-            g.push(rect(wi, gl.a0, gl.a0 + 12, v, v + t, 'fill="#5b6770"'))
-            g.push(rect(wi, gl.a1 - 12, gl.a1, v, v + t, 'fill="#5b6770"'))
-          }
-          v += t
-        })
-      })
-      // profiller
-      M.P.forEach(function (p) {
-        if (p.a1 < w[0] - 1 || p.a0 > w[1] + 1) return
-        var col = PD_C[p.t] || '#e6ebf1'
-        if (p.t === 'box') {
-          g.push(rect(wi, p.a0, p.a1, p.v0, p.v1, 'fill="' + col + '" ' + sw))
-          var cA = (p.a0 + p.a1) / 2,
-            cV = p.v0 + (p.v1 - p.v0) * 0.42,
-            r = Math.min(p.a1 - p.a0, p.v1 - p.v0) * 0.3
-          var cc = X(wi, cA, cV)
-          o.push('')
-          g.push('<circle cx="' + N(cc[0]) + '" cy="' + N(cc[1]) + '" r="' + N(r / k) + '" fill="none" stroke="#475569" stroke-width="0.2" stroke-dasharray="0.8 0.5"/>')
-          return
-        }
-        if (p.t === 'thr' || p.t === 'guide') {
-          g.push(rect(wi, p.a0, p.a1, p.v0, p.v1, 'fill="' + col + '" ' + sw))
-          g.push(rect(wi, p.a0, p.a1, p.v0, p.v1, 'fill="url(#' + cid + 'h)" stroke="none"'))
-          if (p.t === 'thr') g.push(rect(wi, p.a0 + 3, p.a1 - 3, p.v0 + (p.v1 - p.v0) * 0.45, p.v0 + (p.v1 - p.v0) * 0.55, 'fill="#1f2933"'))
-          return
-        }
-        var len = p.a1 - p.a0,
-          R = Math.min(20, len * 0.4)
-        var b0 = p.a0 + (p.gS ? R : 0),
-          b1 = p.a1 - (p.gE ? R : 0)
-        g.push(rect(wi, b0, b1, p.v0, p.v1, 'fill="' + col + '" ' + sw))
-        // odacıklar + çelik / ısı köprüsü
-        var D = p.v1 - p.v0,
-          n = Math.max(3, Math.min(7, +M.s.chambers || 5))
-        if (b1 - b0 > 12 && p.t !== 'hok') {
-          if (M.alu) {
-            g.push(rect(wi, b0, b1, p.v0 + D * 0.42, p.v0 + D * 0.58, 'fill="#9aa5b1" ' + sw))
-          } else {
-            for (var j = 1; j < n; j++) g.push(line(wi, b0 + 1.5, p.v0 + (D * j) / n, b1 - 1.5, p.v0 + (D * j) / n, 'stroke="#64748b" stroke-width="0.12"'))
-            var m = Math.floor(n / 2)
-            g.push(rect(wi, b0 + 4, b1 - 4, p.v0 + (D * m) / n + 1.5, p.v0 + (D * (m + 1)) / n - 1.5, 'fill="none" stroke="#7a8691" stroke-width="0.16" stroke-dasharray="0.7 0.45"'))
-          }
-        }
-        // cam tarafı: dış dudak + iç çıta + contalar
-        ;[
-          [p.gS, p.a0, p.a0 + R],
-          [p.gE, p.a1 - R, p.a1],
-        ].forEach(function (z) {
-          var gg = z[0]
-          if (!gg) return
-          var vis = z[1] === p.a0 ? p.a0 : p.a1
-          if (gg.g0 - 3 > p.v0) g.push(rect(wi, z[1], z[2], p.v0, gg.g0 - 3, 'fill="' + col + '" ' + sw))
-          if (gg.g1 + 3 < p.v1) g.push(rect(wi, z[1], z[2], gg.g1 + 3, p.v1, 'fill="' + PD_C.bead + '" ' + sw))
-          var ga = vis === p.a0 ? [p.a0, p.a0 + 5] : [p.a1 - 5, p.a1]
-          g.push(rect(wi, ga[0], ga[1], gg.g0 - 3, gg.g0, 'fill="#111827"'))
-          g.push(rect(wi, ga[0], ga[1], gg.g1, gg.g1 + 3, 'fill="#111827"'))
-        })
-      })
-      g.push('</g>')
-      o.push(g.join(''))
-      // kırık çizgi (pencere kesilen uçta)
-      function brk(a) {
-        var q0 = X(wi, a, vMin - 1.5 * k),
-          q1 = X(wi, a, vMax + 1.5 * k)
-        var pts = []
-        for (var t = 0; t <= 6; t++) {
-          var f = t / 6,
-            x = q0[0] + (q1[0] - q0[0]) * f,
-            y = q0[1] + (q1[1] - q0[1]) * f,
-            z = t % 2 ? 0.9 : -0.9
-          pts.push(ax === 'v' ? N(x) + ',' + N(y + z) : N(x + z) + ',' + N(y))
-        }
-        o.push('<polyline points="' + pts.join(' ') + '" fill="none" stroke="#334155" stroke-width="0.2"/>')
+    function text(a, v, t, fs, anchor, rot, attr) {
+      var p = P(a, v)
+      return '<text x="' + N(p[0]) + '" y="' + N(p[1]) + '" font-size="' + N(fs * k) + '"' + (anchor ? ' text-anchor="' + anchor + '"' : '') + (rot ? ' transform="rotate(-90 ' + N(p[0]) + ' ' + N(p[1]) + ')"' : '') + (attr ? ' ' + attr : '') + '>' + esc(t) + '</text>'
+    }
+    function dim(mm) {
+      return us ? qdIn(mm) : String(Math.round(mm * 10) / 10).replace('.', ',')
+    }
+    var hw = 'stroke="#111" stroke-width="' + N(0.1 * k) + '"'
+    o.push(
+      '<defs><pattern id="' + id + 'h" width="' + N(1.6 * k * 0.25) + '" height="' + N(1.6 * k * 0.25) + '" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="' + N(1.6 * k * 0.25) + '" stroke="#4b5563" stroke-width="' + N(0.05 * k) + '"/></pattern>' +
+        '<pattern id="' + id + 'e" width="3" height="3" patternUnits="userSpaceOnUse"><circle cx="1.5" cy="1.5" r="0.45" fill="#9ca3af"/></pattern></defs>',
+    )
+    // panjur kutusu: kabuk + EPS + sarılmış perde (kesikli) + perdenin dikmeye inişi
+    if (M.BOX) {
+      var B = M.BOX
+      o.push(rect([B.a0, B.a1, B.v0, B.v1], 'fill="' + PD_COL.box + '"'))
+      o.push(rect([B.a0 + 2.5, B.a1 - 2.5, B.v0 + 2.5, B.v1 - 2.5], 'fill="#fff"'))
+      o.push(rect([B.a0 + 2.5, B.a1 - 2.5, B.v1 - 22, B.v1 - 2.5], 'fill="url(#' + id + 'e)" stroke="#9ca3af" stroke-width="' + N(0.06 * k) + '"'))
+      var rr = Math.min(B.a1 - B.a0, B.v1 - B.v0 - 22) * 0.36
+      var ca = (B.a0 + B.a1) / 2 - 4,
+        cv = B.v0 + (B.v1 - 22 - B.v0) / 2
+      var cc = P(ca, cv)
+      o.push('<circle cx="' + N(cc[0]) + '" cy="' + N(cc[1]) + '" r="' + N(rr) + '" fill="none" stroke="#475569" stroke-width="' + N(0.12 * k) + '" stroke-dasharray="' + N(0.8 * k) + ' ' + N(0.5 * k) + '"/>')
+      o.push('<circle cx="' + N(cc[0]) + '" cy="' + N(cc[1]) + '" r="' + N(rr * 0.25) + '" fill="#cbd5e1" stroke="#475569" stroke-width="' + N(0.08 * k) + '"/>')
+      o.push(line(ca, cv - rr, B.a1, cv - rr, 'stroke="#475569" stroke-width="' + N(0.12 * k) + '"'))
+    }
+    // camlar: katman katman; ara boşlukta kenar contası (siyah) + ara çıta (gri)
+    M.G.forEach(function (gl) {
+      if (gl.panel) {
+        o.push(rect([gl.a0, gl.a1, gl.g0, gl.g1], 'fill="' + PD_COL.panel + '" stroke="#475569" stroke-width="' + N(0.06 * k) + '"'))
+        o.push(rect([gl.a0, gl.a1, gl.g0, gl.g1], 'fill="url(#' + id + 'h)"'))
+        return
       }
-      if (wi > 0) brk(w[0])
-      if (wi < W.length - 1) brk(w[1])
-      // ölçü zinciri (iç tarafta): profil uçları
-      var ts = []
-      M.P.forEach(function (p) {
-        if (p.t === 'guide') return
-        ;[p.a0, p.a1].forEach(function (a) {
-          if (a >= w[0] && a <= w[1] && !ts.some(function (x) { return Math.abs(x - a) < 2 })) ts.push(a)
-        })
+      var v = gl.g0
+      gl.lay.forEach(function (t, li) {
+        if (li % 2 === 0) o.push(rect([gl.a0, gl.a1, v, v + t], 'fill="' + PD_COL.glass + '" stroke="#1f5e86" stroke-width="' + N(0.05 * k) + '"'))
+        else {
+          o.push(rect([gl.a0, gl.a0 + 4, v, v + t], 'fill="' + PD_COL.seal + '"'))
+          o.push(rect([gl.a0 + 4, gl.a0 + 12, v, v + t], 'fill="' + PD_COL.spacer + '"'))
+          o.push(rect([gl.a1 - 4, gl.a1, v, v + t], 'fill="' + PD_COL.seal + '"'))
+          o.push(rect([gl.a1 - 12, gl.a1 - 4, v, v + t], 'fill="' + PD_COL.spacer + '"'))
+        }
+        v += t
       })
-      ts.sort(function (a, b) { return a - b })
-      var vd = vMax + 7 * k
-      ts.forEach(function (a, ti) {
-        o.push(line(wi, a, vMax + 1.5 * k, a, vd + 1.2 * k, 'stroke="#475569" stroke-width="0.12"'))
-        if (ti) {
-          o.push(line(wi, ts[ti - 1], vd, a, vd, 'stroke="#475569" stroke-width="0.14"'))
-          var len = a - ts[ti - 1]
-          if (len / k >= 2.6) {
-            var mp = X(wi, (a + ts[ti - 1]) / 2, vd - 0.9 * k)
-            o.push(
-              '<text x="' + N(mp[0]) + '" y="' + N(mp[1]) + '" font-size="1.9" text-anchor="middle"' + (ax === 'v' ? ' transform="rotate(-90 ' + N(mp[0]) + ' ' + N(mp[1]) + ')"' : '') + '>' + esc(dim(len)) + '</text>',
-            )
-          }
+    })
+    // profil duvarları (birleşik siluet)
+    M.S.forEach(function (x) {
+      if (x.k === 'wall') o.push(rect(x.r, 'fill="' + (M.alu ? PD_COL.alu : PD_COL.wall) + '"'))
+      else if (x.k === 'alu') o.push(rect(x.r, 'fill="' + PD_COL.alu + '"'))
+    })
+    // odacıklar (beyaz), çelik takviye (PVC) / ısı bariyeri (alüminyum, eşik)
+    M.BODY.forEach(function (b) {
+      var t = b.t
+      var al = M.alu || t === 'thr' || t === 'guide'
+      var w = al ? 1.6 : 2.6,
+        web = al ? 1.4 : 1.5
+      var a0 = b.a0 + w,
+        a1 = b.a1 - w,
+        v0 = b.v0 + w,
+        v1 = b.v1 - w
+      if (a1 - a0 < 2 || v1 - v0 < 2) return
+      if (t === 'bead' || t === 'guide' || t === 'sill') {
+        o.push(rect([a0, a1, v0, v1], 'fill="' + PD_COL.cham + '"'))
+        return
+      }
+      if (al) {
+        // iki alüminyum kabuk + ortada poliamid ısı bariyeri (taralı)
+        var m0 = b.v0 + (b.v1 - b.v0) * 0.4,
+          m1 = b.v0 + (b.v1 - b.v0) * 0.6
+        if (m0 - web > v0 + 1) o.push(rect([a0, a1, v0, m0 - web / 2], 'fill="' + PD_COL.cham + '"'))
+        if (v1 > m1 + web + 1) o.push(rect([a0, a1, m1 + web / 2, v1], 'fill="' + PD_COL.cham + '"'))
+        o.push(rect([a0 + (a1 - a0) * 0.18, a1 - (a1 - a0) * 0.18, m0 - web / 2, m1 + web / 2], 'fill="#fff" stroke="#111" stroke-width="' + N(0.05 * k) + '"'))
+        o.push(rect([a0 + (a1 - a0) * 0.18, a1 - (a1 - a0) * 0.18, m0 - web / 2, m1 + web / 2], 'fill="url(#' + id + 'h)"'))
+        return
+      }
+      var n = Math.max(2, Math.min(M.chambers, Math.round((v1 - v0) / 11)))
+      var step = (v1 - v0 + web) / n
+      var big = -1,
+        bigW = 0
+      for (var j = 0; j < n; j++) {
+        var c0 = v0 + j * step,
+          c1 = c0 + step - web
+        if (c1 - c0 > bigW && j > 0 && j < n - 1) {
+          bigW = c1 - c0
+          big = j
+        }
+      }
+      if (big < 0) big = Math.floor(n / 2)
+      // ana odacık iki komşusuyla birleşir (çelik takviye yuvası)
+      var cells = []
+      for (var j2 = 0; j2 < n; j2++) cells.push([v0 + j2 * step, v0 + j2 * step + step - web])
+      if (n >= 4 && a1 - a0 > 18) {
+        var m = cells.splice(big, 2)
+        cells.splice(big, 0, [m[0][0], m[m.length - 1][1]])
+      }
+      cells.forEach(function (cl, ci) {
+        o.push(rect([a0, a1, cl[0], cl[1]], 'fill="' + PD_COL.cham + '"'))
+        if (ci === big && n >= 4 && a1 - a0 > 18) {
+          // çelik takviye: U / kutu profil (1,5 mm), taralı
+          var sa0 = a0 + 1.2,
+            sa1 = a1 - 1.2,
+            s0 = cl[0] + 1.2,
+            s1 = cl[1] - 1.2
+          o.push(rect([sa0, sa1, s0, s1], 'fill="' + PD_COL.steel + '" stroke="#111" stroke-width="' + N(0.04 * k) + '"'))
+          o.push(rect([sa0 + 1.5, sa1 - 1.5, s0 + 1.5, s1], 'fill="#fff"'))
         }
       })
     })
-    // profil derinliği (ilk pencerenin başında)
-    var w0 = W[0][0]
-    var dA = w0 + 2 * k
-    o.push(line(0, dA, 0, dA, M.th, 'stroke="#0f172a" stroke-width="0.14"'))
-    ;[0, M.th].forEach(function (v) {
-      o.push(line(0, dA - 1.2 * k, v, dA + 1.2 * k, v, 'stroke="#0f172a" stroke-width="0.14"'))
+    // contalar
+    M.S.forEach(function (x) {
+      if (x.k === 'gask') o.push(rect(x.r, 'fill="' + PD_COL.gask + '" rx="' + N(0.6) + '"'))
     })
-    var dt = X(0, dA - 0.9 * k, M.th / 2)
-    o.push('<text x="' + N(dt[0]) + '" y="' + N(dt[1]) + '" font-size="1.9" text-anchor="middle"' + (ax === 'h' ? ' transform="rotate(-90 ' + N(dt[0]) + ' ' + N(dt[1]) + ')"' : '') + '>' + esc(dim(M.th)) + '</text>')
+    // ---- açıklamalar (kâğıt ölçüsüyle sabit yazı boyu)
+    var fsz = 1.5
+    var vMin = M.vMin,
+      vMax = M.vMax
+    // profil kodları: kasa / orta kayıt / eşik dış tarafta, kanat / HOK iç tarafta
+    var placed = []
+    M.LB.forEach(function (l) {
+      var hw2 = l.t.length * 1.25 * 0.32 * k
+      var lane = 0,
+        skip = false
+      placed.forEach(function (q) {
+        if (q.w !== l.w || Math.abs(q.a - l.a) > q.h + hw2 + 0.8 * k) return
+        if (q.t === l.t) skip = true
+        else if (q.lane === lane) lane++
+      })
+      if (skip) return
+      placed.push({ a: l.a, h: hw2, w: l.w, t: l.t, lane: lane })
+      var off = lane * 1.7 * k
+      if (ax === 'v') {
+        if (l.w === 'o') o.push(text(l.a, vMin - 0.8 * k - off, l.t, 1.25, 'middle', true, 'font-weight="700"'))
+        else o.push(text(l.a, vMax + 1.9 * k + off, l.t, 1.25, 'middle', true, 'font-weight="700"'))
+      } else {
+        if (l.w === 'o') o.push(text(l.a, vMin - 0.9 * k - off, l.t, 1.25, 'middle', false, 'font-weight="700"'))
+        else o.push(text(l.a, vMax + 2.2 * k + off, l.t, 1.25, 'middle', false, 'font-weight="700"'))
+      }
+    })
+    var inLane = 0
+    placed.forEach(function (q) {
+      if (q.w === 'i' && q.lane > inLane) inLane = q.lane
+    })
+    // cam bileşimi (en uzun camın ortasında, dış tarafta): "4 / 16 / 4 mm"
+    var lg = null
+    M.G.forEach(function (g) {
+      if (!g.panel && (!lg || g.a1 - g.a0 > lg.a1 - lg.a0)) lg = g
+    })
+    if (lg && (lg.a1 - lg.a0) / k > 18) {
+      var lt = lg.lay
+        .map(function (x) { return us ? qdIn(x) : String(Math.round(x * 10) / 10).replace('.', ',') })
+        .join(' / ') + (us ? '' : ' mm')
+      var am = (lg.a0 + lg.a1) / 2
+      o.push(line(am, lg.g0, am, vMin - 0.4 * k, 'stroke="#475569" stroke-width="' + N(0.07 * k) + '"'))
+      o.push(text(am + (ax === 'v' ? 0 : 0), vMin - 0.8 * k, lt, 1.3, ax === 'v' ? 'middle' : 'middle', ax === 'v', ''))
+    }
+    // ölçü zincirleri: 0 = ayrıntı (kasa / kanat / cam kenarı), 1 = bölmeler (orta kayıt ekseni), 2 = toplam
+    function chain(ticks, lane) {
+      ticks = ticks
+        .slice()
+        .sort(function (a, b) { return a - b })
+        .filter(function (a, i, arr) { return i === 0 || a - arr[i - 1] > 0.4 })
+      if (ticks.length < 2) return
+      var off = vMax + (4.4 + 4.4 * lane + 1.7 * inLane) * k
+      var tl = 0.9 * k
+      o.push(line(ticks[0], off, ticks[ticks.length - 1], off, 'stroke="#111" stroke-width="' + N(0.08 * k) + '"'))
+      ticks.forEach(function (a) {
+        o.push(line(a, off - tl, a, off + tl, 'stroke="#111" stroke-width="' + N(0.08 * k) + '"'))
+        var p = P(a, off)
+        // eğik ölçü çizgisi işareti
+        o.push('<line x1="' + N(p[0] - 0.45 * k) + '" y1="' + N(p[1] + 0.45 * k) + '" x2="' + N(p[0] + 0.45 * k) + '" y2="' + N(p[1] - 0.45 * k) + '" stroke="#111" stroke-width="' + N(0.14 * k) + '"/>')
+      })
+      var flip = 0
+      for (var i = 1; i < ticks.length; i++) {
+        var len = ticks[i] - ticks[i - 1],
+          mid = (ticks[i] + ticks[i - 1]) / 2
+        var tw = String(dim(len)).length * fsz * 0.55 * k
+        var fit = len > tw + 0.6 * k
+        var vv = off - 0.5 * k
+        if (!fit) {
+          flip = 1 - flip
+          vv = flip ? off + 1.9 * k : off - 0.5 * k
+          mid = ticks[i] + (i === ticks.length - 1 ? tw * 0.6 : 0) - (i === 1 ? tw * 0.6 : 0) + (i > 1 && i < ticks.length - 1 ? -len / 2 : 0)
+        }
+        o.push(text(mid, vv, dim(len), fsz, 'middle', ax === 'v', ''))
+      }
+    }
+    var T0 = M.TK.filter(function (t) { return t.l === 0 }).map(function (t) { return t.a })
+    var T1 = M.TK.filter(function (t) { return t.l === 1 }).map(function (t) { return t.a })
+    chain(T0, 0)
+    if (T1.length > 2) chain(T1, 1)
+    var tot = [M.A0, M.A1]
+    if (M.BOX) tot.push(M.BOX.a0)
+    if (M.SILL) tot.push(M.SILL.a1)
+    if (M.EXT) tot.push(M.EXT)
+    chain(tot, T1.length > 2 ? 2 : 1)
+    // derinlik: kasa derinliği + kanadın içe taşması
+    var dt = [0, M.th]
+    if (M.d1 > M.th + 0.5) dt.push(M.d1)
+    var dA = ax === 'v' ? M.aMax + 3.2 * k : M.A0 - 3.4 * k
+    o.push(line(dA, dt[0], dA, dt[dt.length - 1], 'stroke="#111" stroke-width="' + N(0.08 * k) + '"'))
+    dt.forEach(function (v, i) {
+      o.push(line(dA - 0.9 * k, v, dA + 0.9 * k, v, 'stroke="#111" stroke-width="' + N(0.08 * k) + '"'))
+      if (i) {
+        var vm = (v + dt[i - 1]) / 2
+        o.push(text(ax === 'v' ? dA + 2.1 * k : dA - 0.6 * k, vm, dim(v - dt[i - 1]), fsz, 'middle', ax === 'h', ''))
+      }
+    })
     // DIŞ / İÇ
     if (ax === 'v') {
-      o.push('<text x="' + N(lab) + '" y="3" font-size="2.2" font-weight="700" fill="#0369a1">' + esc(L[12]) + '</text>')
-      o.push('<text x="' + N(lab + depth) + '" y="3" font-size="2.2" font-weight="700" fill="#0369a1" text-anchor="end">' + esc(L[13]) + '</text>')
+      o.push(text(M.aMin - 2.2 * k, vMin, L[12], 1.6, 'start', false, 'font-weight="700" fill="#0369a1"'))
+      o.push(text(M.aMin - 2.2 * k, vMax, L[13], 1.6, 'end', false, 'font-weight="700" fill="#0369a1"'))
     } else {
-      o.push('<text x="2" y="3" font-size="2.2" font-weight="700" fill="#0369a1">' + esc(L[12]) + '</text>')
-      o.push('<text x="2" y="' + N(lab + depth + dimB - 1) + '" font-size="2.2" font-weight="700" fill="#0369a1">' + esc(L[13]) + '</text>')
+      o.push(text(M.A1 + 2.2 * k, vMin + 1.2 * k, L[12], 1.6, 'start', false, 'font-weight="700" fill="#0369a1"'))
+      o.push(text(M.A1 + 2.2 * k, vMax, L[13], 1.6, 'start', false, 'font-weight="700" fill="#0369a1"'))
     }
-    return { svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + N(Wd) + ' ' + N(Hd) + '" style="width:' + N(Wd) + 'mm;height:' + N(Hd) + 'mm;display:block;overflow:visible" font-family="Arial,sans-serif" fill="#0f172a">' + o.join('') + '</svg>', w: Wd, h: Hd }
-  }
-  // ölçek seçimi: dikey kesit sağ sütuna (genişlik cw, yükseklik ch), yatay kesit tam genişliğe (bw, bh) sığan en büyük standart ölçek
-  function pdScale(Mv, Mh, cw, ch, bw, bh) {
-    function ext(M) {
-      if (!M) return null
-      var W = pdWins(M)
-      var vMin = Math.min.apply(null, M.P.map(function (p) { return p.v0 }).concat([0])),
-        vMax = Math.max.apply(null, M.P.map(function (p) { return p.v1 }).concat([M.th]))
-      return { al: W.reduce(function (s, w) { return s + w[1] - w[0] }, 0), n: W.length, dp: vMax - vMin }
-    }
-    var a = ext(Mv),
-      b = ext(Mh)
-    for (var i = 0; i < PD_SC.length; i++) {
-      var k = PD_SC[i]
-      var okA = !a || (a.dp / k + 18 <= cw && a.al / k + 7 * (a.n - 1) + 10 <= ch)
-      var okB = !b || (b.al / k + 7 * (b.n - 1) + 10 <= bw && b.dp / k + 18 <= bh)
-      if (okA && okB) return k
-    }
-    return PD_SC[PD_SC.length - 1]
+    return o.join('')
   }
   async function pdOpen() {
     if (!APP) return toast('Önce bir proje açın')
     var K = window.__ozkKit
-    if (!K || !K.Draw) return toast('Poz detay kesiti bu sürümde açılamadı')
+    if (!K || !K.Draw) return toast('Cross section bu sürümde açılamadı')
     var pr = APP.getProject(),
       cat = APP.getCatalog(),
       st = APP.getSettings() || {}
@@ -11968,7 +12167,7 @@
     }
     var t = OZKV.calcTotals(pr.positions, cat, c, st, pr.priceOverrides || {})
     var lines = t.lines || []
-    // 1) iç görünüş: programın kendi çizimi (kâğıt), kesit çizgileri kasa koordinatına eklenir
+    // 1) görünüş: programın kendi çizimi (kâğıt); kesitler bu çizimin kasa koordinatına hizalanır
     var host = document.createElement('div')
     host.style.cssText = 'position:fixed;left:-20000px;top:0;width:900px;visibility:hidden'
     document.body.appendChild(host)
@@ -11993,11 +12192,13 @@
         sv = box && box.querySelector('svg.ozk-paper')
       if (!sv) return null
       var vb = String(sv.getAttribute('viewBox') || '').split(/\s+/).map(Number)
+      try {
+        var bb = sv.getBBox()
+        if (bb && bb.width > 50 && bb.height > 50) vb = [bb.x - 25, bb.y - 25, bb.width + 50, bb.height + 50]
+      } catch (e) {}
       var tg = sv.querySelector('g[transform^="translate("]'),
         m = tg && /translate\(\s*([-\d.]+)[ ,]+([-\d.]+)/.exec(tg.getAttribute('transform'))
-      var h = sv.outerHTML
-      if (h.indexOf('xmlns=') < 0) h = h.replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg"')
-      return { svg: h, vw: vb[2] || 1000, vh: vb[3] || 1000, ox: m ? +m[1] : null, oy: m ? +m[2] : null }
+      return { inner: sv.innerHTML, cls: sv.getAttribute('class') || 'ozk-paper', vb: vb.length === 4 ? vb : [0, 0, 1000, 1000], ox: m ? +m[1] : null, oy: m ? +m[2] : null }
     })
     try {
       root.unmount()
@@ -12006,22 +12207,17 @@
     var now = new Date(),
       dt = docDate(now, lang),
       cu = pr.customer || {}
-    // sayfa: 190 × 277 mm içerik; başlık ~22, üst blok 128 (görünüş 100 + dikey kesit 84), yatay kesit 190 × 58
-    var EW = 100,
-      EH = 124,
-      CW = 84,
-      CH = 124,
-      BW = 190,
-      BH = 58
     var pages = lines.map(function (l, i) {
       var p = l.pos || {},
         geo = l.geo || {},
-        s = (cat.series && cat.series[p.series]) || {}
+        s = (cat.series && cat.series[p.series]) || {},
+        q = Math.max(1, Math.round(p.qty) || 1)
       // birleşik pozda ünitelerin bölmeleri kendi koordinatında üst üste gelir → kesit yalnız ana ünitede (ilk çakışmaya kadar)
       var lv = []
       ;(geo.leaves || []).some(function (x) {
         var hit = lv.some(function (y) {
-          var a = x.rect, b = y.rect
+          var a = x.rect,
+            b = y.rect
           return a.x < b.x + b.w - 1 && b.x < a.x + a.w - 1 && a.y < b.y + b.h - 1 && b.y < a.y + a.h - 1
         })
         if (!hit) lv.push(x)
@@ -12032,7 +12228,11 @@
         var keep = function (x) { return x.leafId == null || ids.indexOf(x.leafId) >= 0 }
         geo = Object.assign({}, geo, { leaves: lv, sashes: (geo.sashes || []).filter(keep), panes: (geo.panes || []).filter(keep), hoks: (geo.hoks || []).filter(keep), mullions: [] })
       }
-      // kesit yeri: en geniş kanatlı bölme (yoksa en geniş bölme); HOK'lu bölmede ortadan değil çeyrekten
+      // kesit yeri: en büyük kanadın ortası (yoksa en büyük bölmenin ortası; HOK'lu bölmede çeyrek)
+      var bs = null
+      ;(geo.sashes || []).forEach(function (x) {
+        if (x.rect && (!bs || x.rect.w * x.rect.h > bs.w * bs.h)) bs = x.rect
+      })
       var pick = null
       lv.forEach(function (x) {
         var sa = x.fill === 'sash' || x.fill === 'door'
@@ -12043,11 +12243,6 @@
         Mh = null,
         cx = 0,
         cy = 0
-      // kanat varsa en büyük kanadın ortasından (sürmede bölme tek, kanatlar ayrı; HOK'ta her kanat yarım)
-      var bs = null
-      ;(geo.sashes || []).forEach(function (x) {
-        if (x.rect && (!bs || x.rect.w * x.rect.h > bs.w * bs.h)) bs = x.rect
-      })
       if (pick) {
         var hasHok = (geo.hoks || []).some(function (h) { return h.leafId === pick.l.id })
         cx = bs ? bs.x + bs.w * 0.5 : pick.l.rect.x + pick.l.rect.w * (hasHok ? 0.27 : 0.5)
@@ -12059,92 +12254,113 @@
           Mv = Mh = null
         }
       }
-      // her kesit kendi alanına sığan en büyük ölçekle (dikey kesit sütunu yüksek, yatay kesit geniş)
-      var kA = pdScale(Mv, null, CW, CH - 8, BW, BH - 8),
-        kB = pdScale(null, Mh, CW, CH - 8, BW, BH - 8)
-      var SV = Mv ? pdSvg(Mv, 'v', kA, L, us) : null,
-        SH = Mh ? pdSvg(Mh, 'h', kB, L, us) : null
-      // görünüş + kesit çizgileri
-      var E = EL[i],
-        eh = ''
-      if (E) {
-        var sc = Math.min(EW / E.vw, (EH - 6) / E.vh)
-        var sv = E.svg
-        if (pick && E.ox != null) {
-          var u = 0.35 / sc,
-            fs = 3.4 / sc,
-            Wt = geo.W || geo.W_total,
-            Hf = Math.max.apply(null, lv.map(function (x) { return x.rect.y + x.rect.h }))
-          var top = -(+geo.shutterH || 0) - 6 * u
-          var mk =
-            '<g transform="translate(' + E.ox + ',' + E.oy + ')" font-family="Arial,sans-serif" font-weight="700">' +
-            '<line x1="' + cx + '" y1="' + top + '" x2="' + cx + '" y2="' + (Hf + 6 * u) + '" stroke="#dc2626" stroke-width="' + u + '" stroke-dasharray="' + 8 * u + ' ' + 3 * u + ' ' + u + ' ' + 3 * u + '"/>' +
-            '<line x1="' + -6 * u + '" y1="' + cy + '" x2="' + (Wt + 6 * u) + '" y2="' + cy + '" stroke="#dc2626" stroke-width="' + u + '" stroke-dasharray="' + 8 * u + ' ' + 3 * u + ' ' + u + ' ' + 3 * u + '"/>' +
-            '<text x="' + (cx + 1.5 * u) + '" y="' + (top - 1.5 * u) + '" font-size="' + fs + '" fill="#dc2626">A</text>' +
-            '<text x="' + (-6 * u - fs * 0.8) + '" y="' + (cy + fs * 0.35) + '" font-size="' + fs + '" fill="#dc2626">B</text>' +
-            '</g>'
-          sv = sv.replace(/<\/svg>\s*$/, mk + '</svg>')
-        }
-        eh = sv.replace('<svg', '<svg style="width:' + (E.vw * sc).toFixed(2) + 'mm;height:' + (E.vh * sc).toFixed(2) + 'mm;display:block;overflow:visible"')
-      }
-      // bilgi
-      var g0 = (cat.glasses && cat.glasses[p.glass]) || {}
-      var faces = Mv || Mh
-      var thr = qdThr(p, lang, us)
-      var mm = function (v) { return us ? qdIn(v) : Math.round(v) + ' mm' }
-      var info = [
-        [L[14], seriesLabel(s)],
-        [L[15], s.thickness ? mm(s.thickness) : ''],
-        faces ? [L[19], L[3] + ' ' + mm(faces.Ff) + ' · ' + L[4] + ' ' + mm(faces.Fs) + ' · ' + L[5] + ' ' + mm(faces.Fm)] : null,
-        [L[6], gName(g0, lang) + (g0.thicknessMm ? ' (' + mm(g0.thicknessMm) + ')' : '')],
-        [T.cin, tr(qdColor(cat, p.color))],
-        [T.cout, tr(qdColor(cat, p.colorOutside || p.color))],
-        [T.size, qdWH(l.geo.W_total, l.geo.H_total, us)],
-        [T.open, tr(qdSashes(l.geo, T))],
-        thr,
-        [U[9], String(Math.max(1, Math.round(p.qty) || 1))],
-      ].filter(function (r) { return r && r[1] })
+      var E = EL[i]
       var acc = qdAcc(l, us, lang)
-      var lg = [
-        [L[3], PD_C.frame],
-        [L[4], PD_C.sash],
-        [L[6], '#bfe0f4'],
-        [L[7], PD_C.bead],
-        [L[8], '#111827'],
-      ]
-      if (Mh && Mh.P.some(function (x) { return x.t === 'mull' }) || (Mv && Mv.P.some(function (x) { return x.t === 'mull' }))) lg.splice(2, 0, [L[5], PD_C.mull])
-      if (Mh && Mh.P.some(function (x) { return x.t === 'hok' })) lg.push([L[20], PD_C.hok])
-      if (!(faces && faces.alu)) lg.push([L[9], 'dash'])
-      if (Mv && Mv.P.some(function (x) { return x.t === 'thr' })) lg.push([L[10], PD_C.thr])
-      if (Mv && Mv.P.some(function (x) { return x.t === 'box' })) lg.push([L[11], PD_C.box])
-      var lgh = lg
-        .map(function (x) {
-          return '<span class="ozk-pd-lg"><i style="' + (x[1] === 'dash' ? 'background:none;border:1px dashed #7a8691' : 'background:' + x[1]) + '"></i>' + esc(x[0]) + '</span>'
-        })
-        .join('')
-      return (
-        '<div class="ozk-doc-page ozk-ud-page ozk-pd-page" dir="' + (lang === 'AR' ? 'rtl' : 'ltr') + '" lang="' + lang.toLowerCase() + '">' +
-        '<div class="ozk-ud-h"><div><div class="ozk-ud-t">' + esc(L[0]) + ' <span>' + esc(posLabel(p, i)) + (p.title ? ', ' + esc(tr(p.title)) : '') + '</span></div>' +
-        '<div class="ozk-ud-s">' + esc(L[17]) + ': ' + (SV ? 'A-A 1 / ' + kA : '') + (SV && SH ? ' · ' : '') + (SH ? 'B-B 1 / ' + kB : '') + '</div><div class="ozk-ud-m">' + esc(seriesLabel(s)) + '</div></div>' +
-        '<table class="ozk-ud-i"><tr><td>' + esc(U[3]) + ':</td><td>' + (i + 1) + ' / ' + lines.length + '</td></tr>' +
+      // cam listesi: aynı cam + aynı ölçü birlikte (adet, bileşim, kalınlık, m², ölçü)
+      var gl = {}
+      ;(l.geo.panes || []).forEach(function (pn) {
+        if (pn.panelKind) return
+        var gk = pn.glassKey || p.glass,
+          gg = (cat.glasses && cat.glasses[gk]) || {}
+        var key = gk + '|' + Math.round(pn.w) + 'x' + Math.round(pn.h)
+        if (!gl[key]) gl[key] = { n: 0, g: gg, w: pn.w, h: pn.h }
+        gl[key].n++
+      })
+      var glr = Object.keys(gl).map(function (kk) {
+        var x = gl[kk]
+        return [x.n + '×', gName(x.g, lang), x.g.thicknessMm ? (us ? qdIn(x.g.thicknessMm) : x.g.thicknessMm + ' mm') : '', qdA((x.w * x.h) / 1e6, us, lang), qdWH(x.w, x.h, us)]
+      })
+      // 2) sayfa düzeni (mm): 190 × 277; başlık 22, alttaki listeler iki sütun
+      var nList = acc.length + glr.length
+      var listH = Math.min(96, 9 + 3.5 * Math.ceil(acc.length / 2) + 3.6 * glr.length + (glr.length ? 4 : 0))
+      var DW = 190,
+        DH = 277 - 24 - listH - 6
+      var vw = E ? E.vb[2] : 1000,
+        vh = E ? E.vb[3] : 1000
+      var spanA = Mv ? Mv.vMax - Mv.vMin : 0,
+        spanB = Mh ? Mh.vMax - Mh.vMin : 0
+      var nB = Mh ? (Mh.TK.filter(function (x) { return x.l === 1 }).length > 2 ? 3 : 2) : 0,
+        nA = Mv ? (Mv.TK.filter(function (x) { return x.l === 1 }).length > 2 ? 3 : 2) : 0
+      var k = PD_K[PD_K.length - 1]
+      for (var ki = 0; ki < PD_K.length; ki++) {
+        var kk = PD_K[ki]
+        var aw = Mv ? 4 + spanA / kk + 5.4 + 4.4 * nA + 2 : 0,
+          bh = Mh ? 4 + spanB / kk + 5.4 + 4.4 * nB + 1 : 0
+        if (vw / kk + aw <= DW - 6 && vh / kk + bh + 6 <= DH - 10) {
+          k = kk
+          break
+        }
+      }
+      var o = [],
+        id = 'pd' + i + Math.random().toString(36).slice(2, 6)
+      var FX = E && E.ox != null ? (E.ox - E.vb[0]) / k : 0,
+        FY = E && E.oy != null ? (E.oy - E.vb[1]) / k : 0
+      if (E) {
+        // kesit çizgileri görünüşün kasa koordinatına: A (dikey) ve B (yatay), uçlarda bakış okları
+        var u = 0.22 * k,
+          fs = 3.2 * k,
+          Wt = geo.W || geo.W_total,
+          Hf = Math.max.apply(null, lv.map(function (x) { return x.rect.y + x.rect.h })),
+          top = -(+geo.shutterH || 0) - 4 * k,
+          bot = Hf + 2.5 * k
+        var dash = 'stroke-dasharray="' + 6 * u + ' ' + 2.5 * u + ' ' + u + ' ' + 2.5 * u + '"'
+        var arr = function (x, y, dx, dy) {
+          var l2 = 3.2 * k,
+            h = 0.9 * k
+          var ex = x + dx * l2,
+            ey = y + dy * l2
+          return '<line x1="' + x + '" y1="' + y + '" x2="' + ex + '" y2="' + ey + '" stroke="#111" stroke-width="' + u + '"/><path d="M' + ex + ' ' + ey + ' L' + (ex - dx * h * 1.6 - dy * h * 0.6) + ' ' + (ey - dy * h * 1.6 - dx * h * 0.6) + ' L' + (ex - dx * h * 1.6 + dy * h * 0.6) + ' ' + (ey - dy * h * 1.6 + dx * h * 0.6) + 'Z" fill="#111"/>'
+        }
+        var mk = pick && E.ox != null
+          ? '<g transform="translate(' + E.ox + ',' + E.oy + ')" font-family="Arial,sans-serif" font-weight="700" fill="#111">' +
+            (Mv ? '<line x1="' + cx + '" y1="' + top + '" x2="' + cx + '" y2="' + bot + '" stroke="#111" stroke-width="' + u + '" ' + dash + '/>' + arr(cx, top, 1, 0) + arr(cx, bot, 1, 0) + '<text x="' + (cx - 0.6 * k) + '" y="' + (top - 0.8 * k) + '" font-size="' + fs + '" text-anchor="end">A</text><text x="' + (cx - 0.6 * k) + '" y="' + (bot + fs * 0.4) + '" font-size="' + fs + '" text-anchor="end">A</text>' : '') +
+            (Mh ? '<line x1="' + -4 * k + '" y1="' + cy + '" x2="' + (Wt + 4 * k) + '" y2="' + cy + '" stroke="#111" stroke-width="' + u + '" ' + dash + '/>' + arr(-4 * k, cy, 0, 1) + arr(Wt + 4 * k, cy, 0, 1) + '<text x="' + (-4.6 * k) + '" y="' + (cy - 0.6 * k) + '" font-size="' + fs + '" text-anchor="end">B</text><text x="' + (Wt + 4.6 * k) + '" y="' + (cy - 0.6 * k) + '" font-size="' + fs + '">B</text>' : '') +
+            '</g>'
+          : ''
+        o.push('<svg class="' + esc(E.cls) + '" x="0" y="0" width="' + (vw / k).toFixed(2) + '" height="' + (vh / k).toFixed(2) + '" viewBox="' + E.vb.join(' ') + '" overflow="visible">' + E.inner + mk + '</svg>')
+      }
+      var Hd = vh / k
+      // A-A: görünüşün sağında, kasa yüksekliğine hizalı
+      if (Mv) {
+        var AX = vw / k + 4
+        o.push('<g transform="translate(' + (AX - Mv.vMin / k).toFixed(3) + ',' + FY.toFixed(3) + ') scale(' + 1 / k + ')" font-family="Arial,sans-serif" fill="#111">' + pdDraw(Mv, 'v', k, us, L, id + 'a') + '</g>')
+        var aTop = FY + Mv.aMin / k
+        o.push('<text x="' + (AX + spanA / k / 2).toFixed(2) + '" y="' + (aTop - 5.5).toFixed(2) + '" font-size="3.2" font-weight="700" text-anchor="middle" font-family="Arial,sans-serif">A-A</text>')
+      }
+      // B-B: görünüşün altında, kasa genişliğine hizalı
+      if (Mh) {
+        var BY = Hd + 10
+        o.push('<g transform="translate(' + FX.toFixed(3) + ',' + (BY - Mh.vMin / k).toFixed(3) + ') scale(' + 1 / k + ')" font-family="Arial,sans-serif" fill="#111">' + pdDraw(Mh, 'h', k, us, L, id + 'b') + '</g>')
+        o.push('<text x="' + Math.max(0, FX - 4).toFixed(2) + '" y="' + (BY - 5.2).toFixed(2) + '" font-size="3.2" font-weight="700" font-family="Arial,sans-serif">B-B</text>')
+      }
+      var SH = (Mh ? Hd + 10 + spanB / k + 5.4 + 4.4 * nB + 1 : Hd) + 10
+      var svg = '<svg xmlns="http://www.w3.org/2000/svg" class="ozk-pd2-svg" viewBox="0 0 ' + DW + ' ' + SH.toFixed(2) + '" style="width:' + DW + 'mm;height:' + SH.toFixed(2) + 'mm;display:block;overflow:visible"><g transform="translate(6,10)">' + o.join('') + '</g></svg>'
+      var mm = function (v) { return us ? qdIn(v) : Math.round(v) + ' mm' }
+      var cin = tr(qdColor(cat, p.color)),
+        cout = tr(qdColor(cat, p.colorOutside || p.color))
+      var thr = qdThr(p, lang, us)
+      var head =
+        '<div class="ozk-pd2-h"><div class="ozk-pd2-l">' +
+        '<div><b>' + esc(posLabel(p, i)) + '</b>' + (p.title ? ' · ' + esc(tr(p.title)) : '') + ', ' + esc(U[9]) + ': ' + q + '</div>' +
+        '<div>' + esc(T.cin) + ': ' + esc(cin) + (cout && cout !== cin ? ' · ' + esc(T.cout) + ': ' + esc(cout) : '') + '</div>' +
+        '<div>' + esc(U[6]) + ': ' + esc(tr(pr.projectName || '')) + '</div>' +
+        '<div>' + esc(L[14]) + ': ' + esc(seriesLabel(s)) + (s.thickness ? ' · ' + esc(L[15]) + ' ' + mm(s.thickness) : '') + '</div>' +
+        '<div>' + esc(T.size) + ': ' + esc(qdWH(l.geo.W_total, l.geo.H_total, us)) + ' · ' + esc(tr(qdSashes(l.geo, T))) + (thr ? ' · ' + esc(thr[1]) : '') + '</div>' +
+        '</div><table class="ozk-ud-i">' +
+        '<tr><td>' + esc(L[0]) + ':</td><td><b>' + esc(L[17]) + ' 1:' + String(k).replace('.', ',') + '</b></td></tr>' +
+        '<tr><td>' + esc(U[3]) + ':</td><td>' + (i + 1) + ' / ' + lines.length + '</td></tr>' +
         '<tr><td>' + esc(U[4]) + ':</td><td>' + esc(dt) + '</td></tr>' +
-        '<tr><td>' + esc(U[6]) + ':</td><td><b>' + esc(tr(pr.projectName || '')) + '</b></td></tr>' +
         (cu.company || cu.name ? '<tr><td>' + esc(U[7]) + ':</td><td>' + esc(cu.company || cu.name) + '</td></tr>' : '') +
         (pr.quoteNo ? '<tr><td>' + esc(U[8]) + ':</td><td>#' + esc(pr.quoteNo) + (pr.revision ? ' Rev.' + esc(pr.revision) : '') + '</td></tr>' : '') +
-        '</table></div>' +
-        '<div class="ozk-pd-top"><div class="ozk-pd-el" style="width:' + EW + 'mm"><div class="ozk-pd-cap">' + esc(L[16]) + '</div>' + eh + '</div>' +
-        (SV ? '<div class="ozk-pd-aa"><div class="ozk-pd-cap"><b>A-A</b> ' + esc(L[1]) + ' · 1 / ' + kA + '</div>' + SV.svg + '</div>' : '') +
-        '</div>' +
-        (SH ? '<div class="ozk-pd-bb"><div class="ozk-pd-cap"><b>B-B</b> ' + esc(L[2]) + ' · 1 / ' + kB + '</div>' + SH.svg + '</div>' : '') +
-        '<div class="ozk-pd-info"><table class="ozk-pd-t">' +
-        info.map(function (r) { return '<tr><th>' + esc(r[0]) + '</th><td>' + esc(r[1]) + '</td></tr>' }).join('') +
-        '</table>' +
-        (acc.length ? '<table class="ozk-pd-t ozk-pd-acc"><caption>' + esc(T.acc) + '</caption>' + acc.map(function (a) { return '<tr><td>' + esc(tr(a[0])) + '</td><td class="r">' + esc(a[1]) + '</td></tr>' }).join('') + '</table>' : '') +
-        '</div><div class="ozk-pd-lgs">' + lgh + '</div><div class="ozk-pd-note">' + esc(L[18]) + '</div>' +
-        '</div>'
-      )
+        '</table></div>'
+      var lists =
+        '<div class="ozk-pd2-lists">' +
+        (acc.length ? '<div class="ozk-pd2-acc">' + acc.map(function (a) { return '<div><span>' + esc(a[1]) + (/^\d+$/.test(a[1]) ? '×' : '') + '</span>' + esc(tr(a[0])) + '</div>' }).join('') + '</div>' : '') +
+        (glr.length ? '<div class="ozk-pd2-gl">' + glr.map(function (g) { return '<div><span>' + esc(g[0]) + '</span>' + esc(g[1]) + ' <i>' + esc(g[2]) + ' · ' + esc(g[3]) + ' · ' + esc(g[4]) + '</i></div>' }).join('') + '</div>' : '') +
+        '<div class="ozk-pd-note">' + esc(L[18]) + '</div></div>'
+      return '<div class="ozk-doc-page ozk-ud-page ozk-pd-page ozk-pd2" dir="' + (lang === 'AR' ? 'rtl' : 'ltr') + '" lang="' + lang.toLowerCase() + '">' + head + '<div class="ozk-pd2-d" dir="ltr">' + svg + '</div>' + lists + '</div>'
     })
-    docOpen('pd', docFileName(lang === 'TR' ? 'POZ-KESİT' : 'SECTIONS'), pages.join(''))
+    docOpen('pd', docFileName(lang === 'TR' ? 'KESİT' : 'CROSS-SECTION'), pages.join(''))
   }
   function xsOpen() {
     if (!APP) return toast('Önce bir proje açın')
