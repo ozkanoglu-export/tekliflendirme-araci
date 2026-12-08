@@ -256,7 +256,7 @@ sub(rf'({ID})=({ID})\.useCallback\(\(\)=>\{{let ({ID})=!1;{E(HP)}\(({ID})=>\{{if
 # 3D basit sürme (D6, kullanıcı: "iki kanat hareketliyse 2 kanat hareket etsin"): 2'li sürmede sol kanadın kolu varsa (hareketli)
 # iki kanat birlikte ortaya kayar (her biri yarı yol) — yalnız 3D görünüm; 2D çizim / fiyat aynı.
 sub(rf'leverPivot:({ID})\}};({ID})\(pi,({ID})\.current\),({ID})\.current\.push\(pi\)',
-    lambda m: f'leverPivot:{m.group(1)},...({OZ}&&OZKV.slidePair?OZKV.slidePair(Z.sashes,Le,U):{{}}),...({OZ}&&OZKV.isPsk(ce,Z)?{{psk:1,pskW:Ie,pskDir:OZKV.pskDir(ce,Z)}}:{{}})}};{m.group(2)}(pi,{m.group(3)}.current),{m.group(4)}.current.push(pi)', '3D: iki kanat hareketli sürme + Volkswagen')
+    lambda m: f'leverPivot:{m.group(1)},...({OZ}&&OZKV.slidePair?OZKV.slidePair(Z.sashes,Le,U):{{}}),...({OZ}&&OZKV.isPsk(ce,Z)?{{psk:1,pskW:Ie,pskDir:OZKV.pskDir(ce,Z)}}:{{}}),...({OZ}&&OZKV.sashDoorHw&&OZKV.sashDoorHw(ce,Z)?{{dhw:1}}:{{}})}};{m.group(2)}(pi,{m.group(3)}.current),{m.group(4)}.current.push(pi)', '3D: iki kanat hareketli sürme + Volkswagen')
 
 # Teklif dili: İspanyolca + Portekizce (kullanıcı isteği B6) — sözlük v6/i18n_espt.py, dil listelerine eklenir
 import json as _json, importlib.util as _ilu

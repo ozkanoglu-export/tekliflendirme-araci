@@ -1644,8 +1644,9 @@
     var x = z.sash.hinge === 'right' ? z.w : 0
     var side = z.sash.openDirection === 'outward' ? -1 : 1
     var zz = side * (z.depth * 0.5 + 0.004)
-    var ys = z.sash.door ? [z.h - 0.24, z.h / 2, 0.24] : [z.h - 0.075, 0.075]
-    if (z.sash.door && C.C) {
+    var dr = z.sash.door || !!j.dhw
+    var ys = dr ? [z.h - 0.24, z.h / 2, 0.24] : [z.h - 0.075, 0.075]
+    if (dr && C.C) {
       // kapı: 3 boyutlu ayarlı kapı menteşesi — kasa ile kanat arasında silindir gövde (iki parça) + kanat plakası
       if (mat && mat.metalness != null) mat.metalness = 0.55
       if (mat && mat.roughness != null) mat.roughness = 0.35
@@ -1674,7 +1675,7 @@
       return
     }
     ys.forEach(function (y) {
-      var m = new C.M(new C.B(0.018, z.sash.door ? 0.11 : 0.072, 0.012), mat)
+      var m = new C.M(new C.B(0.018, dr ? 0.11 : 0.072, 0.012), mat)
       m.position.set(x, y, zz)
       m.castShadow = true
       z.inner.add(m)
@@ -10884,13 +10885,37 @@
       var cat = APP && APP.getCatalog ? APP.getCatalog() : null
       var se = cat && cat.series && cat.series[p.series]
       if ((se && se.isAluPanelDoor) || p.series === 'ALU_PANEL_86') return 0
+      // kullanıcı 08.12: "dilli kilitli barelli ve kapı HOK'u olan aksesuar atılan her tür doğramaya" — kanat tipi kapı olmasa da
+      // kanadın aksesuarı kapı aksesuarıysa (dilli / kilitli / barelli / HOK kapı) menteşe yazar
       var n = 0
       ;(geo.sashes || []).forEach(function (s) {
-        if (s && s.door && (s.opening === 'turn' || s.opening === 'tiltturn')) n += 3
+        if (!s) return
+        if (s.door && (s.opening === 'turn' || s.opening === 'tiltturn')) return (n += 3)
+        if (sashDoorHw(s, geo)) n += 3
       })
       return n
     } catch (e) {
       return 0
+    }
+  }
+  function doorHw(nm) {
+    // hwFill'in kapı kilidi tanımıyla aynı (ana ad; "Yat. Klt." = pencerede yatay kilitleme, kapı değil) + HOK kapı aksesuarları
+    nm = String(nm || '')
+    var main = nm.split(' — ')[0]
+    return /dilli|kilitli|barelli|brl\.|bina giriş|kancalı|wc kilit|dış kapı/i.test(main) || (/\bhok\b/i.test(nm) && /kap[ıi]/i.test(nm))
+  }
+  // kanadın aksesuarı kapı aksesuarı mı (açılır / çift açılım kanat; sürme ve sabit hariç) — teklif + 3D menteşe aynı kuralı kullanır
+  function sashDoorHw(s, geo) {
+    try {
+      if (!s || (s.opening !== 'turn' && s.opening !== 'tiltturn')) return false
+      var lf = (geo && geo.leaves ? geo.leaves : []).filter(function (l) {
+        return l.id === s.leafId
+      })[0]
+      var cat = APP && APP.getCatalog()
+      var h = lf && lf.hardwareKey && cat && cat.hardware ? cat.hardware[lf.hardwareKey] : null
+      return !!(h && h.category !== 'surme_hst' && doorHw(h.name))
+    } catch (e) {
+      return false
     }
   }
   function qdHinge(p, geo, lang) {
@@ -12695,6 +12720,7 @@
     qDetail: qDetail,
     qThrLine: qThrLine,
     hingeFeat: hingeFeat,
+    sashDoorHw: sashDoorHw,
     shParts: shParts,
     shN: shN,
     shMid: shMid,
