@@ -2031,6 +2031,145 @@
       return e.childElementCount === 0 && /^Kalem Kalem Maliyet & Teklife Özel Birim Fiyatlar/.test(e.textContent || '') && e.offsetParent !== null
     })
   }
+  /* ---- v13.109 Online teklif linki (kullanıcı 07–08.12: "teklife online link — müşteri tarayıcıda açsın") ----
+     Müşteri Teklifi sayfasının o anki hâli (dil, görünüm, fiyatlar ekranda ne ise) donmuş bir HTML kopyası olarak alınır,
+     gzip'lenip ERP'ye gönderilir; ERP teklifi Teklifler'e işler (PDF'teki gibi) ve oie.ozkanoglu.com.tr/teklif/<anahtar>
+     linkini döndürür. Fiyat / hesap / proje değişmez; yalnız görünen sayfa kopyalanır. */
+  function shareHTML() {
+    var sh = document.querySelector('.print-sheet:not(.print-only)')
+    if (!sh) return null
+    var css = []
+    for (var i = 0; i < document.styleSheets.length; i++) {
+      try {
+        var rs = document.styleSheets[i].cssRules
+        for (var j = 0; j < rs.length; j++) css.push(rs[j].cssText)
+      } catch (e) {}
+    }
+    var cl = sh.cloneNode(true)
+    // form alanları yazıya çevrilir (kopyada canlı değer yok)
+    var src = sh.querySelectorAll('input,select,textarea'),
+      dst = cl.querySelectorAll('input,select,textarea')
+    for (var k = 0; k < dst.length && k < src.length; k++) {
+      var s0 = src[k],
+        v
+      if (s0.type === 'checkbox' || s0.type === 'radio') v = s0.checked ? '☑' : '☐'
+      else if (s0.tagName === 'SELECT') v = (s0.options[s0.selectedIndex] || {}).text || ''
+      else v = s0.value || ''
+      var sp = document.createElement('span')
+      sp.textContent = v
+      dst[k].parentNode.replaceChild(sp, dst[k])
+    }
+    Array.prototype.forEach.call(cl.querySelectorAll('script,iframe,object,embed,button,.no-print,[class*="print:hidden"]'), function (x) {
+      x.remove()
+    })
+    Array.prototype.forEach.call(cl.querySelectorAll('canvas'), function (x) {
+      x.remove()
+    })
+    var at = Array.prototype.map
+      .call(document.documentElement.attributes, function (a) {
+        if (a.name === 'data-ozk-theme') return 'data-ozk-theme="day"'
+        if (a.name === 'style' || a.name === 'class') return ''
+        return a.name + '="' + esc(a.value) + '"'
+      })
+      .join(' ')
+    var title = (pdfName('quote') || 'Teklif').replace(/-/g, ' ')
+    return (
+      '<!doctype html><html ' + at + '><head><meta charset="utf-8"><meta name="viewport" content="width=900">' +
+      '<meta name="robots" content="noindex,nofollow"><title>' + esc(title) + '</title><style>' + css.join('\n') + '</style>' +
+      '<style>html,body{background:#e9edf1!important;margin:0}body{padding:24px 0 40px}.ozk-share{max-width:210mm;margin:0 auto}' +
+      '@media print{html,body{background:#fff!important;padding:0}}</style></head><body><main class="ozk-share">' +
+      cl.outerHTML + '</main></body></html>'
+    )
+  }
+  function gzip64(s) {
+    var st = new Blob([s]).stream().pipeThrough(new CompressionStream('gzip'))
+    return new Response(st).arrayBuffer().then(function (buf) {
+      var u = new Uint8Array(buf),
+        out = ''
+      for (var i = 0; i < u.length; i += 0x8000) out += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000))
+      return btoa(out)
+    })
+  }
+  function shareOnline() {
+    if (!ERP.on || isDom()) return toast('⚠ Online link yalnız ERP içinde, ihracat teklifinde')
+    if (!quoteVisible()) return toast('⚠ Önce Müşteri Teklifi sekmesini aç')
+    var pr
+    try {
+      pr = APP.getProject()
+    } catch (e) {}
+    if (!pr || !pr.id) return
+    var html = shareHTML()
+    if (!html) return toast('⚠ Teklif sayfası bulunamadı')
+    var snap = JSON.parse(JSON.stringify(pr))
+    toast('⏳ Online link hazırlanıyor…')
+    matchCard(pr)
+      .then(function (m) {
+        if (!m.ask) return m.id || null
+        return cardPick(pr, m.ask).then(function (id) {
+          if (!id) throw new Error('müşteri kartı seçilmedi')
+          return id
+        })
+      })
+      .then(function (cardId) {
+        if (cardId) {
+          var nm0 = (snap.customer && (snap.customer.company || snap.customer.name)) || ''
+          snap.customer = Object.assign({}, snap.customer || {}, { erpId: cardId, erpName: nm0 })
+        }
+        return gzip64(html).then(function (gz) {
+          return saveNow().then(function () {
+            return erpCall('pcd:share', { localId: snap.id, project: snap, summary: projectSummary(snap), html_gz: gz, lang: quoteLang(), title: pdfName('quote') }, 60000)
+          })
+        })
+      })
+      .then(
+        function (r) {
+          if (!r || !r.ok || !r.url) return toast('⚠ ' + ((r && r.reason) || 'Online link oluşturulamadı'))
+          shareDialog(r)
+        },
+        function (e) {
+          toast('⚠ Online link oluşturulamadı: ' + e.message)
+        },
+      )
+  }
+  function shareDialog(r) {
+    var url = r.url
+    var nm = r.customer || ''
+    var msg = (quoteLang() === 'TR' ? 'Teklifinizi buradan görüntüleyebilirsiniz: ' : 'You can view your quotation here: ') + url
+    var exp = r.expires_at ? new Date(r.expires_at).toLocaleDateString('tr-TR') : ''
+    var m = aiModal(
+      '<div class="ozk-ai-h"><b>🔗 Online teklif linki</b><button data-x>✕</button></div>' +
+        '<p class="ozk-ai-p">' + (nm ? '<b>' + esc(nm) + '</b> · ' : '') + 'Müşteri bu linki tarayıcıda açar, isterse yazdırır / PDF alır. Açtığında sana bildirim gelir.' +
+        (exp ? ' Link ' + esc(exp) + ' tarihine kadar açık.' : '') + ' Teklifi değiştirirsen yeni link al — bu link bu hâlini gösterir.</p>' +
+        '<input class="ozk-cp-q" data-u readonly value="' + esc(url) + '">' +
+        '<div class="ozk-ai-f" style="flex-wrap:wrap;gap:8px"><span></span>' +
+        '<a class="ozk-ai-go ghost" data-open target="_blank" rel="noopener" href="' + esc(url + '?p=1') + '">Aç (önizleme)</a>' +
+        '<a class="ozk-ai-go ghost" target="_blank" rel="noopener" href="mailto:?subject=' + encodeURIComponent(pdfName('quote') || 'Quotation') + '&body=' + encodeURIComponent(msg) + '">✉ E-posta</a>' +
+        '<a class="ozk-ai-go ghost" target="_blank" rel="noopener" href="https://wa.me/?text=' + encodeURIComponent(msg) + '">WhatsApp</a>' +
+        '<button class="ozk-ai-go" data-copy>📋 Kopyala</button></div>',
+    )
+    var inp = m.querySelector('[data-u]')
+    inp.onclick = function () {
+      inp.select()
+    }
+    m.querySelector('[data-x]').onclick = aiClose
+    m.querySelector('[data-copy]').onclick = function (e) {
+      var b = e.currentTarget
+      var ok = function () {
+        b.textContent = '✔ Kopyalandı'
+      }
+      try {
+        navigator.clipboard.writeText(url).then(ok, function () {
+          inp.select()
+          document.execCommand('copy')
+          ok()
+        })
+      } catch (er) {
+        inp.select()
+        document.execCommand('copy')
+        ok()
+      }
+    }
+  }
   var titleBeforePrint = null
   // Teklif PDF'i alınınca ERP Teklifler'e işlenir (proje başına tek kayıt, her PDF'te güncellenir).
   // Sonuç yazdırma penceresi kapanınca gösterilir (bildirim PDF'e girmesin).
@@ -2580,6 +2719,18 @@
                 },
                 className: 'mt-1 w-full rounded-lg border border-sky-500/50 bg-ink-900 px-3 py-1.5 text-[11px] font-bold text-sky-200 hover:bg-ink-800',
                 children: '🔎 Poz detay kesiti — A-A / B-B (PDF)',
+              })
+            : null,
+          // v13.109 online teklif linki (yalnız ERP içinde, ihracat)
+          ctx && ERP.on && !isDom()
+            ? n.jsx('button', {
+                type: 'button',
+                'data-share-online': '',
+                onClick: function () {
+                  shareOnline()
+                },
+                className: 'mt-1 w-full rounded-lg border border-emerald-500/60 bg-ink-900 px-3 py-1.5 text-[11px] font-bold text-emerald-200 hover:bg-ink-800',
+                children: '🔗 Online teklif linki — müşteri tarayıcıda açar',
               })
             : null,
           ctx ? soldButton(n) : null,
@@ -12417,6 +12568,7 @@
       return APP
     },
     docOpen: docOpen,
+    shareHTML: shareHTML,
     roBlock: roBlock,
     slidePair: slidePair,
     isRO: isRO,
