@@ -7738,6 +7738,7 @@
     ['Ara Profili', 'Intermediate Profile', 'Zwischenprofil', 'Profilé intermédiaire', 'Tussenprofiel', 'Profilo intermedio', 'Промежуточный профиль', 'بروفيل وسطي', 'Perfil intermedio', 'Perfil intermédio'],
     ['Ara Profil', 'Intermediate Profile', 'Zwischenprofil', 'Profilé intermédiaire', 'Tussenprofiel', 'Profilo intermedio', 'Промежуточный профиль', 'بروفيل وسطي', 'Perfil intermedio', 'Perfil intermédio'],
     ['Ara', 'Intermediate', 'Zwischen-', 'Intermédiaire', 'Tussen-', 'Intermedio', 'Промежуточный', 'وسطي', 'Intermedio', 'Intermédio'],
+    ['3D Ayarlı Kapı Menteşesi', '3D-Adjustable Door Hinges', '3D-verstellbare Türbänder', 'Paumelles de porte réglables 3D', '3D-verstelbare deurscharnieren', 'Cerniere per porta regolabili 3D', 'Дверные петли с 3D-регулировкой', 'مفصلات باب قابلة للضبط ثلاثي الأبعاد', 'Bisagras de puerta regulables en 3D', 'Dobradiças de porta reguláveis 3D'],
     ['Termal Alüminyum Düşük Eşik', 'Thermally Broken Aluminum Low Threshold', 'Thermisch getrennte flache Aluminiumschwelle', 'Seuil bas en aluminium à rupture thermique', 'Thermisch onderbroken lage aluminium dorpel', 'Soglia ribassata in alluminio a taglio termico', 'Низкий алюминиевый порог с терморазрывом', 'عتبة ألومنيوم منخفضة بعازل حراري', 'Umbral bajo de aluminio con rotura de puente térmico', 'Soleira baixa em alumínio com corte térmico'],
     ['Alüminyum Düşük Eşik', 'Aluminum Low Threshold', 'Flache Aluminiumschwelle', 'Seuil bas en aluminium', 'Lage aluminium dorpel', 'Soglia ribassata in alluminio', 'Низкий алюминиевый порог', 'عتبة ألومنيوم منخفضة', 'Umbral bajo de aluminio', 'Soleira baixa em alumínio'],
     ['Alçak Termal Eşik', 'Thermally Broken Low Threshold', 'Thermisch getrennte flache Schwelle', 'Seuil bas à rupture thermique', 'Thermisch onderbroken lage dorpel', 'Soglia ribassata a taglio termico', 'Низкий порог с терморазрывом', 'عتبة منخفضة بعازل حراري', 'Umbral bajo con rotura de puente térmico', 'Soleira baixa com corte térmico'],
@@ -10862,13 +10863,57 @@
     if (ex && ex.enabled && +ex.heightDeductMm > 0) v += ' + ' + X[2].replace('{b}', mm(+ex.heightDeductMm))
     return [X[0], v]
   }
+  // 3D ayarlı kapı menteşesi (kullanıcı 08.12: "müşteriye verdiğim teklifte 3D menteşenin varlığı görünsün"): 3D görünümde
+  // kapı kanadına çizilen menteşe (hinge3D: kapı + açılır/çift açılım kanadı, kanat başına 3) teklifte de yazar. Alüminyum panel
+  // kapı hariç (onun menteşe markası kendi satırında). Yalnız yazı; fiyat ve hesap değişmez.
+  var QD_HNG = {
+    TR: ['Menteşe', '3D ayarlı kapı menteşesi, {n} adet'],
+    EN: ['Hinges', '3D-adjustable door hinges, {n} pcs'],
+    DE: ['Bänder', '3D-verstellbare Türbänder, {n} Stk.'],
+    NL: ['Scharnieren', '3D-verstelbare deurscharnieren, {n} st.'],
+    FR: ['Paumelles', 'Paumelles de porte réglables 3D, {n} pcs'],
+    IT: ['Cerniere', 'Cerniere per porta regolabili 3D, {n} pz'],
+    RU: ['Петли', 'Дверные петли с 3D-регулировкой, {n} шт.'],
+    AR: ['المفصلات', 'مفصلات باب قابلة للضبط ثلاثي الأبعاد، {n} قطعة'],
+    ES: ['Bisagras', 'Bisagras de puerta regulables en 3D, {n} uds.'],
+    PT: ['Dobradiças', 'Dobradiças de porta reguláveis 3D, {n} unid.'],
+  }
+  function hingeN(p, geo) {
+    try {
+      if (!p || !geo) return 0
+      var cat = APP && APP.getCatalog ? APP.getCatalog() : null
+      var se = cat && cat.series && cat.series[p.series]
+      if ((se && se.isAluPanelDoor) || p.series === 'ALU_PANEL_86') return 0
+      var n = 0
+      ;(geo.sashes || []).forEach(function (s) {
+        if (s && s.door && (s.opening === 'turn' || s.opening === 'tiltturn')) n += 3
+      })
+      return n
+    } catch (e) {
+      return 0
+    }
+  }
+  function qdHinge(p, geo, lang) {
+    var n = hingeN(p, geo)
+    if (!n) return null
+    var X = QD_HNG[lang] || QD_HNG.EN
+    return [X[0], X[1].replace('{n}', n)]
+  }
+  function hingeFeat(geo, p) {
+    return hingeN(p, geo) ? '3D Ayarlı Kapı Menteşesi' : null
+  }
   // Kompakt poz kartı: alüminyum eşik satırı (kullanıcı 07.12: "alüminyum eşik varsa mutlaka yazmalı"); fiyattaki bayrakla aynı (geo.threshold = kapı + alu20)
   function qThrLine(n, E, c) {
     try {
-      if (!E || !E.geo || !E.geo.threshold) return null
-      var t = qdThr(E.pos, String((c && c.language) || 'TR').toUpperCase(), qdUS())
-      if (!t) return null
-      return n.jsxs('div', { children: [n.jsxs('span', { className: 'text-slate-400', children: [t[0], ': '] }), t[1]] })
+      if (!E || !E.geo) return null
+      var lang = String((c && c.language) || 'TR').toUpperCase()
+      var t = E.geo.threshold ? qdThr(E.pos, lang, qdUS()) : null
+      var h = qdHinge(E.pos, E.geo, lang)
+      var row = function (x) {
+        return n.jsxs('div', { children: [n.jsxs('span', { className: 'text-slate-400', children: [x[0], ': '] }), x[1]] })
+      }
+      if (t && h) return n.jsxs('div', { children: [row(t), row(h)] })
+      return t ? row(t) : h ? row(h) : null
     } catch (e) {
       return null
     }
@@ -11146,6 +11191,8 @@
       ]
       var thr = qdThr(p, lang, us)
       if (thr) rows.push(qdCell(n, thr[0], thr[1]))
+      var hng = qdHinge(p, geo, lang)
+      if (hng) rows.push(qdCell(n, hng[0], hng[1]))
       var perf = [
         [T.uw, qdU(E.uw != null ? E.uw : ub.uwRounded, us, lang)],
         [T.ug, g0.ug != null ? qdU(g0.ug, us, lang) : '–'],
@@ -12647,6 +12694,7 @@
     specSection: specSection,
     qDetail: qDetail,
     qThrLine: qThrLine,
+    hingeFeat: hingeFeat,
     shParts: shParts,
     shN: shN,
     shMid: shMid,

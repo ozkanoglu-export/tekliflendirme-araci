@@ -705,6 +705,11 @@ sub(r'(([\w$]+)\.isAluPanelDoor\?"82 mm 4-Cam Alu Panel \(RC2\)":\(window\.OZKV\
     lambda m: m.group(1) + f'{OZ}&&OZKV.qThrLine?OZKV.qThrLine({QJ},E,{QCOM}):null,',
     'kompakt kart: alüminyum eşik satırı')
 
+# 3D ayarlı kapı menteşesi Sade/Tam poz özelliklerinde (kullanıcı 08.12); kapı kanadı yoksa / alu panel kapıda yazmaz, fiyat değişmez
+sub(rf'if\(({ID})\.fensterbank\.enabled&&({ID})\.push\(`Fensterbank Denizlik Profili \(\$\{{\1\.fensterbank\.profileWidthMm\}}mm / -\$\{{({ID})\.fensterbankH\}}mm\)`\)',
+    lambda m: f'{OZ}&&OZKV.hingeFeat&&(_h=>_h&&{m.group(2)}.push(_h))(OZKV.hingeFeat({m.group(3)},{m.group(1)}));' + m.group(0),
+    'Teklif özelliği: 3D ayarlı kapı menteşesi')
+
 # ---- Parçalı panjur (kullanıcı 07.12): shutter.split → her tam boy dikey bölmeye ayrı kutu. Fiyat m² aynı; split yoksa hiçbir şey değişmez ----
 sub(rf'(guideColor:({ID})\.guideColor\|\|{ID})(\}},frameExt:\{{enabled:!!{ID}\.frameExt\?\.enabled)',
     lambda m: m.group(1) + f',...({m.group(2)}.split?{{split:!0}}:{{}})' + m.group(3),
