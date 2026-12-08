@@ -7675,32 +7675,39 @@ new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
   // kasa–kanat çizgisinin üstünde iki parçalı silindir gövde (metal parlaklığı + pim çizgisi) + kanat plakası. Koyu doğramada da
   // seçilsin diye açık kontur. Kapıda iç ve dış görünüşün ikisinde de çizilir (müşteri menteşeyi her çizimde görsün).
   function doorHinge2D(n, k, x, y, w, h, hw, O, dir) {
-    var g = Math.max(4, h * 0.06),
-      kh = (h - g) / 2,
-      sw = Math.max(1.1, O * 0.8),
+    // örnek (kullanıcı 08.12): üstte kısa gövde + kanat tarafında yaprak (daha geniş), ince ara çizgi, altta uzun silindir
+    var sw = Math.max(1.1, O * 0.8),
+      g = Math.max(3, h * 0.03),
+      th = h * 0.36,
+      bh = h - th - g,
       bx = x - w / 2,
-      pw = w * 0.55,
-      px = dir > 0 ? bx + w * 0.7 : bx + w * 0.3 - pw
-    var body = hw.body || '#c9ced4',
+      lw = w * 0.62,
+      lx = dir > 0 ? bx + w * 0.55 : bx + w * 0.45 - lw,
+      bw2 = w * 0.9
+    var body = hw.body || '#eef0f2',
       edge = hw.stroke || '#5b636c'
-    var kn = function (yy, kk) {
+    var halo = function (xx, yy, ww, hh, rr, kk) {
+      return n.jsx('rect', { x: xx - sw, y: yy - sw, width: ww + 2 * sw, height: hh + 2 * sw, rx: rr + sw, style: { fill: 'none', stroke: '#f3f5f7', strokeOpacity: 0.85, strokeWidth: sw } }, kk)
+    }
+    var shade = function (xx, yy, ww, hh, kk) {
       return [
-        n.jsx('rect', { x: bx - sw, y: yy - sw, width: w + 2 * sw, height: kh + 2 * sw, rx: (w + 2 * sw) / 2, style: { fill: 'none', stroke: '#f3f5f7', strokeOpacity: 0.85, strokeWidth: sw } }, kk + 'o'),
-        n.jsx('rect', { x: bx, y: yy, width: w, height: kh, rx: w / 2, style: { fill: body, stroke: edge, strokeWidth: sw } }, kk + 'b'),
-        n.jsx('rect', { x: bx + w * 0.2, y: yy + kh * 0.08, width: w * 0.22, height: kh * 0.84, rx: w * 0.11, style: { fill: '#ffffff', fillOpacity: 0.55 } }, kk + 'h'),
-        n.jsx('rect', { x: bx + w * 0.66, y: yy + kh * 0.08, width: w * 0.14, height: kh * 0.84, rx: w * 0.07, style: { fill: '#000000', fillOpacity: 0.18 } }, kk + 's'),
+        n.jsx('rect', { x: xx + ww * 0.18, y: yy + hh * 0.07, width: ww * 0.22, height: hh * 0.86, rx: ww * 0.11, style: { fill: '#ffffff', fillOpacity: 0.55 } }, kk + 'h'),
+        n.jsx('rect', { x: xx + ww * 0.66, y: yy + hh * 0.07, width: ww * 0.14, height: hh * 0.86, rx: ww * 0.07, style: { fill: '#000000', fillOpacity: 0.16 } }, kk + 's'),
       ]
     }
-    return n.jsxs(
-      'g',
-      {
-        className: 'pointer-events-none ozk-dhinge',
-        children: [n.jsx('rect', { x: px, y: y + h * 0.12, width: pw, height: h * 0.76, rx: 2, style: { fill: body, fillOpacity: 0.9, stroke: edge, strokeWidth: sw * 0.8 } }, 'pl')]
-          .concat(kn(y, 'a'), kn(y + kh + g, 'c'))
-          .concat([n.jsx('line', { x1: x, y1: y + kh, x2: x, y2: y + kh + g, style: { stroke: edge, strokeWidth: sw * 1.4 } }, 'pin')]),
-      },
-      k,
-    )
+    var bbx = x - bw2 / 2,
+      by = y + th + g
+    var kids = [
+      halo(lx, y, lw, th, 2, 'lo'),
+      halo(bx, y, w, th, w / 2, 'to'),
+      halo(bbx, by, bw2, bh, bw2 / 2, 'bo'),
+      n.jsx('rect', { x: lx, y: y, width: lw, height: th, rx: 2, style: { fill: body, stroke: edge, strokeWidth: sw } }, 'leaf'),
+      n.jsx('rect', { x: bx, y: y, width: w, height: th, rx: w / 2, style: { fill: body, stroke: edge, strokeWidth: sw } }, 'top'),
+      n.jsx('rect', { x: bbx, y: by, width: bw2, height: bh, rx: bw2 / 2, style: { fill: body, stroke: edge, strokeWidth: sw } }, 'bot'),
+    ]
+      .concat(shade(bx, y, w, th, 't'))
+      .concat(shade(bbx, by, bw2, bh, 'b'))
+    return n.jsxs('g', { className: 'pointer-events-none ozk-dhinge', children: kids }, k)
   }
   function sashHw(n, s, hw, outside, O, P, geo) {
     try {
@@ -7815,23 +7822,17 @@ new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
       var bx = x + ox * 0.012
       var bz = side * (z.depth * 0.5 + 0.011)
       ys.forEach(function (y) {
-        var top = new C.M(new C.C(0.011, 0.011, 0.062, 20), mat)
-        top.position.set(bx, y + 0.034, bz)
-        top.castShadow = true
-        z.inner.add(top)
-        var bot = new C.M(new C.C(0.011, 0.011, 0.062, 20), mat)
-        bot.position.set(bx, y - 0.034, bz)
-        bot.castShadow = true
-        z.inner.add(bot)
-        var cap1 = new C.M(new C.C(0.0115, 0.0115, 0.004, 20), mat)
-        cap1.position.set(bx, y + 0.067, bz)
-        z.inner.add(cap1)
-        var cap2 = new C.M(new C.C(0.0115, 0.0115, 0.004, 20), mat)
-        cap2.position.set(bx, y - 0.067, bz)
-        z.inner.add(cap2)
-        var plate = new C.M(new C.B(0.03, 0.05, 0.006), mat)
-        plate.position.set(x - ox * 0.004, y + 0.034, side * (z.depth * 0.5 + 0.003))
-        z.inner.add(plate)
+        // örnek (kullanıcı 08.12): üstte kısa gövde + kanat tarafında yaprak, altta uzun silindir (toplam ~116 mm)
+        var add = function (m, px, py, pz) {
+          m.position.set(px, py, pz)
+          m.castShadow = true
+          z.inner.add(m)
+        }
+        add(new C.M(new C.C(0.011, 0.011, 0.042, 24), mat), bx, y + 0.037, bz)
+        add(new C.M(new C.B(0.016, 0.042, 0.012), mat), bx - ox * 0.017, y + 0.037, bz)
+        add(new C.M(new C.C(0.0098, 0.0098, 0.071, 24), mat), bx, y - 0.0225, bz)
+        add(new C.M(new C.C(0.0102, 0.0102, 0.003, 24), mat), bx, y + 0.0595, bz)
+        add(new C.M(new C.C(0.0092, 0.0092, 0.003, 24), mat), bx, y - 0.0595, bz)
       })
       return
     }
