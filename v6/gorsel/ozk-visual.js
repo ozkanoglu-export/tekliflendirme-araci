@@ -1660,7 +1660,162 @@
   function mkId(p) {
     return p + '_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7)
   }
-  function splitAt(root, leafId, dir, mm, fromEnd) {
+  /* v13.119 (kullanıcı 09.12: "orta kayıt atarken doğramanın total ölçüsüne göre baz alıp atılması lazım … doğramayı enden
+     bölen büyük bir orta kayıt var ise doğramanın hangi tarafı seçilirse oraya atsın; orta kayıt türünü de seçebilelim
+     hareketli mi sabit mi statik mi"): yazılan ölçü kasanın dış kenarından (dikey: soldan, yatay: üstten / alttan) orta kayıt
+     eksenine kadardır; kayıt seçili bölmeye atılır. Bölmenin yeri programın kendi geometrisinden (calcTotals → geo.leaves.rect,
+     kasa koordinatı) okunur; yapı Qv ile aynı biçim, fiyat aynı hesapla çıkar. */
+  function cellOf(pos, leafId) {
+    try {
+      var cat = APP && APP.getCatalog ? APP.getCatalog() : PJ.catalog
+      var pr = APP && APP.getProject ? APP.getProject() : PJ.project
+      var st = APP && APP.getSettings ? APP.getSettings() : {}
+      var line = OZKV.calcTotals([Object.assign({}, pos, { qty: 1 })], cat, (pr && pr.commercial) || {}, st, (pr && pr.priceOverrides) || {}).lines[0]
+      var geo = line && line.geo
+      if (!geo || !geo.leaves) return null
+      var lf = geo.leaves.filter(function (l) {
+        return l.id === leafId
+      })[0]
+      if (!lf || !lf.rect) return null
+      var W = 0,
+        H = 0
+      geo.leaves.forEach(function (l) {
+        W = Math.max(W, l.rect.x + l.rect.w)
+        H = Math.max(H, l.rect.y + l.rect.h)
+      })
+      return { rect: lf.rect, W: W, H: H, kind: geo.kind }
+    } catch (e) {
+      return null
+    }
+  }
+  // Ölçüyü seçili bölmeye çevir: { ok, size, fromEnd } ya da { ok:false, msg }
+  function mlPlan(pos, leafId, dir, mm, fromEnd) {
+    var v = Math.round(Number(mm))
+    if (!(v >= 150)) return { ok: false, msg: 'Orta kayıt ölçüsünü yazın (en az 150 mm)' }
+    var c = cellOf(pos, leafId)
+    if (!c) return { ok: true, size: v, fromEnd: !!fromEnd } // geometri okunamadı: eski davranış (bölmeden)
+    var r = c.rect,
+      lo = dir === 'v' ? r.x : r.y,
+      len = dir === 'v' ? r.w : r.h
+    var axis = dir === 'v' ? v : fromEnd ? c.H - v : v
+    var from = Math.round(lo + 150),
+      to = Math.round(lo + len - 150)
+    if (axis < from || axis > to) {
+      var a = dir === 'v' ? from : fromEnd ? Math.round(c.H - to) : from,
+        b = dir === 'v' ? to : fromEnd ? Math.round(c.H - from) : to
+      var side = dir === 'v' ? 'soldan' : fromEnd ? 'alttan' : 'üstten'
+      return { ok: false, msg: 'Seçili bölme kasanın ' + side + ' ' + Math.min(a, b) + '–' + Math.max(a, b) + ' mm arasında. Ölçüyü kasanın dış kenarından bu aralıkta yazın ya da kaydın atılacağı bölmeyi seçin.' }
+    }
+    var size = Math.round(axis - lo)
+    return fromEnd && dir === 'h' ? { ok: true, size: Math.round(lo + len - axis), fromEnd: true } : { ok: true, size: size, fromEnd: false }
+  }
+  // Orta kayıt türleri: sabit (serinin kayıt profili) · statik takviyeli (REHAU Statik Takviye Profili Nr.1 / Nr.2 kayıt boyunca
+  // ek profil, katalogdaki metre fiyatıyla) · hareketli (HOK: bölme çift kanat olur, ortada hareketli orta kayıt).
+  var MT_EXTRA = { static1: 'REHAU_STATIC_1', static2: 'REHAU_STATIC_2' }
+  function mtProf(mt, cat, series) {
+    var k = MT_EXTRA[mt]
+    var x = k && cat && cat.extras && cat.extras[k]
+    if (!x || !(x.price > 0)) return null
+    var code = (/\((\d{6,8})/.exec(x.name || '') || [])[1] || x.key
+    return { code: code, name: String(x.name || x.key).replace(/\s*\(\d{6,8}\s*·\s*/, ' (').trim(), white: x.price, colored: x.colored != null ? x.colored : x.price, barLength: 6000 }
+  }
+  function mtOk(pos, mt) {
+    if (!MT_EXTRA[mt]) return true
+    var cat = APP && APP.getCatalog ? APP.getCatalog() : PJ.catalog
+    var se = cat && cat.series && pos && cat.series[pos.series]
+    return !!(se && /REHAU/i.test(se.brand || '') && mtProf(mt, cat, se))
+  }
+  // tür listesi (statik: fiyat etiketi; REHAU dışı seride kapalı)
+  function mtOpts(pos) {
+    var cat = APP && APP.getCatalog ? APP.getCatalog() : PJ.catalog
+    var lab = function (k, t) {
+      var x = mtProf(k, cat)
+      return x ? t + ' (+' + String(x.white).replace('.', ',') + ' / ' + String(x.colored).replace('.', ',') + ' €/m)' : t
+    }
+    return [
+      ['fixed', 'Sabit orta kayıt'],
+      ['static1', lab('static1', 'Statik takviyeli Nr.1'), !mtOk(pos, 'static1')],
+      ['static2', lab('static2', 'Statik takviyeli Nr.2 (güçlü)'), !mtOk(pos, 'static2')],
+      ['hok', 'Hareketli orta kayıt (HOK)'],
+    ]
+  }
+  // bölmeyi saran (ebeveyn) bölmeye kayıt türünü yaz — "Seçili kayda uygula"
+  function setMt(root, leafId, mt) {
+    var walk = function (node) {
+      if (!node || node.kind !== 'split' || !node.children) return node
+      if (
+        node.children.some(function (c) {
+          return c.field && c.field.id === leafId
+        })
+      ) {
+        var o = Object.assign({}, node)
+        if (MT_EXTRA[mt]) o.mt = mt
+        else delete o.mt
+        return o
+      }
+      var ch = false
+      var kids = node.children.map(function (c) {
+        var f = walk(c.field)
+        if (f !== c.field) ch = true
+        return f !== c.field ? Object.assign({}, c, { field: f }) : c
+      })
+      return ch ? Object.assign({}, node, { children: kids }) : node
+    }
+    return walk(root)
+  }
+  // eşit bölmede (2 / 3) yeni açılan bölmelere türü yaz
+  function markNew(oldRoot, newRoot, mt) {
+    if (!MT_EXTRA[mt] || !newRoot) return newRoot
+    var seen = {}
+    ;(function idx(n) {
+      if (!n) return
+      seen[n.id] = 1
+      if (n.children)
+        n.children.forEach(function (c) {
+          idx(c.field)
+        })
+    })(oldRoot)
+    var walk = function (node) {
+      if (!node || node.kind !== 'split') return node
+      var kids = node.children.map(function (c) {
+        var f = walk(c.field)
+        return f !== c.field ? Object.assign({}, c, { field: f }) : c
+      })
+      var o = Object.assign({}, node, { children: kids })
+      if (!seen[node.id]) o.mt = mt
+      return o
+    }
+    return walk(newRoot)
+  }
+  // hareketli orta kayıt: seçili bölme çift kanat + HOK (kapıysa çift kanat kapı); elle seçilmiş tek kanat aksesuarı kalkar
+  function setHok(root, leafId) {
+    var walk = function (node) {
+      if (!node) return node
+      if (node.kind === 'leaf' && node.id === leafId) {
+        var o = Object.assign({}, node, { fill: node.fill === 'door' || node.fill === 'doorPair' ? 'doorPair' : 'pair' })
+        if (!o.opening || o.opening === 'fixed') o.opening = 'tiltturn'
+        delete o.hardware
+        return o
+      }
+      if (node.kind === 'split' && node.children) {
+        var ch = false
+        var kids = node.children.map(function (c) {
+          var f = walk(c.field)
+          if (f !== c.field) ch = true
+          return f !== c.field ? Object.assign({}, c, { field: f }) : c
+        })
+        return ch ? Object.assign({}, node, { children: kids }) : node
+      }
+      return node
+    }
+    return walk(root)
+  }
+  // Orta Kayıt panelindeki tür seçimi (yalnız ekranda hatırlanır)
+  function mtSel() {
+    var s = document.querySelector('select[data-ozk-mt]')
+    return (s && s.value) || 'fixed'
+  }
+  function splitAt(root, leafId, dir, mm, fromEnd, mt) {
     var v = Math.round(Number(mm))
     if (!root || !leafId || !(v >= 150)) return root
     var newLeaf = function () {
@@ -1670,7 +1825,7 @@
       if (!node) return node
       if (node.id === leafId && node.kind === 'leaf') {
         var a = Object.assign({}, node, { id: mkId('lf') })
-        return {
+        var sp = {
           kind: 'split',
           id: mkId('sp'),
           dir: dir,
@@ -1679,6 +1834,8 @@
             { size: fromEnd ? v : null, field: newLeaf() },
           ],
         }
+        if (MT_EXTRA[mt]) sp.mt = mt
+        return sp
       }
       if (node.kind === 'split' && node.children) {
         var ch = false
@@ -5725,7 +5882,10 @@
         var acc = r && r.access
         if (acc && pr.id === ERP.openId) {
           ERP.acc = acc
-          if (ERP.lock && acc.canEdit) return exitLock('Artık bu çizimi düzenleyebilirsin')
+          if (ERP.lock && acc.canEdit) {
+            if (ERP.holder && ERP.holder.uid) gotHandoff(ERP.holder.uid)
+            return exitLock('Artık bu çizimi düzenleyebilirsin')
+          }
           if (!ERP.lock && acc.canEdit === false) {
             enterLock(acc)
             return toast('Düzenleme iznin bitti — çizim sahibine döndü')
@@ -6803,17 +6963,42 @@
         ERP.opening = ''
       })
   }
+  /* v13.119 (kullanıcı 09.12: "onay verdiğinde çizimden çıkmadan devir karşı tarafa geçmiyor; direkt geçsin, devreden otomatik
+     izleyici moduna düşsün"): canlı bilgi gecikmeli geldiği için devreden, devralan henüz "izliyor" görünürken "kimse çizmiyor"
+     sanıp yeniden çizici oluyordu; devralan da devredeni (önce açtığı için) çizici sanıp geri izlemeye düşüyordu. Devirden sonra
+     20 sn: devreden, devraldığı kişi kanaldaysa izlemede bekler; devralan, devredeni çizici saymaz. */
+  var HANDOFF_MS = 20000
+  function handPending() {
+    return !!(ERP.handedTo && Date.now() < ERP.handedTo.until)
+  }
+  function handedAway(to) {
+    ERP.gotFrom = null
+    ERP.handedTo = { uid: to, until: Date.now() + HANDOFF_MS }
+    clearTimeout(ERP.handT)
+    ERP.handT = setTimeout(function () {
+      if (ERP.lastPres) onPresence(ERP.lastPres)
+    }, HANDOFF_MS + 300)
+  }
+  function gotHandoff(from) {
+    ERP.handedTo = null
+    ERP.gotFrom = { uid: from, until: Date.now() + HANDOFF_MS }
+  }
   function onPresence(d) {
     if (!d || d.localId !== ERP.openId || ERP.lock) return
+    ERP.lastPres = d
     var eds = (d.others || []).filter(function (x) {
       return !x.ro
     })
     if (!ERP.ro) {
-      // aynı anda açıldıysa önce açan çizer
+      var gf = ERP.gotFrom && Date.now() < ERP.gotFrom.until ? ERP.gotFrom.uid : ''
+      // aynı anda açıldıysa önce açan çizer (az önce bana devredenin eski "çiziyor" bilgisi sayılmaz)
       var first = eds.filter(function (x) {
-        return x.at && x.at < (d.at || ERP.myAt || Date.now())
+        return x.uid !== gf && x.at && x.at < (d.at || ERP.myAt || Date.now())
       })[0]
       if (first) enterRO(first)
+    } else if (!eds.length && handPending() && (d.others || []).some(function (x) { return x.uid === ERP.handedTo.uid })) {
+      // devrettiğim kişi henüz çizici olarak görünmedi: izlemede bekle
+      lockBar()
     } else if (!eds.length && !ERP.waiting) {
       exitRO()
       loadLatest((ERP.holder ? ERP.holder.name : 'Diğer kişi') + ' çizimden çıktı — artık sen düzenleyebilirsin')
@@ -6931,6 +7116,7 @@
       aiClose()
       if (!ok) return erpCall('pcd:reply', { to: d.from, localId: d.localId, approved: false }).catch(function () {})
       saveNow(null, true).then(function () {
+        handedAway(d.from)
         enterRO({ uid: d.from, name: d.fromName })
         erpCall('pcd:reply', { to: d.from, localId: d.localId, approved: true }).catch(function () {})
         toast('Çizim kaydedildi ve ' + (d.fromName || '') + '\'ya devredildi')
@@ -7000,7 +7186,10 @@
         return q.reqId ? erpCall('pcd:editdecide', { id: q.reqId, ok: true }) : erpCall('pcd:grant', { localId: q.localId, to: q.from, hours: 24 })
       })
       .then(function () {
-        if (here) enterRO({ uid: q.from, name: q.fromName })
+        if (here) {
+          handedAway(q.from)
+          enterRO({ uid: q.from, name: q.fromName })
+        }
         reply(true)
         toast('24 saatlik düzenleme izni verildi: ' + (q.fromName || ''))
       })
@@ -7024,6 +7213,7 @@
     if (d.localId !== ERP.openId) return
     ERP.waiting = false
     clearTimeout(ERP.waitT)
+    if (d.approved) gotHandoff(d.from)
     if (d.approved && ERP.lock) {
       erpCall('pcd:access', { localId: ERP.openId })
         .then(function (acc) {
@@ -11020,6 +11210,30 @@
     var X = QD_HNG[lang] || QD_HNG.EN
     return [X[0], X[1].replace('{n}', n)]
   }
+  // v13.119 statik takviyeli orta kayıt teklifte yazar (Detaylı › Ürün ayrıntıları); fiyat zaten poz fiyatında
+  var QD_SMT = {
+    TR: ['Orta kayıt', 'Statik takviyeli orta kayıt, {n} adet'],
+    EN: ['Mullion', 'Mullion with static reinforcement, {n} pcs'],
+    DE: ['Pfosten', 'Pfosten mit statischer Verstärkung, {n} Stk.'],
+    NL: ['Middenstijl', 'Middenstijl met statische versterking, {n} st.'],
+    FR: ['Meneau', 'Meneau avec renfort statique, {n} pcs'],
+    IT: ['Montante', 'Montante con rinforzo statico, {n} pz'],
+    RU: ['Импост', 'Импост со статическим усилением, {n} шт.'],
+    AR: ['القائم الأوسط', 'قائم أوسط بتقوية إنشائية، {n} قطعة'],
+    ES: ['Montante', 'Montante con refuerzo estático, {n} uds.'],
+    PT: ['Montante', 'Montante com reforço estático, {n} unid.'],
+  }
+  function mtCount(geo) {
+    return ((geo && geo.mullions) || []).filter(function (m) {
+      return m && MT_EXTRA[m.mt]
+    }).length
+  }
+  function qdStatic(geo, lang) {
+    var k = mtCount(geo)
+    if (!k) return null
+    var X = QD_SMT[lang] || QD_SMT.EN
+    return [X[0], X[1].replace('{n}', k)]
+  }
   function hingeFeat(geo, p) {
     return hingeN(p, geo) ? '3D Ayarlı Kapı Menteşesi' : null
   }
@@ -11314,6 +11528,8 @@
       if (thr) rows.push(qdCell(n, thr[0], thr[1]))
       var hng = qdHinge(p, geo, lang)
       if (hng) rows.push(qdCell(n, hng[0], hng[1]))
+      var smt = qdStatic(geo, lang)
+      if (smt) rows.push(qdCell(n, smt[0], smt[1]))
       var perf = [
         [T.uw, qdU(E.uw != null ? E.uw : ub.uwRounded, us, lang)],
         [T.ug, g0.ug != null ? qdU(g0.ug, us, lang) : '–'],
@@ -12818,6 +13034,15 @@
     hingeFeat: hingeFeat,
     sashDoorHw: sashDoorHw,
     splitAt: splitAt,
+    mlPlan: mlPlan,
+    setMt: setMt,
+    markNew: markNew,
+    setHok: setHok,
+    mtProf: mtProf,
+    mtOk: mtOk,
+    mtSel: mtSel,
+    mtOpts: mtOpts,
+    mtCount: mtCount,
     shParts: shParts,
     shN: shN,
     shMid: shMid,
