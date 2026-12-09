@@ -11270,7 +11270,24 @@
   function hikedPrice(p) {
     return Math.round((+p || 0) * GLASS_HIKE * 100) / 100
   }
+  // INOVA aksesuar seti 1000 € sabit (kullanıcı 09.12: "inovanın aksesuar fiyatını 1000 olarak fixle herkeste euro bazında"):
+  // varsayılan + her kayıtlı katalog her yüklemede 1000 € (EUR taban; diğer kurlar bundan çevrilir). Eski 2000 €.
+  var INOVA_HW = 'REHAU_INOVA_PISTONLU',
+    INOVA_EUR = 1000
+  function inovaFix(cat, defs) {
+    try {
+      if (defs && defs.hardware && defs.hardware[INOVA_HW]) defs.hardware[INOVA_HW].price = INOVA_EUR
+      var h = cat && cat.hardware && cat.hardware[INOVA_HW]
+      if (!h || h.price === INOVA_EUR) return cat
+      var hw = Object.assign({}, cat.hardware)
+      hw[INOVA_HW] = Object.assign({}, h, { price: INOVA_EUR })
+      return Object.assign({}, cat, { hardware: hw })
+    } catch (e) {
+      return cat
+    }
+  }
   function glassHike(cat, defs) {
+    cat = inovaFix(cat, defs)
     try {
       if (defs && defs.glasses)
         Object.keys(defs.glasses).forEach(function (k) {
