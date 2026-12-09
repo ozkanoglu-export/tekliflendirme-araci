@@ -17292,9 +17292,22 @@ new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
     var r = function (v) { return Math.round(+v || 0) }
     var slideK = g.kind && g.kind !== 'casement' && g.kind !== 'alu' && g.kind !== 'cavity'
     if (slideK) {
-      ;(g.sashes || []).forEach(function (s) {
-        if (s && s.rect && (s.opening === 'slide' || s.opening === 'liftslide')) out.push({ w: r(s.rect.w), h: r(s.rect.h), k: 'slide' })
+      var ss = (g.sashes || []).filter(function (s) { return s && s.rect })
+      ;ss.forEach(function (s) {
+        if (s.opening === 'slide' || s.opening === 'liftslide') out.push({ w: r(s.rect.w), h: r(s.rect.h), k: 'slide' })
       })
+      // v13.124 (kullanıcı 09.12: "Perge'de iki kanat da sürgülü açıldığı için sineklik yükseltmesiyle iki kanadı kapatacak şekilde
+      //   ayarlıyoruz; aynı şekilde plise ve duble"): bütün kanatlar hareketliyse sineklik bütün kasayı kapatır — tek parça ya da
+      //   duble (iki yarım, ortada buluşur; HOK ile aynı seçim, 1500 mm üstü otomatik duble). Alan = bütün kasa.
+      var sp0 = g.flyscreenSpec || {}
+      if (out.length >= 2 && out.length === ss.length && sp0.outerW && sp0.outerH) {
+        var W = r(sp0.outerW), H = r(sp0.outerH)
+        if (mode === 'double' || (mode !== 'single' && W > FS_HOK_MIN)) {
+          var hw = Math.round(W / 2)
+          return [{ w: hw, h: H, k: 'slideAll2' }, { w: W - hw, h: H, k: 'slideAll2' }]
+        }
+        return [{ w: W, h: H, k: 'slideAll' }]
+      }
       return out
     }
     ;(g.leaves || []).forEach(function (l) {
@@ -17379,21 +17392,25 @@ new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
       var sp = geo.flyscreenSpec || {}
       var ps = sp.parts || []
       var all = ps.length === 1 && ps[0].k === 'all'
+      var slAll = ps.some(function (q) { return q.k === 'slideAll' || q.k === 'slideAll2' })
       var kids = [
         n.jsx('div', { className: 'text-[10.5px] text-sky-200', children: all
           ? 'Açılır kanat yok — sineklik bütün kasaya: ' + fsDim(sp) + ' mm · ' + fsArea(sp).toFixed(2) + ' m²'
-          : 'Yalnız hareketli kanat: ' + ps.length + ' adet · ' + fsDim(sp) + ' mm · ' + fsArea(sp).toFixed(2) + ' m²' }, 'a'),
+          : slAll
+            ? 'İki kanat da sürgülü — sineklik (yükseltmeli) iki kanadı da kapatır: ' + (ps.length > 1 ? 'duble ' : 'tek parça ') + fsDim(sp) + ' mm · ' + fsArea(sp).toFixed(2) + ' m²'
+            : 'Yalnız hareketli kanat: ' + ps.length + ' adet · ' + fsDim(sp) + ' mm · ' + fsArea(sp).toFixed(2) + ' m²' }, 'a'),
       ]
-      if (hasHok) {
-        var big = (geo.leaves || []).some(function (l) { return l && (l.fill === 'pair' || l.fill === 'doorPair') && l.rect && l.rect.w > FS_HOK_MIN })
+      if (hasHok || slAll) {
+        var big = slAll ? ps.length > 1 && !fs.hok : (geo.leaves || []).some(function (l) { return l && (l.fill === 'pair' || l.fill === 'doorPair') && l.rect && l.rect.w > FS_HOK_MIN })
+        if (slAll && !fs.hok) big = (sp.outerW || 0) > FS_HOK_MIN
         kids.push(n.jsxs('label', { className: 'flex items-center gap-2 text-[11px] text-sky-100', children: [
-          n.jsx('span', { className: 'whitespace-nowrap font-semibold', children: 'HOK sineklik' }),
+          n.jsx('span', { className: 'whitespace-nowrap font-semibold', children: slAll ? 'Sürme sineklik' : 'HOK sineklik' }),
           n.jsxs('select', { value: fs.hok || 'auto', className: 'h-7 flex-1 rounded-lg border border-ink-700 bg-ink-900 px-1 text-[11px] text-white',
             onChange: function (e) { var f = Object.assign({}, fs); if (e.target.value === 'auto') delete f.hok; else f.hok = e.target.value; set({ flyscreen: f }) },
             children: [
-              n.jsx('option', { value: 'auto', children: 'Otomatik (' + FS_HOK_MIN + ' mm üstü çift) — şu an ' + (big ? 'çift' : 'tek') }, 'a'),
+              n.jsx('option', { value: 'auto', children: 'Otomatik (' + FS_HOK_MIN + ' mm üstü ' + (slAll ? 'duble' : 'çift') + ') — şu an ' + (big ? (slAll ? 'duble' : 'çift') : 'tek') }, 'a'),
               n.jsx('option', { value: 'single', children: 'Tek parça' }, 's'),
-              n.jsx('option', { value: 'double', children: 'Çift — sağa ve sola kayan' }, 'd'),
+              n.jsx('option', { value: 'double', children: slAll ? 'Duble — iki parça, ortada buluşur' : 'Çift — sağa ve sola kayan' }, 'd'),
             ] }),
         ] }, 'h'))
       }
