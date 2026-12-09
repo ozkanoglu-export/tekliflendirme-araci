@@ -5985,6 +5985,29 @@
       }, ms || 20000)
     })
   }
+  function erpOpen(lid) {
+    ERP.openReq = true
+    // ERP → Teklifler → Düzenle: o projeyi çizimde aç (açık proje önce kaydedilir)
+    saveNow()
+    erpCall('pcd:load', { localId: lid })
+      .then(function (pj) {
+        if (!pj) return toast('Proje ERP\'de bulunamadı')
+        ensurePJ().then(function () {
+          ERP.conflict = null
+          hideConflict()
+          ERP.adoptAt = Date.now()
+          ERP.adoptOnce = 1
+          PJ.load(pj)
+          setTimeout(function () {
+            clickNav(/^Çizim/)
+          }, 200)
+          toast('Teklif açıldı — düzenlemeye devam edebilirsin')
+        })
+      })
+      .catch(function (e) {
+        toast('Açılamadı: ' + e.message)
+      })
+  }
   window.addEventListener('message', function (ev) {
     if (ev.origin !== ERP_ORIGIN() || ev.source !== window.parent) return
     var d = ev.data || {}
@@ -6009,28 +6032,28 @@
     if (d.type === 'oie:presence') return onPresence(d)
     if (d.type === 'oie:takeover-req') return onTakeoverReq(d)
     if (d.type === 'oie:takeover-rep') return onTakeoverRep(d)
-    if (d.type === 'oie:open' && d.localId) {
+    // F5 sonrası (kullanıcı 09.12: "vinessocad de f5 yaptığım zaman beni erp ana sayfadan başlatıyor"): ERP Vinesso'yu yeniden
+    // açar ve son açık projeyi söyler. Yüklü proje zaten oysa yeniden yüklenmez (yerel son hâl kaybolmasın), yalnız çizime geçilir.
+    if (d.type === 'oie:resume' && d.localId) {
       ERP.openReq = true
-      // ERP → Teklifler → Düzenle: o projeyi çizimde aç (açık proje önce kaydedilir)
-      saveNow()
-      erpCall('pcd:load', { localId: d.localId })
-        .then(function (pj) {
-          if (!pj) return toast('Proje ERP\'de bulunamadı')
-          ensurePJ().then(function () {
-            ERP.conflict = null
-            hideConflict()
-            ERP.adoptAt = Date.now()
-            ERP.adoptOnce = 1
-            PJ.load(pj)
-            setTimeout(function () {
-              clickNav(/^Çizim/)
-            }, 200)
-            toast('Teklif açıldı — düzenlemeye devam edebilirsin')
-          })
-        })
-        .catch(function (e) {
-          toast('Açılamadı: ' + e.message)
-        })
+      var rt0 = Date.now()
+      ;(function rgo() {
+        var cur = null
+        try {
+          cur = APP && APP.getProject()
+        } catch (e) {}
+        if (!cur && Date.now() - rt0 < 6000) return setTimeout(rgo, 200)
+        if (cur && cur.id === d.localId) {
+          clickNav(/^Çizim/)
+          toast('Kaldığın yerden devam')
+          return
+        }
+        erpOpen(d.localId)
+      })()
+      return
+    }
+    if (d.type === 'oie:open' && d.localId) {
+      erpOpen(d.localId)
       return
     }
     if (d.reqId && ERP.pending[d.reqId]) {
