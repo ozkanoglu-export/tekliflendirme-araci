@@ -5776,6 +5776,10 @@
   }
   // Teklif / kartlar: seri varsayılan markası + kanatlara atılan aksesuarın gerçek markası
   var HW_LBL = { roto: 'ROTO (İthal)', yerli: 'ACCADO (Yerli)' }
+  // Teklifte "İthal / Yerli" yazmaz (kullanıcı 09.12: "yabancı adam için bunu görmemesi daha iyi"): yalnız teklif yazısı; katalog / Maliyet aynı
+  function hwClean(s) {
+    return String(s == null ? '' : s).replace(/^\s*(Yerli|İthal)\s+/i, '').replace(/\s*\((İthal|Yerli)\)/gi, '').trim()
+  }
   function hwFam(def) {
     var d = String(def || '').toUpperCase()
     return /ROTO/.test(d) && !/ACCADO/.test(d) ? 'roto' : /ACCADO/.test(d) && !/ROTO/.test(d) ? 'yerli' : null
@@ -5789,9 +5793,9 @@
         if (seen.indexOf(c) < 0) seen.push(c)
         if (c !== fam) other = true
       })
-      if (!other) return def
-      return seen.map(function (c) { return HW_LBL[c] }).join(' + ')
-    } catch (e) { return def }
+      if (!other) return hwClean(def)
+      return seen.map(function (c) { return hwClean(HW_LBL[c]) }).join(' + ')
+    } catch (e) { return hwClean(def) }
   }
   // Teklif "Aksesuar / Donanım" satırı: kanatlara atılan aksesuarların adı (kullanıcı 09.12: "aksesuarı değiştirdiğimde teklife de
   // işlensin" — satır yalnız marka + kanat yapısını yazıyordu, seçilen aksesuar görünmüyordu). Yalnız yazı; fiyat değişmez.
@@ -5802,7 +5806,7 @@
         var k = l && l.hardwareKey
         if (!k || k === 'KAPI_3KANCA_KILIT') return // panel kapı kilidi satırda zaten ayrıca yazıyor
         var h = cat && cat.hardware ? cat.hardware[k] : null
-        var nm = h && h.name ? String(h.name).trim().replace(/^(Yerli|İthal)\s+/, '') : '' // marka satırın başında zaten yazıyor
+        var nm = h && h.name ? hwClean(h.name) : '' // marka satırın başında zaten yazıyor
         if (nm && seen.indexOf(nm) < 0) seen.push(nm)
       })
       return seen.length ? ' · ' + seen.join(' + ') : ''
@@ -12243,7 +12247,7 @@
       .map(function (x) {
         var u = String(x.unit || '')
         var q = /^adet$/i.test(u) ? String(Math.round(+x.quantity || 0)) : /^mt$/i.test(u) ? qdM(+x.quantity || 0, us, lang) : /m²/.test(u) ? qdA(+x.quantity || 0, us, lang) : qdN(+x.quantity || 0, 2, lang) + ' ' + u
-        return [String(x.label || '').replace(Q_NAME_PRICE, ''), q]
+        return [x.group === 'hardware' ? hwClean(String(x.label || '').replace(Q_NAME_PRICE, '')) : String(x.label || '').replace(Q_NAME_PRICE, ''), q]
       })
   }
   function qdCell(n, k, v, cls) {
