@@ -5796,6 +5796,7 @@
           if (V.mu && has('muntin')) {
             var m0 = typeof x.muntin === 'object' && x.muntin ? x.muntin : {}
             y.muntin = V.mu === 'on' ? Object.assign({}, m0, MU, { enabled: true }) : Object.assign({}, m0, { enabled: false })
+            if (x.muntinPanes) y.muntinPanes = undefined
           }
           if (V.fx && has('frameExt')) y.frameExt = V.fx === 'on' ? Object.assign({}, x.frameExt || {}, FX, { enabled: true }) : Object.assign({}, x.frameExt || {}, { enabled: false })
           if (V.hw && has('techSpecs')) {
@@ -11232,6 +11233,109 @@
     } catch (e) {}
     return g
   }
+  // ---- Karolaj cam cam (kullanıcı 09.12: "karolaj atarken her cama ayrı ayrı atabilelim") ----
+  // Pozun karolajı (pos.muntin: açık/kapalı, dikey × yatay, kalınlık, renk) bütün camlara gider; pos.muntinPanes[camKey]
+  // = { enabled, cols, rows } o camı ayrı ayarlar (kalınlık / renk pozdan). camKey = bölme (leaf) id + o bölmedeki sıra
+  // (çift kanatta 1, 2). Geometrideki her cama p.pk + p.mu (geçerli karolaj) yazılır; çizim, 3D, fiyat (metre) ve cam
+  // listesi bunu okur. muntinPanes yoksa her şey eskisiyle birebir aynı.
+  function muAttach(pos, g) {
+    try {
+      if (!g || !g.panes) return g
+      var base = (pos && pos.muntin) || {}, ov = (pos && pos.muntinPanes) || {}, cnt = {}
+      var bc = Math.max(0, +base.cols || 0), br = Math.max(0, +base.rows || 0)
+      g.panes.forEach(function (p) {
+        var lid = p.leafId || 'u'
+        cnt[lid] = (cnt[lid] || 0) + 1
+        p.pk = lid + '.' + cnt[lid]
+        var o = ov[p.pk]
+        p.mu = o && typeof o === 'object'
+          ? { enabled: !!o.enabled, cols: Math.max(0, Math.min(6, o.cols != null ? +o.cols || 0 : bc)), rows: Math.max(0, Math.min(6, o.rows != null ? +o.rows || 0 : br)), own: 1 }
+          : { enabled: !!base.enabled, cols: bc, rows: br }
+      })
+    } catch (e) {}
+    return g
+  }
+  function muHas(pos) { return !!(pos && pos.muntinPanes && Object.keys(pos.muntinPanes).length) }
+  function muGlass(g, p, cat) { return !(p.panelModel || (cat && cat.glasses && cat.glasses[p.glassKey] && cat.glasses[p.glassKey].panel)) }
+  function muWhere(g, p) {
+    var W = +g.W || 1, H = +g.H || 1, cx = (p.rect.x + p.rect.w / 2) / W, cy = (p.rect.y + p.rect.h / 2) / H
+    var hx = cx < 0.36 ? 'sol' : cx > 0.64 ? 'sağ' : 'orta', vy = cy < 0.36 ? 'üst' : cy > 0.64 ? 'alt' : ''
+    return (hx === 'orta' && !vy) ? 'orta' : [hx === 'orta' && vy ? '' : hx, vy].filter(Boolean).join(' ')
+  }
+  function muList(g, cat) {
+    var n = 0
+    return (g && g.panes || []).filter(function (p) { return p.rect && muGlass(g, p, cat) })
+      .slice().sort(function (a, b) {
+        if (a.rect.y + a.rect.h <= b.rect.y + 2) return -1
+        if (b.rect.y + b.rect.h <= a.rect.y + 2) return 1
+        return a.rect.x - b.rect.x })
+      .map(function (p) { n++; return { p: p, n: n } })
+  }
+  // fiyat satırı: cam cam ayar varsa etiket; yoksa null (eski etiket)
+  function muLabel(pos, g) {
+    if (!muHas(pos)) return null
+    var m = {}, k = []
+    muList(g).forEach(function (x) { if (x.p.mu && x.p.mu.enabled && (x.p.mu.cols || x.p.mu.rows)) { var t = x.p.mu.cols + 'D × ' + x.p.mu.rows + 'Y'; if (!m[t]) { m[t] = 0; k.push(t) } m[t]++ } })
+    return 'Cam İçi Karolaj (' + k.map(function (t) { return m[t] + ' cam ' + t }).join(', ') + ' · ' + ((pos.muntin && pos.muntin.widthMm) || 26) + 'mm)'
+  }
+  // teklif / üretim yazısı
+  function muText(pos, g) {
+    var mu = (pos && pos.muntin) || {}
+    if (!muHas(pos)) return null
+    var parts = []
+    muList(g).forEach(function (x) { if (x.p.mu && x.p.mu.enabled && (x.p.mu.cols || x.p.mu.rows)) parts.push('Cam ' + x.n + ': ' + x.p.mu.cols + 'D×' + x.p.mu.rows + 'Y') })
+    var cn = ''
+    try { cn = OZKV.colorName ? OZKV.colorName(mu.color) || '' : '' } catch (e) {}
+    return parts.length ? ' · Karolaj (' + parts.join(', ') + ', ' + (mu.widthMm || 26) + 'mm' + cn + ')' : ''
+  }
+  // cam siparişi notu (cam başına)
+  function muNote(pos, p, cat, old) {
+    if (!muHas(pos) || !p || !p.mu) return old
+    if (!p.mu.enabled || !(p.mu.cols || p.mu.rows)) return ''
+    var mu = pos.muntin || {}, c = cat && cat.colors && cat.colors[mu.color]
+    return 'Karolaj ' + p.mu.cols + '×' + p.mu.rows + ' (' + (mu.widthMm || 26) + 'mm ' + ((c && c.name) || mu.color || '') + ')'
+  }
+  // panel: cam cam karolaj listesi
+  function muUi(n, pos, geo, set) {
+    try {
+      var L = muList(geo)
+      if (!L.length) return null
+      var base = (pos && pos.muntin) || {}, ov = Object.assign({}, (pos && pos.muntinPanes) || {})
+      var put = function (k, v) {
+        var o = Object.assign({}, ov)
+        if (v == null) delete o[k]; else o[k] = v
+        set({ muntinPanes: Object.keys(o).length ? o : undefined })
+      }
+      var cls = 'h-7 rounded border border-ink-700 bg-ink-950 px-1 text-[11px] text-white'
+      var rows = L.map(function (x) {
+        var p = x.p, o = ov[p.pk], mode = !o ? 'same' : o.enabled ? 'on' : 'off'
+        var c = o && o.cols != null ? o.cols : (+base.cols || 1), r = o && o.rows != null ? o.rows : (+base.rows || 1)
+        var num = function (key, val) {
+          return n.jsx('input', { type: 'number', min: 0, max: 6, value: val, title: key === 'cols' ? 'Dikey çubuk' : 'Yatay çubuk', 'aria-label': key === 'cols' ? 'Dikey çubuk' : 'Yatay çubuk', className: cls + ' w-11 text-center font-mono',
+            onChange: function (e) { var v = Math.max(0, Math.min(6, parseInt(e.target.value, 10) || 0)); var z = { enabled: true, cols: c, rows: r }; z[key] = v; put(p.pk, z) } })
+        }
+        return n.jsxs('div', { className: 'flex flex-wrap items-center gap-1.5 border-t border-ink-800/70 pt-1.5', 'data-ozk-mu': p.pk, children: [
+          n.jsxs('span', { className: 'min-w-[96px] text-[11px] text-ink-200', children: [n.jsx('b', { children: 'Cam ' + x.n }), ' ', n.jsx('span', { className: 'text-ink-400', children: (muWhere(geo, p) ? muWhere(geo, p) + ' · ' : '') + Math.round(p.w) + '×' + Math.round(p.h) })] }),
+          n.jsxs('select', { value: mode, className: cls, 'aria-label': 'Cam ' + x.n + ' karolaj',
+            onChange: function (e) { var v = e.target.value; put(p.pk, v === 'same' ? null : v === 'off' ? { enabled: false } : { enabled: true, cols: c, rows: r }) },
+            children: [n.jsx('option', { value: 'same', children: base.enabled ? 'Pozla aynı (' + (+base.cols || 0) + 'D×' + (+base.rows || 0) + 'Y)' : 'Pozla aynı (yok)' }), n.jsx('option', { value: 'on', children: 'Bu camda karolaj' }), n.jsx('option', { value: 'off', children: 'Bu camda yok' })] }),
+          mode === 'on' ? n.jsxs('span', { className: 'flex items-center gap-1 text-[10px] text-ink-400', children: [num('cols', c), 'D ×', num('rows', r), 'Y'] }) : null,
+        ] }, p.pk)
+      })
+      var head = n.jsxs('div', { className: 'flex items-center justify-between pt-1', children: [
+        n.jsx('span', { className: 'text-[11px] font-bold text-ink-300', children: 'Cam cam karolaj' }),
+        Object.keys(ov).length ? n.jsx('button', { type: 'button', className: 'rounded bg-ink-800 px-2 py-0.5 text-[10px] text-ink-200 hover:bg-ink-700', onClick: function () { set({ muntinPanes: undefined }) }, children: 'Hepsi pozla aynı' }) : null,
+      ] }, 'h')
+      var kids = [head].concat(rows)
+      if (!base.enabled && Object.keys(ov).some(function (k) { return ov[k] && ov[k].enabled })) {
+        kids.push(n.jsxs('label', { className: 'flex items-center gap-1.5 pt-1 text-[10.5px] text-ink-400', children: ['Kalınlık',
+          n.jsxs('select', { value: base.widthMm || 26, className: cls, onChange: function (e) { set({ muntin: Object.assign({}, base, { widthMm: parseInt(e.target.value, 10) || 26 }) }) },
+            children: [n.jsx('option', { value: 18, children: '18 mm' }), n.jsx('option', { value: 26, children: '26 mm' }), n.jsx('option', { value: 45, children: '45 mm' })] })] }, 'w'))
+      }
+      kids.push(n.jsx('div', { className: 'text-[10px] text-ink-500', children: 'Cam numaraları çizimde soldan sağa, üstten alta. Kalınlık ve renk pozun karolaj ayarından.' }, 'i'))
+      return n.jsx('div', { className: 'space-y-1 border-t border-ink-800 pt-2', 'data-ozk-mu-list': '1', children: kids })
+    } catch (e) { return null }
+  }
   function fsGroup(sp, key) {
     var m = [], ix = {}
     ;(sp.parts || []).forEach(function (q) {
@@ -13431,6 +13535,11 @@
     GLASS_HIKE: GLASS_HIKE,
     warrantyAttrs: warrantyAttrs,
     fsAttach: fsAttach,
+    muAttach: muAttach,
+    muLabel: muLabel,
+    muText: muText,
+    muNote: muNote,
+    muUi: muUi,
     fsRects: fsRects,
     fsRowParts: fsRowParts,
     fsDim: fsDim,

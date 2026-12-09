@@ -533,6 +533,33 @@ sub(rf'({E(mgl.group(7))})\.receiveShadow=!!({E(mgl.group(2))})\?\.panelModel,({
     rf'\1.receiveShadow=!!\2?.panelModel,\3.add(\1),{OZ}&&OZKV.glassLayers(\1,{mgl.group(4)},\2),', '3D: kanat camı katmanları')
 sub(rf'const ({ID})=new ({ID})\(new ({ID})\(({ID}),({ID}),({ID})\),({ID})\);if\(\1\.position\.set\(([^;]*?)\),({ID})\.add\(\1\),({ID})\.muntin\?\.enabled&&!({ID})\?\.panel&&!({ID})\.panelModel',
     lambda m: m.group(0).replace(f'{m.group(9)}.add({m.group(1)}),', f'{m.group(9)}.add({m.group(1)}),{OZ}&&OZKV.glassLayers({m.group(1)},{m.group(11)},{m.group(12)}),', 1), '3D: sabit cam katmanları')
+# Karolaj cam cam (kullanıcı 09.12: "karolaj atarken her cama ayrı ayrı atabilelim"): pos.muntinPanes[camKey] kayıtta korunur;
+# geometride her cama p.pk + p.mu (OZKV.muAttach); 2D / 3D çizim, fiyat (metre), cam siparişi notu ve teklif yazısı cam başına.
+# muntinPanes yoksa hepsi eskisiyle birebir aynı (fiyat AYNI).
+sub(E('color:i.muntin?.color||r},note:'), 'color:i.muntin?.color||r},...(i.muntinPanes&&typeof i.muntinPanes=="object"&&Object.keys(i.muntinPanes).length?{muntinPanes:i.muntinPanes}:{}),note:', 'karolaj: cam cam ayar kayıtta korunur')
+sub(E('function lo(i,e){const __g=lo0(i,e);return window.OZKV&&OZKV.fsAttach?OZKV.fsAttach(i,__g):__g}'),
+    'function lo(i,e){let __g=lo0(i,e);if(window.OZKV&&OZKV.muAttach)__g=OZKV.muAttach(i,__g);return window.OZKV&&OZKV.fsAttach?OZKV.fsAttach(i,__g):__g}', 'karolaj: geometride cam başına')
+sub(E('if(i.muntin?.enabled&&q.GRID_MUNTIN){const fe=Math.max(0,i.muntin.cols||0),Re=Math.max(0,i.muntin.rows||0),tt=l.panes.reduce((Te,Ae)=>Ae.panelModel||e.glasses[Ae.glassKey]?.panel?Te:Te+(fe*(Ae.h/1e3)+Re*(Ae.w/1e3)),0);'),
+    'if((i.muntin?.enabled||l.panes.some(__p=>__p.mu&&__p.mu.enabled))&&q.GRID_MUNTIN){const fe=Math.max(0,i.muntin.cols||0),Re=Math.max(0,i.muntin.rows||0),tt=l.panes.reduce((Te,Ae)=>Ae.panelModel||e.glasses[Ae.glassKey]?.panel?Te:Te+(Ae.mu?(Ae.mu.enabled?Ae.mu.cols*(Ae.h/1e3)+Ae.mu.rows*(Ae.w/1e3):0):fe*(Ae.h/1e3)+Re*(Ae.w/1e3)),0);',
+    'karolaj fiyatı: cam başına')
+sub(E('label:`Cam İçi Karolaj (${fe}D × ${Re}Y · ${i.muntin.widthMm}mm)`'), 'label:(window.OZKV&&OZKV.muLabel?OZKV.muLabel(i,l):null)||`Cam İçi Karolaj (${fe}D × ${Re}Y · ${i.muntin.widthMm}mm)`', 'karolaj fiyat etiketi')
+sub(E('Vt=Me.muntin?.enabled?Math.max(0,Me.muntin.cols):0,qt=Me.muntin?.enabled?Math.max(0,Me.muntin.rows):0,'),
+    'Vt=(ge.mu?ge.mu.enabled:Me.muntin?.enabled)?Math.max(0,ge.mu?ge.mu.cols:Me.muntin.cols):0,qt=(ge.mu?ge.mu.enabled:Me.muntin?.enabled)?Math.max(0,ge.mu?ge.mu.rows:Me.muntin.rows):0,', '2D: karolaj cam başına')
+sub(E('Me.muntin?.enabled&&!Pt?.panel&&n.jsxs("g",{stroke:dt.fill'), '(ge.mu?ge.mu.enabled:Me.muntin?.enabled)&&!Pt?.panel&&n.jsxs("g",{stroke:dt.fill', '2D: karolaj cam başına (çiz)')
+for _a, _end, _pv in (('K.muntin?.enabled&&!Le?.panel&&!ce.panelModel){const wt=', '}});if(Z.sashes.forEach', 'ce'),
+                      ('K.muntin?.enabled&&!Tt?.panel&&!cn?.panelModel){const An=', '}const Vt=ce.handleSide', 'cn')):
+    _i = js.find(_a); _j = js.find(_end, _i)
+    assert _i > 0 and _j > _i and js.count(_a) == 1, _a
+    _blk = js[_i:_j]
+    _new = _blk.replace(_a, f'({_pv}.mu?{_pv}.mu.enabled:K.muntin?.enabled)&&' + _a.split('&&', 1)[1].replace('{const ', '{const __m=' + _pv + '.mu?{...K.muntin,...' + _pv + '.mu}:K.muntin,', 1), 1)
+    _new = _new.replace('K.muntin.cols', '__m.cols').replace('K.muntin.rows', '__m.rows').replace('K.muntin.widthMm', '__m.widthMm')
+    sub(E(_blk), _new, '3D: karolaj cam başına (' + _pv + ')')
+sub(E('muntinNote:w,'), 'muntinNote:window.OZKV&&OZKV.muNote?OZKV.muNote(T,L,e,w):w,', 'cam siparişi: karolaj notu cam başına')
+sub(E('_.muntin.enabled&&` · Karolaj (${_.muntin.cols}D×${_.muntin.rows}Y, ${_.muntin.widthMm}mm${window.OZKV&&OZKV.colorName?OZKV.colorName(_.muntin.color):""})`]})'),
+    '((window.OZKV&&OZKV.muText?OZKV.muText(_,A):null)??(_.muntin.enabled&&` · Karolaj (${_.muntin.cols}D×${_.muntin.rows}Y, ${_.muntin.widthMm}mm${window.OZKV&&OZKV.colorName?OZKV.colorName(_.muntin.color):""})`))]})', 'teklif: karolaj cam başına')
+sub(E('n.jsx("option",{value:45,children:"45 mm"})]})]})]})]})]}),Ee==="colors"'),
+    'n.jsx("option",{value:45,children:"45 mm"})]})]})]}),window.OZKV&&OZKV.muUi?OZKV.muUi(n,ke,qe,It):null]})]}),Ee==="colors"', 'panel: cam cam karolaj')
+
 mg = find1(rf'({ID})=({ID})\.colors\[({ID})\.color\]\?\?\2\.colors\.WHITE,({ID})=\2\.colors\[\3\.colorOutside\|\|\3\.color\]\?\?\1,({ID})=new ({ID})\((\{{color:8246268,transparent:!0,opacity:\.34,roughness:\.08,metalness:\.1,reflectivity:\.9,side:{ID}\}})\)', '3D cam malzemesi')
 cat3, pos3, glassObj = mg.group(2), mg.group(3), mg.group(7)
 sub(E(f'{mg.group(5)}=new {mg.group(6)}({glassObj})'),
