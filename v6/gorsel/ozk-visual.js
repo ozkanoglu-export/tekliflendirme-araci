@@ -11302,13 +11302,14 @@
     ;(g.leaves || []).forEach(function (l) {
       if (!l || !l.rect) return
       var w = r(l.rect.w), h = r(l.rect.h), x = r(l.rect.x), y = r(l.rect.y)
-      if (l.fill === 'sash' || l.fill === 'door') out.push({ w: w, h: h, k: 'sash', x: x, y: y })
+      var dr = l.fill === 'door' || l.fill === 'doorPair' ? 1 : 0
+      if (l.fill === 'sash' || l.fill === 'door') out.push({ w: w, h: h, k: 'sash', x: x, y: y, d: dr })
       else if (l.fill === 'pair' || l.fill === 'doorPair') {
         var dbl = mode === 'double' || (mode !== 'single' && w > FS_HOK_MIN)
         if (dbl) {
           var a = Math.round(w / 2)
-          out.push({ w: a, h: h, k: 'hok2', x: x, y: y }, { w: w - a, h: h, k: 'hok2', x: x + a, y: y })
-        } else out.push({ w: w, h: h, k: 'hok', x: x, y: y })
+          out.push({ w: a, h: h, k: 'hok2', x: x, y: y, d: dr }, { w: w - a, h: h, k: 'hok2', x: x + a, y: y, d: dr })
+        } else out.push({ w: w, h: h, k: 'hok', x: x, y: y, d: dr })
       }
     })
     return out
@@ -11320,12 +11321,36 @@
       var sp = g && g.flyscreenSpec, W = +g.W || 0, H = +g.H || 0
       var ps = (sp && sp.parts) || []
       if (!ps.length || ps.some(function (q) { return q.k === 'all' || q.x == null || q.y == null })) return [{ x: 0, y: 0, w: W, h: H }]
-      return ps.map(function (q) {
+      var R = ps.map(function (q) {
         if (q.k === 'slideAll') return { x: 0, y: 0, w: W, h: H }
-        if (q.k === 'slideAll2') { var a = Math.round(W / 2); return q.x ? { x: a, y: 0, w: W - a, h: H } : { x: 0, y: 0, w: a, h: H } }
-        return { x: q.x, y: q.y, w: q.w, h: q.h }
+        if (q.k === 'slideAll2') { var a = Math.round(W / 2); return q.x ? { x: a, y: 0, w: W - a, h: H, k2: 1 } : { x: 0, y: 0, w: a, h: H, k2: 1 } }
+        return { x: q.x, y: q.y, w: q.w, h: q.h, k2: q.k === 'hok2' ? 1 : 0 }
       })
+      // v13.130 duble sineklik (kullanıcı 09.12: "ortada dikmesi olmayan tek parça bir sineklik ve fotoselli kapı gibi açılan iki
+      //   kanatlı sürmeli plise"): yan yana iki yarım = tek çerçeve; sol yarım sola, sağ yarım (aynalı) sağa toplanır, ortada buluşur.
+      R.forEach(function (r) {
+        if (!r.k2 || r.mir) return
+        var m = R.filter(function (o) { return o !== r && o.k2 && !o.dbl && Math.abs(o.y - r.y) < 2 && Math.abs(o.h - r.h) < 2 && Math.abs(o.x - (r.x + r.w)) < 2 })[0]
+        if (m) { r.dbl = 1; r.fw = r.w + m.w; m.dbl = 1; m.mir = 1 }
+      })
+      return R
     } catch (e) { return [{ x: 0, y: 0, w: +g.W || 0, h: +g.H || 0 }] }
+  }
+  // v13.130 sineklik fiyatı adet (kullanıcı 09.12: "m2 olarak değil adet olarak … pencerelerde kanat başına 40 euro, kapılarda 50,
+  //   sürmelerde 60; duble olduğunda da yine çarpı iki"): her parça bir adet; tür pencere / kapı / sürme. Fiyat €, katalog kuralıyla
+  //   (Maliyet'te kalem kalem düzenlenebilir, anahtar extra|FLYSCREEN_x|win/door/slide).
+  var FS_PC = { win: [40, 'pencere kanadı'], door: [50, 'kapı kanadı'], slide: [60, 'sürme kanat'] }
+  function fsPcs(sp) {
+    var ps = (sp && sp.parts && sp.parts.length) ? sp.parts : [{ w: sp && sp.outerW, h: sp && sp.outerH, k: 'all' }]
+    var by = {}, out = []
+    ps.forEach(function (q) {
+      var t = /^slide/.test(q.k) ? 'slide' : q.d ? 'door' : 'win'
+      if (!by[t]) { by[t] = { k: t, n: 0, p: FS_PC[t][0], t: FS_PC[t][1], parts: [] }; out.push(by[t]) }
+      by[t].n++
+      by[t].parts.push(q)
+    })
+    out.forEach(function (r) { r.dim = fsGroup({ parts: r.parts }, function (q) { return q.w + ' × ' + q.h }) })
+    return out
   }
   // sineklik sipariş listesi: aynı ölçüdeki parçalar tek satır (adet × poz adedi)
   function fsRowParts(sp) {
@@ -11342,7 +11367,7 @@
       var ps = fsPieces(pos, g)
       var face = sp.frameFaceMm || 40
       if (!ps.length) ps = [{ w: sp.outerW, h: sp.outerH, k: 'all' }]
-      sp.parts = ps.map(function (q) { return { w: q.w, h: q.h, k: q.k, x: q.x, y: q.y, mw: Math.max(0, q.w - 2 * face), mh: Math.max(0, q.h - 2 * face) } })
+      sp.parts = ps.map(function (q) { return { w: q.w, h: q.h, k: q.k, x: q.x, y: q.y, d: q.d || 0, mw: Math.max(0, q.w - 2 * face), mh: Math.max(0, q.h - 2 * face) } })
       sp.areaM2 = Math.round(sp.parts.reduce(function (a, q) { return a + q.w * q.h }, 0) / 1e4) / 100
       sp.hokDouble = ps.some(function (q) { return q.k === 'hok2' })
     } catch (e) {}
@@ -11509,10 +11534,11 @@
       var slAll = ps.some(function (q) { return q.k === 'slideAll' || q.k === 'slideAll2' })
       var kids = [
         n.jsx('div', { className: 'text-[10.5px] text-sky-200', children: all
-          ? 'Açılır kanat yok — sineklik bütün kasaya: ' + fsDim(sp) + ' mm · ' + fsArea(sp).toFixed(2) + ' m²'
+          ? 'Açılır kanat yok — sineklik bütün kasaya: ' + fsDim(sp) + ' mm'
           : slAll
-            ? 'İki kanat da sürgülü — sineklik (yükseltmeli) iki kanadı da kapatır: ' + (ps.length > 1 ? 'duble ' : 'tek parça ') + fsDim(sp) + ' mm · ' + fsArea(sp).toFixed(2) + ' m²'
-            : 'Yalnız hareketli kanat: ' + ps.length + ' adet · ' + fsDim(sp) + ' mm · ' + fsArea(sp).toFixed(2) + ' m²' }, 'a'),
+            ? 'İki kanat da sürgülü — sineklik (yükseltmeli) iki kanadı da kapatır: ' + (ps.length > 1 ? 'duble (ortadan açılır) ' : 'tek parça ') + fsDim(sp) + ' mm'
+            : 'Yalnız hareketli kanat: ' + ps.length + ' adet · ' + fsDim(sp) + ' mm' }, 'a'),
+        n.jsx('div', { className: 'text-[10.5px] font-semibold text-sky-100', children: 'Fiyat: ' + fsPcs(sp).map(function (r) { return r.n + ' × ' + r.p + ' € (' + r.t + ')' }).join(' + ') }, 'p'),
       ]
       if (hasHok || slAll) {
         var big = slAll ? ps.length > 1 && !fs.hok : (geo.leaves || []).some(function (l) { return l && (l.fill === 'pair' || l.fill === 'doorPair') && l.rect && l.rect.w > FS_HOK_MIN })
@@ -11524,7 +11550,7 @@
             children: [
               n.jsx('option', { value: 'auto', children: 'Otomatik (' + FS_HOK_MIN + ' mm üstü ' + (slAll ? 'duble' : 'çift') + ') — şu an ' + (big ? (slAll ? 'duble' : 'çift') : 'tek') }, 'a'),
               n.jsx('option', { value: 'single', children: 'Tek parça' }, 's'),
-              n.jsx('option', { value: 'double', children: slAll ? 'Duble — iki parça, ortada buluşur' : 'Çift — sağa ve sola kayan' }, 'd'),
+              n.jsx('option', { value: 'double', children: 'Duble — ortadan açılır, iki yana toplanır' }, 'd'),
             ] }),
         ] }, 'h'))
       }
@@ -13658,6 +13684,7 @@
     muNote: muNote,
     muUi: muUi,
     fsRects: fsRects,
+    fsPcs: fsPcs,
     fsRowParts: fsRowParts,
     fsDim: fsDim,
     fsMesh: fsMesh,

@@ -189,9 +189,11 @@ sub(r'return n\.jsxs\("div",\{className:"print-avoid-break overflow-hidden round
 # Parçalar programın geometrisinden OZKV.fsAttach ile flyscreenSpec.parts / areaM2'ye yazılır; fiyat = areaM2 × €/m².
 # Kesim listesi + üretim CSV'si + teklif notu + panel parça parça. Çizim (2D / 3D) aşağıda parça parça.
 sub(E('function lo(i,e){'), 'function lo(i,e){const __g=lo0(i,e);return window.OZKV&&OZKV.fsAttach?OZKV.fsAttach(i,__g):__g}function lo0(i,e){', 'sineklik: geometriye parçalar')
-sub(E('label:`${Re.name} (${l.flyscreenSpec.outerW}×${l.flyscreenSpec.outerH} mm)`,code:fe,quantity:l.flyscreenSpec.perimeterM,unit:"Mt",unitPrice:Ae,total:l.flyscreenSpec.perimeterM*Ae'),
-    'label:`${Re.name} (${window.OZKV&&OZKV.fsDim?OZKV.fsDim(l.flyscreenSpec):l.flyscreenSpec.outerW+"×"+l.flyscreenSpec.outerH} mm)`,code:fe,quantity:(window.OZKV&&OZKV.fsArea?OZKV.fsArea(l.flyscreenSpec):Math.round(l.flyscreenSpec.outerW*l.flyscreenSpec.outerH/1e4)/100),unit:"m²",unitPrice:Ae,total:(window.OZKV&&OZKV.fsArea?OZKV.fsArea(l.flyscreenSpec):Math.round(l.flyscreenSpec.outerW*l.flyscreenSpec.outerH/1e4)/100)*Ae',
-    'sineklik: m² fiyat (yalnız hareketli kanat)')
+# v13.130 (kullanıcı 09.12): sineklik fiyatı ADET — pencere kanadı 40 €, kapı kanadı 50 €, sürme kanat 60 €; duble = 2 adet.
+# Türe göre ayrı satır (anahtar extra|FLYSCREEN_x|win/door/slide, Maliyet'te düzenlenebilir).
+sub(E('Y.push({group:"extra",subGroup:"Sineklik",priceKey:tt,baseUnitPrice:Te,label:`${Re.name} (${l.flyscreenSpec.outerW}×${l.flyscreenSpec.outerH} mm)`,code:fe,quantity:l.flyscreenSpec.perimeterM,unit:"Mt",unitPrice:Ae,total:l.flyscreenSpec.perimeterM*Ae})'),
+    'for(const __r of (window.OZKV&&OZKV.fsPcs?OZKV.fsPcs(l.flyscreenSpec):[{k:"win",n:1,p:40,t:"pencere kanadı",dim:l.flyscreenSpec.outerW+" × "+l.flyscreenSpec.outerH}])){const __pk=tt+"|"+__r.k,__u=Mi(__pk,__r.p,o);Y.push({group:"extra",subGroup:"Sineklik",priceKey:__pk,baseUnitPrice:__r.p,label:`${Re.name} — ${__r.t} (${__r.dim} mm)`,code:fe,quantity:__r.n,unit:"Adet",unitPrice:__u,total:__r.n*__u})}',
+    'sineklik: adet fiyat (pencere 40 / kapı 50 / sürme 60 €)')
 for _k in ('SABIT', 'MENTESELI', 'PILELI'):
     sub(rf'(FLYSCREEN_{_k}:\{{key:"FLYSCREEN_{_k}",name:"[^"]*",unit:)"Mt"', r'\1"m²"', f'sineklik katalog birimi m² ({_k})')
 sub(E('if(l.flyscreenSpec.enabled){const fe=l.flyscreenSpec;p.push({category:"flyscreen",role:"flyscreen",code:"ALU.SNK.3040",name:"Sineklik Alüminyum Kasa (30×40 mm)",length:fe.cutHorizMm,qty:2,angle:"45/45",label:"Sineklik yatay (üst/alt)"}),p.push({category:"flyscreen",role:"flyscreen",code:"ALU.SNK.3040",name:"Sineklik Alüminyum Kasa (30×40 mm)",length:fe.cutVertMm,qty:2,angle:"45/45",label:"Sineklik dikey (yan)"})}'),
@@ -223,14 +225,14 @@ _i2 = js.find(_s2); _j2 = js.find('})(),Me.shutter?.enabled&&', _i2)
 assert _i2 > 0 and _j2 > _i2
 _b2 = js[_i2 + len('(c||Je>.01)&&W.flyscreenSpec.enabled&&(()=>{'):_j2]
 sub(E(js[_i2:_j2] + '})(),Me.shutter?.enabled&&'),
-    '(c||Je>.01)&&W.flyscreenSpec.enabled&&(window.OZKV&&OZKV.fsRects?OZKV.fsRects(W):[{x:0,y:0,w:W.W,h:W.H}]).map((__r,__i)=>n.jsx("g",{transform:`translate(${__r.x},${__r.y})`,children:((W)=>{' + _b2 + '})({...W,W:__r.w,H:__r.h})},"fsp"+__i)),Me.shutter?.enabled&&',
+    '(c||Je>.01)&&W.flyscreenSpec.enabled&&(window.OZKV&&OZKV.fsRects?OZKV.fsRects(W):[{x:0,y:0,w:W.W,h:W.H}]).map((__r,__i)=>n.jsxs("g",{transform:__r.mir?`translate(${__r.x+__r.w},${__r.y}) scale(-1,1)`:`translate(${__r.x},${__r.y})`,children:[__r.dbl?n.jsx("clipPath",{id:`fsc-${R}-${__i}`,children:n.jsx("rect",{x:-400,y:-400,width:__r.w+400-Math.min(40,__r.w/12)/2-X,height:__r.h+800})}):null,n.jsx("g",{clipPath:__r.dbl?`url(#fsc-${R}-${__i})`:void 0,children:((W)=>{' + _b2 + '})({...W,W:__r.w,H:__r.h})}),__r.fw?n.jsxs("g",{className:"pointer-events-none",opacity:c?.94:.62,children:[n.jsx("rect",{x:0,y:0,width:__r.fw,height:__r.h,fill:"none",stroke:Ke.fill,strokeWidth:Math.min(40,__r.w/12),strokeOpacity:.85}),n.jsx("rect",{x:0,y:0,width:__r.fw,height:__r.h,fill:"none",stroke:Ke.stroke,strokeWidth:X})]}):null]},"fsp"+__i)),Me.shutter?.enabled&&',
     '2D: sineklik parça parça')
 _s3 = ',Z.flyscreenSpec.enabled){const ce=Z.flyscreenSpec.type,'
 _i3 = js.find(_s3); _j3 = js.find('}if(fe.add(Pe),K.shutter?.enabled', _i3)
 assert _i3 > 0 and _j3 > _i3
 _b3 = js[_i3 + len(',Z.flyscreenSpec.enabled){'):_j3]
 sub(E(js[_i3:_j3] + '}if(fe.add(Pe),K.shutter?.enabled'),
-    ',Z.flyscreenSpec.enabled){const __P=Pe;for(const __r of (window.OZKV&&OZKV.fsRects?OZKV.fsRects(Z):[{x:0,y:0,w:Z.W,h:Z.H}])){const D=__r.w*U,B=__r.h*U,Pe=new mi;Pe.position.set(__r.x*U,(Z.H-__r.y-__r.h)*U,0);__P.add(Pe);{' + _b3 + '}}}if(fe.add(Pe),K.shutter?.enabled',
+    ',Z.flyscreenSpec.enabled){const __P=Pe;for(const __r of (window.OZKV&&OZKV.fsRects?OZKV.fsRects(Z):[{x:0,y:0,w:Z.W,h:Z.H}])){const D=__r.w*U,B=__r.h*U,Pe=new mi;Pe.position.set((__r.mir?__r.x+__r.w:__r.x)*U,(Z.H-__r.y-__r.h)*U,0);if(__r.mir)Pe.scale.x=-1;__P.add(Pe);{' + _b3 + ';if(__r.dbl&&ce!=="MENTESELI"&&Pe.children[0])Pe.children[0].visible=!1;if(__r.fw&&ce!=="MENTESELI"){const __f=rl(__r.fw*U,B,Ie,Le,gt,gt,!1);__f.position.set(0,0,st);Pe.add(__f)}}}}if(fe.add(Pe),K.shutter?.enabled',
     '3D: sineklik parça parça')
 sub(E('if(g.flyscreenSpec?.enabled){const w=g.flyscreenSpec;l.push({pozLabel:v,unitLabel:C,qty:y,typeLabel:bl(w.type),colorName:w.colorName,outerW:w.outerW,outerH:w.outerH,meshW:w.meshClearW,meshH:w.meshClearH,cutHorizMm:w.cutHorizMm,cutVertMm:w.cutVertMm})}'),
     'if(g.flyscreenSpec?.enabled){const w=g.flyscreenSpec;(window.OZKV&&OZKV.fsRowParts?OZKV.fsRowParts(w):[{n:1,w:w.outerW,h:w.outerH,mw:w.meshClearW,mh:w.meshClearH}]).forEach(z=>l.push({pozLabel:v,unitLabel:C,qty:y*z.n,typeLabel:bl(w.type),colorName:w.colorName,outerW:z.w,outerH:z.h,meshW:z.mw,meshH:z.mh,cutHorizMm:z.w,cutVertMm:z.h}))}',
