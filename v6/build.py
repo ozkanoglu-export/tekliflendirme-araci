@@ -236,6 +236,11 @@ sub(E('if(g.flyscreenSpec?.enabled){const w=g.flyscreenSpec;l.push({pozLabel:v,u
     'if(g.flyscreenSpec?.enabled){const w=g.flyscreenSpec;(window.OZKV&&OZKV.fsRowParts?OZKV.fsRowParts(w):[{n:1,w:w.outerW,h:w.outerH,mw:w.meshClearW,mh:w.meshClearH}]).forEach(z=>l.push({pozLabel:v,unitLabel:C,qty:y*z.n,typeLabel:bl(w.type),colorName:w.colorName,outerW:z.w,outerH:z.h,meshW:z.mw,meshH:z.mh,cutHorizMm:z.w,cutVertMm:z.h}))}',
     'sineklik sipariş listesi: parça parça')
 
+# Aksesuar markası teklifte (kullanıcı 09.12: "adopene roto atıyorum teklifte görünmüyor"): Donanım satırı seri varsayılanı yerine
+# kanatlara atılan aksesuarın markasını yazar (OZKV.hwBrand; varsayılanla aynı aileyse yazı birebir aynı).
+sub(E('Array.from(new Set(Y.map(re=>re.hardwareBrand))).join(" + ")," — ",Sl(_,A)'),
+    '(window.OZKV&&OZKV.hwBrand?OZKV.hwBrand(Array.from(new Set(Y.map(re=>re.hardwareBrand))).join(" + "),A.leaves.map(re=>re.hardwareKey),t):Array.from(new Set(Y.map(re=>re.hardwareBrand))).join(" + "))," — ",Sl(_,A)', 'teklif: aksesuar markası kanattan')
+
 # Cam fiyatları +%7 (kullanıcı isteği, 12.2026): tüm camlar (panel / dolgu hariç), tüm para birimleri (fiyat EUR tabanlı,
 # diğer kurlar bundan çevrilir). Tek seferlik: varsayılanlar + kayıtlı katalog bir kez artar (katalogda ozkGlassHike işareti),
 # sonradan eklenen / elle değiştirilen fiyatlara bir daha dokunulmaz. GlassTool'un önerdiği cam fiyatı da +%7.

@@ -3144,7 +3144,7 @@
                   row(T.gr, s.glassRange),
                   row(T.cls, s.profileClass),
                   isTR ? row(T.seal, s.sealSystem) : null,
-                  row(T.hw, s.hardwareBrand),
+                  row(T.hw, hwBrandSeries(project, cat, s.key, s.hardwareBrand)),
                 ],
               }),
             ],
@@ -5701,6 +5701,119 @@
   function hwRule(c) {
     return c === 'WHITE' || c === 'CREAM_WHITE' ? 'Beyaz' : /^(ANTHRACITE|ANTHRACITE_SMOOTH|BLACK|SILVER_GREY|RAL7040|BASALT_GREY|QUARTZ_GREY|ALUX_DB703)$/.test(c) ? 'Gümüş Gri' : 'Koyu Kahve'
   }
+
+  // ---- Aksesuar markası (kullanıcı 09.12: "adopene roto atıyorum teklifte görünmüyor … tek tuşla toptan değişim")
+  // Seri varsayılanı: REHAU → İthal Roto, diğerleri → Yerli (Accado). Kanat aksesuarı (leaf.hardware) hangi markadansa teklifte o yazar.
+  var HW_X = { KAPI_LOK: 'ROTO_KAPI_KILITLI', AKS91001053: 'AKS91001239' }
+  var HW_SKIP = { KAPI_3KANCA_KILIT: 1, BINA_GIRIS_3KANCALI: 1 }
+  function hwNorm(nm) {
+    return String(nm || '').toLocaleLowerCase('tr').replace(/^(yerli|ithal roto|ithal)\s+/, '').replace(/&/g, 've').replace(/[^a-zçğıöşü0-9]/g, '')
+  }
+  function hwClass(cat, k) {
+    var h = cat && cat.hardware && cat.hardware[k]
+    if (!h || HW_SKIP[k] || h.category === 'surme_hst') return null
+    var nm = String(h.name || '')
+    if (/^yerli/i.test(nm)) return 'yerli'
+    if (/^ithal|^İthal/.test(nm) || /^ROTO_/.test(k)) return 'roto'
+    return null
+  }
+  var HW_PAIR = null
+  function hwPairs(cat) {
+    if (HW_PAIR && HW_PAIR.cat === cat) return HW_PAIR
+    var by = { yerli: {}, roto: {} }, P = { cat: cat, yerli: {}, roto: {} }
+    Object.keys((cat && cat.hardware) || {}).forEach(function (k) {
+      var c = hwClass(cat, k)
+      if (c && !by[c][hwNorm(cat.hardware[k].name)]) by[c][hwNorm(cat.hardware[k].name)] = k
+    })
+    Object.keys(by.yerli).forEach(function (nk) {
+      var y = by.yerli[nk], r = by.roto[nk]
+      if (r) { P.roto[y] = r; P.yerli[r] = y }
+    })
+    Object.keys(HW_X).forEach(function (y) { P.roto[y] = HW_X[y]; P.yerli[HW_X[y]] = y })
+    HW_PAIR = P
+    return P
+  }
+  // programın varsayılan seçimiyle aynı (kaynak $v), istenen markaya göre
+  function hwDefault(leaf, brand) {
+    var t = brand === 'roto', o = leaf.opening
+    switch (leaf.fill) {
+      case 'sash': return t ? (o === 'tilt' ? 'ROTO_VASISTAS' : o === 'turn' ? 'ROTO_TEK_ACILIM' : 'ROTO_CIFT_ACILIM_GUV') : o === 'tilt' ? 'VASISTAS' : o === 'turn' ? 'YERLI_TEK_ACILIM' : 'TEK_CIFT_ACILIM'
+      case 'door': return t ? 'ROTO_KAPI_KILITLI' : 'KAPI_LOK'
+      case 'pair': return t ? 'ROTO_HOK_CIFT_ACILIM' : 'HOK_SET'
+      case 'doorPair': return t ? 'ROTO_HOK_KAPI_KILITLI' : 'HOK_KAPI_SET'
+    }
+    return null
+  }
+  var HW_DEF = { ROTO_VASISTAS: 1, ROTO_TEK_ACILIM: 1, ROTO_CIFT_ACILIM_GUV: 1, VASISTAS: 1, YERLI_TEK_ACILIM: 1, TEK_CIFT_ACILIM: 1, ROTO_KAPI_KILITLI: 1, KAPI_LOK: 1, ROTO_HOK_CIFT_ACILIM: 1, HOK_SET: 1, ROTO_HOK_KAPI_KILITLI: 1, HOK_KAPI_SET: 1 }
+  function hwTreeMap(node, fn) {
+    if (!node || typeof node !== 'object') return node
+    if (node.kind === 'leaf') return fn(node)
+    if (Array.isArray(node.children))
+      return Object.assign({}, node, { children: node.children.map(function (c) { return c && c.field ? Object.assign({}, c, { field: hwTreeMap(c.field, fn) }) : c }) })
+    return node
+  }
+  // bir pozun kanatlarını markaya çevir (sabit, sürme, panel kapı dokunulmaz)
+  function hwRebrand(pos, brand, cat) {
+    if (!pos || !pos.root) return pos
+    var P = hwPairs(cat)
+    var root = hwTreeMap(pos.root, function (L) {
+      if (L.fill === 'fixed' || L.panelModel || L.opening === 'slide' || L.opening === 'liftslide' || !hwDefault(L, 'roto')) return L
+      var cur = L.hardware, nx
+      if (brand === 'auto') {
+        if (!cur || !HW_DEF[cur]) return L
+        nx = Object.assign({}, L); delete nx.hardware; return nx
+      }
+      if (cur) {
+        var c = hwClass(cat, cur)
+        if (!c || c === brand) return L
+        var to = P[brand][cur]
+        if (!to) return L
+        return Object.assign({}, L, { hardware: to })
+      }
+      return Object.assign({}, L, { hardware: hwDefault(L, brand) })
+    })
+    return JSON.stringify(root) === JSON.stringify(pos.root) ? pos : Object.assign({}, pos, { root: root })
+  }
+  // Teklif / kartlar: seri varsayılan markası + kanatlara atılan aksesuarın gerçek markası
+  var HW_LBL = { roto: 'ROTO (İthal)', yerli: 'ACCADO (Yerli)' }
+  function hwFam(def) {
+    var d = String(def || '').toUpperCase()
+    return /ROTO/.test(d) && !/ACCADO/.test(d) ? 'roto' : /ACCADO/.test(d) && !/ROTO/.test(d) ? 'yerli' : null
+  }
+  function hwBrand(def, keys, cat) {
+    try {
+      var fam = hwFam(def), seen = [], other = false
+      ;(keys || []).forEach(function (k) {
+        var c = k ? hwClass(cat, k) : null
+        if (!c) return
+        if (seen.indexOf(c) < 0) seen.push(c)
+        if (c !== fam) other = true
+      })
+      if (!other) return def
+      return seen.map(function (c) { return HW_LBL[c] }).join(' + ')
+    } catch (e) { return def }
+  }
+  // proje içinde bu serinin kanatlarına elle atılan aksesuarlar (yoksa seri varsayılanı sayılır)
+  function hwBrandSeries(project, cat, sk, def) {
+    var keys = [], fam = hwFam(def)
+    function scan(node) {
+      if (!node || typeof node !== 'object') return
+      if (node.kind === 'leaf') {
+        if (node.fill === 'fixed' || node.panelModel) return
+        if (node.hardware) keys.push(node.hardware)
+        else if (fam) keys.push(fam === 'roto' ? 'ROTO_TEK_ACILIM' : 'YERLI_TEK_ACILIM')
+        return
+      }
+      ;(node.children || []).forEach(function (c) { scan(c && c.field) })
+    }
+    ;((project && project.positions) || []).forEach(function (p) {
+      if (p.series === sk) scan(p.root)
+      ;(p.coupledUnits || []).forEach(function (u) {
+        if (u && (u.series || p.series) === sk && u.root) scan(u.root)
+      })
+    })
+    return hwBrand(def, keys, cat)
+  }
   // ---- Toplu düzenle: panjur · sineklik · denizlik · eşik · karolaj · kasa yükseltme · aksesuar rengi (kullanıcı 09.12)
   // Yalnız pozun alanlarını programın kendi panelindeki gibi değiştirir; fiyatı program hesaplar. "Değiştirme" seçili alan dokunulmaz.
   var SH_T = { monoblock: [195, 230, 'subtract', 'Monoblok 195×230'], external: [165, 165, 'subtract', 'Dıştan Alu 165×165'], hidden_lento: [300, 300, 'add', 'Gizli Lento 300×300'] }
@@ -5734,6 +5847,7 @@
           sel('th', 'Kapı eşiği (yalnız kapılarda)', [['pvc', '4 Kenar PVC Kasa Eşik'], ['alu20', '20 mm Alüminyum Düşük Eşik']]) +
           sel('mu', 'Cam içi karolaj', [['on', 'Ekle'], ['off', 'Kaldır']]) +
           sel('fx', 'Kasa yükseltme (ek profil)', [['on', 'Ekle'], ['off', 'Kaldır']]) +
+          sel('hb', 'Aksesuar markası (açılır kanatlar)', [['roto', 'İthal Roto'], ['yerli', 'Yerli (Accado)'], ['auto', 'Otomatik (seri varsayılanı)']]) +
           sel('hw', 'Aksesuar / kol rengi', [['auto', 'Otomatik (renge göre)'], ['Beyaz', 'Beyaz'], ['Gümüş Gri', 'Gümüş Gri'], ['Koyu Kahve', 'Koyu Kahve']]) +
           '</div>' +
           '<div class="ozk-bk-x" data-mu-x hidden><span>Karolaj:</span> dikey <input type="number" min="0" max="6" value="1" data-mu-c> yatay <input type="number" min="0" max="6" value="2" data-mu-r> kalınlık <select data-mu-w><option value="18">18 mm</option><option value="26" selected>26 mm</option><option value="45">45 mm</option></select></div>' +
@@ -5763,7 +5877,7 @@
       })
       m.querySelector('[data-apply]').onclick = async function () {
         if (roBlock()) return
-        var V = { sh: v('sh'), fs: v('fs'), fb: v('fb'), th: v('th'), mu: v('mu'), fx: v('fx'), hw: v('hw') }
+        var V = { sh: v('sh'), fs: v('fs'), fb: v('fb'), th: v('th'), mu: v('mu'), fx: v('fx'), hw: v('hw'), hb: v('hb') }
         if (!Object.keys(V).some(function (k) {
           return V[k]
         }))
@@ -5810,6 +5924,7 @@
             }
             y.techSpecs = ts
           }
+          if (V.hb && (!own || x.root)) y = hwRebrand(y, V.hb, PJ.catalog || {})
           return y
         }
         var changed = 0
@@ -13490,7 +13605,7 @@
             ['Uf', s.uf ? qdU(s.uf, us, lang) : ''],
             [QTL.gr, s.glassRange ? (us ? usConv(String(s.glassRange), lang) : s.glassRange) : ''],
             [QTL.cls, s.profileClass || ''],
-            [QTL.hw, s.hardwareBrand || ''],
+            [QTL.hw, hwBrandSeries(pr, cat, k, s.hardwareBrand || '')],
             [T.pos, used[k].join(', ')],
           ].filter(function (r) {
             return r[1] !== '' && r[1] != null
@@ -13535,6 +13650,8 @@
     GLASS_HIKE: GLASS_HIKE,
     warrantyAttrs: warrantyAttrs,
     fsAttach: fsAttach,
+    hwBrand: hwBrand,
+    hwRebrand: hwRebrand,
     muAttach: muAttach,
     muLabel: muLabel,
     muText: muText,
