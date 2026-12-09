@@ -9005,6 +9005,22 @@
       })
       xr.parentNode.insertBefore(er, xr.nextSibling)
     }
+    var wr = document.getElementById('ozk-qwn')
+    if (!wr) {
+      wr = qRow('ozk-qwn', 'Garanti dışı notu', [['0', 'Koyma'], ['1', 'Teklife koy']], function (v) {
+        if (roBlock()) return
+        var on = v === '1'
+        if (wnOn() === on) return
+        editPJ(function (pr) {
+          var c = Object.assign({}, pr.commercial)
+          if (on) c.warrantyNote = true
+          else delete c.warrantyNote
+          return Object.assign({}, pr, { commercial: c })
+        })
+      })
+      wr.title = 'Çizimde uyarı (sistem sınırı vb.) olan pozların altına "Garanti dışıdır" notu + sebebi. Varsayılan: konmaz.'
+      xr.parentNode.insertBefore(wr, xr.nextSibling)
+    }
     er.style.display = 'none' // v13.102: seçim artık dil düğmelerinde (EN-US / EN-GB)
     // uygulamanın kendi seçili / seçili değil düğme stili (gece/gündüz temasıyla birlikte doğru renk)
     var ON = 'rounded-lg border px-3 py-1 text-[11px] font-semibold border-brand-400 bg-brand-600 text-white on'
@@ -9023,6 +9039,9 @@
     var ev = enVariant()
     mark(er.querySelector('[data-v="US"]'), ev === 'US')
     mark(er.querySelector('[data-v="GB"]'), ev === 'GB')
+    var wno = wnOn()
+    mark(wr.querySelector('[data-v="0"]'), !wno)
+    mark(wr.querySelector('[data-v="1"]'), wno)
     var lay = qLayout()
     mark(l.querySelector('[data-v="fit"]'), lay === 'fit')
     mark(l.querySelector('[data-v="page"]'), lay === 'page')
@@ -11060,8 +11079,19 @@
     }
     return ''
   }
+  // v13.122 (kullanıcı 09.12: "garanti dışıdır yazılarını koyup koymamak opsiyonel olsun, ben istediğim zaman koyulsun"):
+  // not yalnız projede "Teklife koy" seçiliyse (commercial.warrantyNote === true) basılır; varsayılan YOK. Fiyat / hesap aynı.
+  function wnOn() {
+    try {
+      var pr = APP && APP.getProject()
+      return !!(pr && pr.commercial && pr.commercial.warrantyNote === true)
+    } catch (e) {
+      return false
+    }
+  }
   function warrantyAttrs(geo, coupled) {
     try {
+      if (!wnOn()) return {}
       var ds = []
       var add = function (g) {
         ;((g && g.diagnostics) || []).forEach(function (d) {
