@@ -5793,6 +5793,21 @@
       return seen.map(function (c) { return HW_LBL[c] }).join(' + ')
     } catch (e) { return def }
   }
+  // Teklif "Aksesuar / Donanım" satırı: kanatlara atılan aksesuarların adı (kullanıcı 09.12: "aksesuarı değiştirdiğimde teklife de
+  // işlensin" — satır yalnız marka + kanat yapısını yazıyordu, seçilen aksesuar görünmüyordu). Yalnız yazı; fiyat değişmez.
+  function hwNames(leaves, cat) {
+    try {
+      var seen = []
+      ;(leaves || []).forEach(function (l) {
+        var k = l && l.hardwareKey
+        if (!k || k === 'KAPI_3KANCA_KILIT') return // panel kapı kilidi satırda zaten ayrıca yazıyor
+        var h = cat && cat.hardware ? cat.hardware[k] : null
+        var nm = h && h.name ? String(h.name).trim().replace(/^(Yerli|İthal)\s+/, '') : '' // marka satırın başında zaten yazıyor
+        if (nm && seen.indexOf(nm) < 0) seen.push(nm)
+      })
+      return seen.length ? ' · ' + seen.join(' + ') : ''
+    } catch (e) { return '' }
+  }
   // proje içinde bu serinin kanatlarına elle atılan aksesuarlar (yoksa seri varsayılanı sayılır)
   function hwBrandSeries(project, cat, sk, def) {
     var keys = [], fam = hwFam(def)
@@ -11971,8 +11986,12 @@
       var row = function (x) {
         return n.jsxs('div', { children: [n.jsxs('span', { className: 'text-slate-400', children: [x[0], ': '] }), x[1]] })
       }
-      if (t && h) return n.jsxs('div', { children: [row(t), row(h)] })
-      return t ? row(t) : h ? row(h) : null
+      // seçilen aksesuar (kullanıcı 09.12: aksesuarı değiştirince teklife de işlensin)
+      var an = hwNames(E.geo.leaves, APP && APP.getCatalog()).replace(/^ · /, '')
+      var a = an ? [(QD[lang] || QD.EN).acc, an] : null
+      var rs = [t, h, a].filter(Boolean)
+      if (!rs.length) return null
+      return rs.length === 1 ? row(rs[0]) : n.jsxs('div', { children: rs.map(row) })
     } catch (e) {
       return null
     }
@@ -13717,6 +13736,7 @@
     warrantyAttrs: warrantyAttrs,
     fsAttach: fsAttach,
     hwBrand: hwBrand,
+    hwNames: hwNames,
     hwRebrand: hwRebrand,
     muAttach: muAttach,
     muLabel: muLabel,

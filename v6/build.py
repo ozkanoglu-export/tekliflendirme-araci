@@ -242,6 +242,8 @@ sub(E('if(g.flyscreenSpec?.enabled){const w=g.flyscreenSpec;l.push({pozLabel:v,u
 # kanatlara atılan aksesuarın markasını yazar (OZKV.hwBrand; varsayılanla aynı aileyse yazı birebir aynı).
 sub(E('Array.from(new Set(Y.map(re=>re.hardwareBrand))).join(" + ")," — ",Sl(_,A)'),
     '(window.OZKV&&OZKV.hwBrand?OZKV.hwBrand(Array.from(new Set(Y.map(re=>re.hardwareBrand))).join(" + "),A.leaves.map(re=>re.hardwareKey),t):Array.from(new Set(Y.map(re=>re.hardwareBrand))).join(" + "))," — ",Sl(_,A)', 'teklif: aksesuar markası kanattan')
+sub(E('," — ",Sl(_,A)," · ",j.isAluPanelDoor'),
+    '," — ",Sl(_,A),(window.OZKV&&OZKV.hwNames?OZKV.hwNames(A.leaves,t):"")," · ",j.isAluPanelDoor', 'teklif: seçilen aksesuar adı')
 
 # Cam fiyatları +%7 (kullanıcı isteği, 12.2026): tüm camlar (panel / dolgu hariç), tüm para birimleri (fiyat EUR tabanlı,
 # diğer kurlar bundan çevrilir). Tek seferlik: varsayılanlar + kayıtlı katalog bir kez artar (katalogda ozkGlassHike işareti),
