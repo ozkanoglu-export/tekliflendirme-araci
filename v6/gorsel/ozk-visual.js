@@ -11141,13 +11141,153 @@
             g.ozkHk = 1
           }
         })
-      if (!cat || !cat.glasses || cat.ozkGlassHike) return cat
+      if (!cat || !cat.glasses || cat.ozkGlassHike) return flyUnit(cat)
       var gl = {}
       Object.keys(cat.glasses).forEach(function (k) {
         var g = cat.glasses[k]
         gl[k] = glassIsPanel(g) || g.ozkHk ? g : Object.assign({}, g, { price: hikedPrice(g.price), ozkHk: 1 })
       })
-      return Object.assign({}, cat, { glasses: gl, ozkGlassHike: 1 })
+      return flyUnit(Object.assign({}, cat, { glasses: gl, ozkGlassHike: 1 }))
+    } catch (e) {
+      return cat
+    }
+  }
+  // ---- Sineklik yalnız hareketli kanada (kullanıcı 09.12: "sinekliği sadece açılan kanat için atması lazım";
+  // "bütün hoklara seçenek olarak sorsun, 1500'ün üstü hoklara otomatik çift atsın"; "sürmede sineklik sadece hareketli kanada") ----
+  // Programın geometrisinden parçalar: açılır pencere/kapıda her açılır bölme (leaf rect: sash / door), HOK (pair / doorPair)
+  // tek parça ya da sağa-sola iki parça (flyscreen.hok: 'single' | 'double' | yok = otomatik, bölme > 1500 mm → çift),
+  // sürmede yalnız hareketli kanat (sashes slide / liftslide). Hiç açılır bölme yoksa eski hâl (bütün kasa).
+  // Fiyat = toplam alan (m²) × €/m²; kesim listesi ve üretim CSV'si parça parça. Çizim (2D / 3D) şimdilik bütün kasa.
+  var FS_HOK_MIN = 1500
+  function fsPieces(pos, g) {
+    var out = []
+    var mode = (pos && pos.flyscreen && pos.flyscreen.hok) || 'auto'
+    var r = function (v) { return Math.round(+v || 0) }
+    var slideK = g.kind && g.kind !== 'casement' && g.kind !== 'alu' && g.kind !== 'cavity'
+    if (slideK) {
+      ;(g.sashes || []).forEach(function (s) {
+        if (s && s.rect && (s.opening === 'slide' || s.opening === 'liftslide')) out.push({ w: r(s.rect.w), h: r(s.rect.h), k: 'slide' })
+      })
+      return out
+    }
+    ;(g.leaves || []).forEach(function (l) {
+      if (!l || !l.rect) return
+      var w = r(l.rect.w), h = r(l.rect.h)
+      if (l.fill === 'sash' || l.fill === 'door') out.push({ w: w, h: h, k: 'sash' })
+      else if (l.fill === 'pair' || l.fill === 'doorPair') {
+        var dbl = mode === 'double' || (mode !== 'single' && w > FS_HOK_MIN)
+        if (dbl) {
+          var a = Math.round(w / 2)
+          out.push({ w: a, h: h, k: 'hok2' }, { w: w - a, h: h, k: 'hok2' })
+        } else out.push({ w: w, h: h, k: 'hok' })
+      }
+    })
+    return out
+  }
+  function fsAttach(pos, g) {
+    try {
+      var sp = g && g.flyscreenSpec
+      if (!sp || !sp.enabled) return g
+      var ps = fsPieces(pos, g)
+      var face = sp.frameFaceMm || 40
+      if (!ps.length) ps = [{ w: sp.outerW, h: sp.outerH, k: 'all' }]
+      sp.parts = ps.map(function (q) { return { w: q.w, h: q.h, k: q.k, mw: Math.max(0, q.w - 2 * face), mh: Math.max(0, q.h - 2 * face) } })
+      sp.areaM2 = Math.round(sp.parts.reduce(function (a, q) { return a + q.w * q.h }, 0) / 1e4) / 100
+      sp.hokDouble = ps.some(function (q) { return q.k === 'hok2' })
+    } catch (e) {}
+    return g
+  }
+  function fsGroup(sp, key) {
+    var m = [], ix = {}
+    ;(sp.parts || []).forEach(function (q) {
+      var t = key(q)
+      if (ix[t] == null) { ix[t] = m.length; m.push({ t: t, n: 0 }) }
+      m[ix[t]].n++
+    })
+    return m.map(function (x) { return (x.n > 1 ? x.n + ' × ' : '') + x.t }).join(' + ')
+  }
+  function fsDim(sp) {
+    if (!sp || !sp.parts) return sp ? sp.outerW + ' × ' + sp.outerH : ''
+    return fsGroup(sp, function (q) { return q.w + ' × ' + q.h })
+  }
+  function fsMesh(sp) {
+    if (!sp || !sp.parts) return sp ? sp.meshClearW + ' × ' + sp.meshClearH : ''
+    return fsGroup(sp, function (q) { return q.mw + ' × ' + q.mh })
+  }
+  function fsCut(sp) {
+    if (!sp || !sp.parts) return sp ? '2×' + sp.cutHorizMm + ' + 2×' + sp.cutVertMm : ''
+    return fsGroup(sp, function (q) { return '(2×' + q.w + ' + 2×' + q.h + ')' })
+  }
+  function fsArea(sp) {
+    return sp && sp.areaM2 != null ? sp.areaM2 : Math.round(((sp && sp.outerW) || 0) * ((sp && sp.outerH) || 0) / 1e4) / 100
+  }
+  // Kesim listesi: her parçaya 2 yatay + 2 dikey (aynı ölçüler birleşir)
+  function fsCutPush(arr, sp) {
+    var ps = (sp && sp.parts) || [{ w: sp.cutHorizMm, h: sp.cutVertMm }]
+    var add = function (len, lbl) {
+      for (var i = 0; i < arr.length; i++) {
+        var x = arr[i]
+        if (x.role === 'flyscreen' && x.ozkFs && x.length === len && x.label === lbl) { x.qty += 2; return }
+      }
+      arr.push({ category: 'flyscreen', role: 'flyscreen', code: 'ALU.SNK.3040', name: 'Sineklik Alüminyum Kasa (30×40 mm)', length: len, qty: 2, angle: '45/45', label: lbl, ozkFs: 1 })
+    }
+    ps.forEach(function (q) { add(q.w, 'Sineklik yatay (üst/alt)') })
+    ps.forEach(function (q) { add(q.h, 'Sineklik dikey (yan)') })
+    return arr.length
+  }
+  // Üretim CSV satırı: [dış ölçü, net tül, yatay kesim, dikey kesim]
+  function fsCsv(sp, qty) {
+    var q = Math.max(1, +qty || 1)
+    if (!sp.parts) return [sp.outerW + ' × ' + sp.outerH, sp.meshClearW + ' × ' + sp.meshClearH, 2 * q + ' adet × ' + sp.cutHorizMm + ' mm', 2 * q + ' adet × ' + sp.cutVertMm + ' mm']
+    return [fsDim(sp), fsMesh(sp),
+      sp.parts.map(function (p) { return 2 * q + ' adet × ' + p.w + ' mm' }).join(' + '),
+      sp.parts.map(function (p) { return 2 * q + ' adet × ' + p.h + ' mm' }).join(' + ')]
+  }
+  // Sineklik panelinde: parça özeti + HOK seçeneği (yalnız HOK'lu pozda)
+  function fsUi(n, pos, geo, set) {
+    try {
+      var fs = (pos && pos.flyscreen) || {}
+      if (!fs.type || fs.type === 'NONE') return null
+      var hasHok = (geo.leaves || []).some(function (l) { return l && (l.fill === 'pair' || l.fill === 'doorPair') })
+      var sp = geo.flyscreenSpec || {}
+      var ps = sp.parts || []
+      var all = ps.length === 1 && ps[0].k === 'all'
+      var kids = [
+        n.jsx('div', { className: 'text-[10.5px] text-sky-200', children: all
+          ? 'Açılır kanat yok — sineklik bütün kasaya: ' + fsDim(sp) + ' mm · ' + fsArea(sp).toFixed(2) + ' m²'
+          : 'Yalnız hareketli kanat: ' + ps.length + ' adet · ' + fsDim(sp) + ' mm · ' + fsArea(sp).toFixed(2) + ' m²' }, 'a'),
+      ]
+      if (hasHok) {
+        var big = (geo.leaves || []).some(function (l) { return l && (l.fill === 'pair' || l.fill === 'doorPair') && l.rect && l.rect.w > FS_HOK_MIN })
+        kids.push(n.jsxs('label', { className: 'flex items-center gap-2 text-[11px] text-sky-100', children: [
+          n.jsx('span', { className: 'whitespace-nowrap font-semibold', children: 'HOK sineklik' }),
+          n.jsxs('select', { value: fs.hok || 'auto', className: 'h-7 flex-1 rounded-lg border border-ink-700 bg-ink-900 px-1 text-[11px] text-white',
+            onChange: function (e) { var f = Object.assign({}, fs); if (e.target.value === 'auto') delete f.hok; else f.hok = e.target.value; set({ flyscreen: f }) },
+            children: [
+              n.jsx('option', { value: 'auto', children: 'Otomatik (' + FS_HOK_MIN + ' mm üstü çift) — şu an ' + (big ? 'çift' : 'tek') }, 'a'),
+              n.jsx('option', { value: 'single', children: 'Tek parça' }, 's'),
+              n.jsx('option', { value: 'double', children: 'Çift — sağa ve sola kayan' }, 'd'),
+            ] }),
+        ] }, 'h'))
+      }
+      return n.jsxs('div', { className: 'space-y-1 rounded-lg border border-sky-500/25 bg-sky-950/20 p-2', children: kids })
+    } catch (e) {
+      return null
+    }
+  }
+  // v13.123 sineklik fiyatı m² (kullanıcı 09.12): kayıtlı katalogdaki sineklik kalemlerinin birimi yalnız yazı olarak m² olur; fiyat aynı kalır.
+  function flyUnit(cat) {
+    try {
+      var ex = cat && cat.extras
+      if (!ex) return cat
+      var ch = null
+      ;['FLYSCREEN_SABIT', 'FLYSCREEN_MENTESELI', 'FLYSCREEN_PILELI'].forEach(function (k) {
+        if (ex[k] && ex[k].unit !== 'm²') {
+          ch = ch || Object.assign({}, ex)
+          ch[k] = Object.assign({}, ex[k], { unit: 'm²' })
+        }
+      })
+      return ch ? Object.assign({}, cat, { extras: ch }) : cat
     } catch (e) {
       return cat
     }
@@ -13251,6 +13391,14 @@
     glassHike: glassHike,
     GLASS_HIKE: GLASS_HIKE,
     warrantyAttrs: warrantyAttrs,
+    fsAttach: fsAttach,
+    fsDim: fsDim,
+    fsMesh: fsMesh,
+    fsCut: fsCut,
+    fsArea: fsArea,
+    fsCutPush: fsCutPush,
+    fsCsv: fsCsv,
+    fsUi: fsUi,
     version: '6.2',
     rehauColors: rehauColors,
     extraColors: extraColors,

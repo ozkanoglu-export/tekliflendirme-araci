@@ -184,6 +184,37 @@ sub(r'return n\.jsxs\("div",\{className:"print-avoid-break overflow-hidden round
     f'return n.jsxs("div",{{className:"print-avoid-break overflow-hidden rounded-xl border border-indigo-200 bg-white shadow-sm",...({OZ}?OZKV.warrantyAttrs({mg.group(1)},{mw.group(1)}):{{}}),children:[',
     'teklif kartı: garanti dışı notu')
 
+# Sineklik (kullanıcı 09.12): fiyat m² ("sinekliği m2 olarak hesapla … 200x140 … m2'si 35'ten neredeyse 98") ve yalnız hareketli
+# kanada ("sadece açılan kanat için"; HOK 1500 mm üstü otomatik çift, seçenekli; sürmede yalnız hareketli kanat).
+# Parçalar programın geometrisinden OZKV.fsAttach ile flyscreenSpec.parts / areaM2'ye yazılır; fiyat = areaM2 × €/m².
+# Kesim listesi + üretim CSV'si + teklif notu + panel parça parça. Çizim (2D / 3D) şimdilik bütün kasa.
+sub(E('function lo(i,e){'), 'function lo(i,e){const __g=lo0(i,e);return window.OZKV&&OZKV.fsAttach?OZKV.fsAttach(i,__g):__g}function lo0(i,e){', 'sineklik: geometriye parçalar')
+sub(E('label:`${Re.name} (${l.flyscreenSpec.outerW}×${l.flyscreenSpec.outerH} mm)`,code:fe,quantity:l.flyscreenSpec.perimeterM,unit:"Mt",unitPrice:Ae,total:l.flyscreenSpec.perimeterM*Ae'),
+    'label:`${Re.name} (${window.OZKV&&OZKV.fsDim?OZKV.fsDim(l.flyscreenSpec):l.flyscreenSpec.outerW+"×"+l.flyscreenSpec.outerH} mm)`,code:fe,quantity:(window.OZKV&&OZKV.fsArea?OZKV.fsArea(l.flyscreenSpec):Math.round(l.flyscreenSpec.outerW*l.flyscreenSpec.outerH/1e4)/100),unit:"m²",unitPrice:Ae,total:(window.OZKV&&OZKV.fsArea?OZKV.fsArea(l.flyscreenSpec):Math.round(l.flyscreenSpec.outerW*l.flyscreenSpec.outerH/1e4)/100)*Ae',
+    'sineklik: m² fiyat (yalnız hareketli kanat)')
+for _k in ('SABIT', 'MENTESELI', 'PILELI'):
+    sub(rf'(FLYSCREEN_{_k}:\{{key:"FLYSCREEN_{_k}",name:"[^"]*",unit:)"Mt"', r'\1"m²"', f'sineklik katalog birimi m² ({_k})')
+sub(E('if(l.flyscreenSpec.enabled){const fe=l.flyscreenSpec;p.push({category:"flyscreen",role:"flyscreen",code:"ALU.SNK.3040",name:"Sineklik Alüminyum Kasa (30×40 mm)",length:fe.cutHorizMm,qty:2,angle:"45/45",label:"Sineklik yatay (üst/alt)"}),p.push({category:"flyscreen",role:"flyscreen",code:"ALU.SNK.3040",name:"Sineklik Alüminyum Kasa (30×40 mm)",length:fe.cutVertMm,qty:2,angle:"45/45",label:"Sineklik dikey (yan)"})}'),
+    'if(l.flyscreenSpec.enabled){const fe=l.flyscreenSpec;window.OZKV&&OZKV.fsCutPush?OZKV.fsCutPush(p,fe):(p.push({category:"flyscreen",role:"flyscreen",code:"ALU.SNK.3040",name:"Sineklik Alüminyum Kasa (30×40 mm)",length:fe.cutHorizMm,qty:2,angle:"45/45",label:"Sineklik yatay (üst/alt)"}),p.push({category:"flyscreen",role:"flyscreen",code:"ALU.SNK.3040",name:"Sineklik Alüminyum Kasa (30×40 mm)",length:fe.cutVertMm,qty:2,angle:"45/45",label:"Sineklik dikey (yan)"}))}',
+    'sineklik kesim: parça başına')
+sub(E('`${E.outerW} × ${E.outerH}`,`${E.meshClearW} × ${E.meshClearH}`,`${2*R.pos.qty} adet × ${E.cutHorizMm} mm`,`${2*R.pos.qty} adet × ${E.cutVertMm} mm`'),
+    '...(window.OZKV&&OZKV.fsCsv?OZKV.fsCsv(E,R.pos.qty):[`${E.outerW} × ${E.outerH}`,`${E.meshClearW} × ${E.meshClearH}`,`${2*R.pos.qty} adet × ${E.cutHorizMm} mm`,`${2*R.pos.qty} adet × ${E.cutVertMm} mm`])',
+    'sineklik üretim CSV: parça parça')
+sub(E('n.jsxs("strong",{children:[re.spec.outerW," × ",re.spec.outerH," mm"]})," (Net Tül: ",re.spec.meshClearW," × ",re.spec.meshClearH," mm)"'),
+    'n.jsxs("strong",{children:[window.OZKV&&OZKV.fsDim?OZKV.fsDim(re.spec):re.spec.outerW+" × "+re.spec.outerH," mm"]})," (Net Tül: ",window.OZKV&&OZKV.fsMesh?OZKV.fsMesh(re.spec):re.spec.meshClearW+" × "+re.spec.meshClearH," mm)"',
+    'teklif notu: sineklik parça ölçüleri')
+sub(E('n.jsxs("strong",{className:"text-white",children:[qe.flyscreenSpec.outerW," × ",qe.flyscreenSpec.outerH," mm"]})'),
+    'n.jsxs("strong",{className:"text-white",children:[window.OZKV&&OZKV.fsDim?OZKV.fsDim(qe.flyscreenSpec):qe.flyscreenSpec.outerW+" × "+qe.flyscreenSpec.outerH," mm"]})', 'panel: sineklik dış ölçü')
+sub(E('n.jsxs("strong",{className:"text-emerald-300",children:[qe.flyscreenSpec.meshClearW," × ",qe.flyscreenSpec.meshClearH," mm"]})'),
+    'n.jsxs("strong",{className:"text-emerald-300",children:[window.OZKV&&OZKV.fsMesh?OZKV.fsMesh(qe.flyscreenSpec):qe.flyscreenSpec.meshClearW+" × "+qe.flyscreenSpec.meshClearH," mm"]})', 'panel: sineklik tül')
+sub(E('n.jsxs("strong",{className:"text-amber-300",children:["2×",qe.flyscreenSpec.cutHorizMm," + 2×",qe.flyscreenSpec.cutVertMm," mm"]})'),
+    'n.jsxs("strong",{className:"text-amber-300",children:[window.OZKV&&OZKV.fsCut?OZKV.fsCut(qe.flyscreenSpec):"2×"+qe.flyscreenSpec.cutHorizMm+" + 2×"+qe.flyscreenSpec.cutVertMm," mm"]})', 'panel: sineklik kesim')
+sub(E('n.jsx("option",{value:"PILELI_DIKEY",children:"Pileli Dikey Sineklik"})]}),qe.flyscreenSpec.enabled&&'),
+    'n.jsx("option",{value:"PILELI_DIKEY",children:"Pileli Dikey Sineklik"})]}),window.OZKV&&OZKV.fsUi?OZKV.fsUi(n,ke,qe,It):null,qe.flyscreenSpec.enabled&&', 'panel: HOK sineklik seçeneği')
+sub(E('flyscreen:{type:o,color:i.flyscreen?.color||r,frameDepthMm:Number(i.flyscreen?.frameDepthMm)||30,frameFaceMm:Number(i.flyscreen?.frameFaceMm)||40}'),
+    'flyscreen:{type:o,color:i.flyscreen?.color||r,frameDepthMm:Number(i.flyscreen?.frameDepthMm)||30,frameFaceMm:Number(i.flyscreen?.frameFaceMm)||40,...(i.flyscreen?.hok==="single"||i.flyscreen?.hok==="double"?{hok:i.flyscreen.hok}:{})}',
+    'sineklik: HOK seçimi korunur')
+
 # Cam fiyatları +%7 (kullanıcı isteği, 12.2026): tüm camlar (panel / dolgu hariç), tüm para birimleri (fiyat EUR tabanlı,
 # diğer kurlar bundan çevrilir). Tek seferlik: varsayılanlar + kayıtlı katalog bir kez artar (katalogda ozkGlassHike işareti),
 # sonradan eklenen / elle değiştirilen fiyatlara bir daha dokunulmaz. GlassTool'un önerdiği cam fiyatı da +%7.
