@@ -11167,7 +11167,7 @@
     if (slideK) {
       var ss = (g.sashes || []).filter(function (s) { return s && s.rect })
       ;ss.forEach(function (s) {
-        if (s.opening === 'slide' || s.opening === 'liftslide') out.push({ w: r(s.rect.w), h: r(s.rect.h), k: 'slide' })
+        if (s.opening === 'slide' || s.opening === 'liftslide') out.push({ w: r(s.rect.w), h: r(s.rect.h), k: 'slide', x: r(s.rect.x), y: r(s.rect.y) })
       })
       // v13.124 (kullanıcı 09.12: "Perge'de iki kanat da sürgülü açıldığı için sineklik yükseltmesiyle iki kanadı kapatacak şekilde
       //   ayarlıyoruz; aynı şekilde plise ve duble"): bütün kanatlar hareketliyse sineklik bütün kasayı kapatır — tek parça ya da
@@ -11177,25 +11177,47 @@
         var W = r(sp0.outerW), H = r(sp0.outerH)
         if (mode === 'double' || (mode !== 'single' && W > FS_HOK_MIN)) {
           var hw = Math.round(W / 2)
-          return [{ w: hw, h: H, k: 'slideAll2' }, { w: W - hw, h: H, k: 'slideAll2' }]
+          return [{ w: hw, h: H, k: 'slideAll2', x: 0, y: 0 }, { w: W - hw, h: H, k: 'slideAll2', x: hw, y: 0 }]
         }
-        return [{ w: W, h: H, k: 'slideAll' }]
+        return [{ w: W, h: H, k: 'slideAll', x: 0, y: 0 }]
       }
       return out
     }
     ;(g.leaves || []).forEach(function (l) {
       if (!l || !l.rect) return
-      var w = r(l.rect.w), h = r(l.rect.h)
-      if (l.fill === 'sash' || l.fill === 'door') out.push({ w: w, h: h, k: 'sash' })
+      var w = r(l.rect.w), h = r(l.rect.h), x = r(l.rect.x), y = r(l.rect.y)
+      if (l.fill === 'sash' || l.fill === 'door') out.push({ w: w, h: h, k: 'sash', x: x, y: y })
       else if (l.fill === 'pair' || l.fill === 'doorPair') {
         var dbl = mode === 'double' || (mode !== 'single' && w > FS_HOK_MIN)
         if (dbl) {
           var a = Math.round(w / 2)
-          out.push({ w: a, h: h, k: 'hok2' }, { w: w - a, h: h, k: 'hok2' })
-        } else out.push({ w: w, h: h, k: 'hok' })
+          out.push({ w: a, h: h, k: 'hok2', x: x, y: y }, { w: w - a, h: h, k: 'hok2', x: x + a, y: y })
+        } else out.push({ w: w, h: h, k: 'hok', x: x, y: y })
       }
     })
     return out
+  }
+  // v13.125 2D / 3D çizimde sineklik parça parça (kullanıcı 09.12: "2D ve 3D çizimde de sinekliği düzelt"):
+  // çizim koordinatında (kasa sol üst = 0,0; mm) parça dikdörtgenleri. Bütün kasa (açılır kanat yok) eski çizimle aynı.
+  function fsRects(g) {
+    try {
+      var sp = g && g.flyscreenSpec, W = +g.W || 0, H = +g.H || 0
+      var ps = (sp && sp.parts) || []
+      if (!ps.length || ps.some(function (q) { return q.k === 'all' || q.x == null || q.y == null })) return [{ x: 0, y: 0, w: W, h: H }]
+      return ps.map(function (q) {
+        if (q.k === 'slideAll') return { x: 0, y: 0, w: W, h: H }
+        if (q.k === 'slideAll2') { var a = Math.round(W / 2); return q.x ? { x: a, y: 0, w: W - a, h: H } : { x: 0, y: 0, w: a, h: H } }
+        return { x: q.x, y: q.y, w: q.w, h: q.h }
+      })
+    } catch (e) { return [{ x: 0, y: 0, w: +g.W || 0, h: +g.H || 0 }] }
+  }
+  // sineklik sipariş listesi: aynı ölçüdeki parçalar tek satır (adet × poz adedi)
+  function fsRowParts(sp) {
+    var ps = (sp && sp.parts) || []
+    if (!ps.length) return [{ n: 1, w: sp.outerW, h: sp.outerH, mw: sp.meshClearW, mh: sp.meshClearH }]
+    var m = [], ix = {}
+    ps.forEach(function (q) { var t = q.w + 'x' + q.h; if (ix[t] == null) { ix[t] = m.length; m.push({ n: 0, w: q.w, h: q.h, mw: q.mw, mh: q.mh }) } m[ix[t]].n++ })
+    return m
   }
   function fsAttach(pos, g) {
     try {
@@ -11204,7 +11226,7 @@
       var ps = fsPieces(pos, g)
       var face = sp.frameFaceMm || 40
       if (!ps.length) ps = [{ w: sp.outerW, h: sp.outerH, k: 'all' }]
-      sp.parts = ps.map(function (q) { return { w: q.w, h: q.h, k: q.k, mw: Math.max(0, q.w - 2 * face), mh: Math.max(0, q.h - 2 * face) } })
+      sp.parts = ps.map(function (q) { return { w: q.w, h: q.h, k: q.k, x: q.x, y: q.y, mw: Math.max(0, q.w - 2 * face), mh: Math.max(0, q.h - 2 * face) } })
       sp.areaM2 = Math.round(sp.parts.reduce(function (a, q) { return a + q.w * q.h }, 0) / 1e4) / 100
       sp.hokDouble = ps.some(function (q) { return q.k === 'hok2' })
     } catch (e) {}
@@ -13409,6 +13431,8 @@
     GLASS_HIKE: GLASS_HIKE,
     warrantyAttrs: warrantyAttrs,
     fsAttach: fsAttach,
+    fsRects: fsRects,
+    fsRowParts: fsRowParts,
     fsDim: fsDim,
     fsMesh: fsMesh,
     fsCut: fsCut,

@@ -187,7 +187,7 @@ sub(r'return n\.jsxs\("div",\{className:"print-avoid-break overflow-hidden round
 # Sineklik (kullanıcı 09.12): fiyat m² ("sinekliği m2 olarak hesapla … 200x140 … m2'si 35'ten neredeyse 98") ve yalnız hareketli
 # kanada ("sadece açılan kanat için"; HOK 1500 mm üstü otomatik çift, seçenekli; sürmede yalnız hareketli kanat).
 # Parçalar programın geometrisinden OZKV.fsAttach ile flyscreenSpec.parts / areaM2'ye yazılır; fiyat = areaM2 × €/m².
-# Kesim listesi + üretim CSV'si + teklif notu + panel parça parça. Çizim (2D / 3D) şimdilik bütün kasa.
+# Kesim listesi + üretim CSV'si + teklif notu + panel parça parça. Çizim (2D / 3D) aşağıda parça parça.
 sub(E('function lo(i,e){'), 'function lo(i,e){const __g=lo0(i,e);return window.OZKV&&OZKV.fsAttach?OZKV.fsAttach(i,__g):__g}function lo0(i,e){', 'sineklik: geometriye parçalar')
 sub(E('label:`${Re.name} (${l.flyscreenSpec.outerW}×${l.flyscreenSpec.outerH} mm)`,code:fe,quantity:l.flyscreenSpec.perimeterM,unit:"Mt",unitPrice:Ae,total:l.flyscreenSpec.perimeterM*Ae'),
     'label:`${Re.name} (${window.OZKV&&OZKV.fsDim?OZKV.fsDim(l.flyscreenSpec):l.flyscreenSpec.outerW+"×"+l.flyscreenSpec.outerH} mm)`,code:fe,quantity:(window.OZKV&&OZKV.fsArea?OZKV.fsArea(l.flyscreenSpec):Math.round(l.flyscreenSpec.outerW*l.flyscreenSpec.outerH/1e4)/100),unit:"m²",unitPrice:Ae,total:(window.OZKV&&OZKV.fsArea?OZKV.fsArea(l.flyscreenSpec):Math.round(l.flyscreenSpec.outerW*l.flyscreenSpec.outerH/1e4)/100)*Ae',
@@ -214,6 +214,27 @@ sub(E('n.jsx("option",{value:"PILELI_DIKEY",children:"Pileli Dikey Sineklik"})]}
 sub(E('flyscreen:{type:o,color:i.flyscreen?.color||r,frameDepthMm:Number(i.flyscreen?.frameDepthMm)||30,frameFaceMm:Number(i.flyscreen?.frameFaceMm)||40}'),
     'flyscreen:{type:o,color:i.flyscreen?.color||r,frameDepthMm:Number(i.flyscreen?.frameDepthMm)||30,frameFaceMm:Number(i.flyscreen?.frameFaceMm)||40,...(i.flyscreen?.hok==="single"||i.flyscreen?.hok==="double"?{hok:i.flyscreen.hok}:{})}',
     'sineklik: HOK seçimi korunur')
+
+# Sineklik çizimi (kullanıcı 09.12: "2D ve 3D çizimde de sinekliği düzelt"): 2D ve 3D sineklik programın kendi çizimiyle,
+# yalnız parça başına (OZKV.fsRects: hareketli kanat / HOK yarımları / sürme hareketli kanat / Perge bütün-duble) çizilir.
+# Parça yoksa (eski davranış) bütün kasa. Sineklik sipariş listesi de parça parça (aynı ölçüler tek satır).
+_s2 = '(c||Je>.01)&&W.flyscreenSpec.enabled&&(()=>{const at=W.flyscreenSpec.type,'
+_i2 = js.find(_s2); _j2 = js.find('})(),Me.shutter?.enabled&&', _i2)
+assert _i2 > 0 and _j2 > _i2
+_b2 = js[_i2 + len('(c||Je>.01)&&W.flyscreenSpec.enabled&&(()=>{'):_j2]
+sub(E(js[_i2:_j2] + '})(),Me.shutter?.enabled&&'),
+    '(c||Je>.01)&&W.flyscreenSpec.enabled&&(window.OZKV&&OZKV.fsRects?OZKV.fsRects(W):[{x:0,y:0,w:W.W,h:W.H}]).map((__r,__i)=>n.jsx("g",{transform:`translate(${__r.x},${__r.y})`,children:((W)=>{' + _b2 + '})({...W,W:__r.w,H:__r.h})},"fsp"+__i)),Me.shutter?.enabled&&',
+    '2D: sineklik parça parça')
+_s3 = ',Z.flyscreenSpec.enabled){const ce=Z.flyscreenSpec.type,'
+_i3 = js.find(_s3); _j3 = js.find('}if(fe.add(Pe),K.shutter?.enabled', _i3)
+assert _i3 > 0 and _j3 > _i3
+_b3 = js[_i3 + len(',Z.flyscreenSpec.enabled){'):_j3]
+sub(E(js[_i3:_j3] + '}if(fe.add(Pe),K.shutter?.enabled'),
+    ',Z.flyscreenSpec.enabled){const __P=Pe;for(const __r of (window.OZKV&&OZKV.fsRects?OZKV.fsRects(Z):[{x:0,y:0,w:Z.W,h:Z.H}])){const D=__r.w*U,B=__r.h*U,Pe=new mi;Pe.position.set(__r.x*U,(Z.H-__r.y-__r.h)*U,0);__P.add(Pe);{' + _b3 + '}}}if(fe.add(Pe),K.shutter?.enabled',
+    '3D: sineklik parça parça')
+sub(E('if(g.flyscreenSpec?.enabled){const w=g.flyscreenSpec;l.push({pozLabel:v,unitLabel:C,qty:y,typeLabel:bl(w.type),colorName:w.colorName,outerW:w.outerW,outerH:w.outerH,meshW:w.meshClearW,meshH:w.meshClearH,cutHorizMm:w.cutHorizMm,cutVertMm:w.cutVertMm})}'),
+    'if(g.flyscreenSpec?.enabled){const w=g.flyscreenSpec;(window.OZKV&&OZKV.fsRowParts?OZKV.fsRowParts(w):[{n:1,w:w.outerW,h:w.outerH,mw:w.meshClearW,mh:w.meshClearH}]).forEach(z=>l.push({pozLabel:v,unitLabel:C,qty:y*z.n,typeLabel:bl(w.type),colorName:w.colorName,outerW:z.w,outerH:z.h,meshW:z.mw,meshH:z.mh,cutHorizMm:z.w,cutVertMm:z.h}))}',
+    'sineklik sipariş listesi: parça parça')
 
 # Cam fiyatları +%7 (kullanıcı isteği, 12.2026): tüm camlar (panel / dolgu hariç), tüm para birimleri (fiyat EUR tabanlı,
 # diğer kurlar bundan çevrilir). Tek seferlik: varsayılanlar + kayıtlı katalog bir kez artar (katalogda ozkGlassHike işareti),
