@@ -1782,3 +1782,25 @@ html[data-ozk-tpl=closed] .ozk-tpl { padding-top: 8px; padding-bottom: 8px; }
 
 /* v13.99 — "Ekle" yanında profil değiştir (⇄ son seçilen seri) */
 .ozk-addswitch-n{display:inline-block;max-width:64px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom}
+
+/* Toplu işlemler: poz seçici + toplu düzenle (v13.120) */
+#ozk-ai .ozk-pp { margin: 8px 0; border: 1px solid rgba(148,163,184,.25); border-radius: 10px; overflow: hidden; }
+#ozk-ai .ozk-pp-h { display: flex; align-items: center; gap: 12px; padding: 6px 10px; background: rgba(148,163,184,.10); font-size: 12px; }
+#ozk-ai .ozk-pp-h label { display: flex; align-items: center; gap: 5px; cursor: pointer; font-weight: 600; }
+#ozk-ai .ozk-pp-h small { margin-left: auto; color: #94a3b8; }
+#ozk-ai .ozk-pp-h input, #ozk-ai .ozk-pp-r input, #ozk-ai .ozk-bk-x input[type=checkbox] { width: auto; }
+#ozk-ai .ozk-pp-l { max-height: 210px; overflow: auto; padding: 4px 6px; }
+#ozk-ai .ozk-pp-r { display: flex; align-items: center; gap: 7px; padding: 3px 4px; font-size: 12px; cursor: pointer; border-radius: 6px; }
+#ozk-ai .ozk-pp-r:hover { background: rgba(148,163,184,.10); }
+#ozk-ai .ozk-pp-r b { min-width: 52px; }
+#ozk-ai .ozk-pp-r span { color: #94a3b8; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#ozk-ai .ozk-pp-r.off { opacity: .45; cursor: default; }
+#ozk-ai .ozk-bk-g { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+#ozk-ai .ozk-bk-go { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 6px; }
+#ozk-ai .ozk-bk-go button { width: auto; padding: 5px 10px; border-radius: 8px; border: 1px solid rgba(148,163,184,.3); background: transparent; color: inherit; cursor: pointer; font-size: 12px; }
+#ozk-ai .ozk-bk-x { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 2px 0 6px; font-size: 12px; color: #cbd5e1; }
+#ozk-ai .ozk-bk-x input[type=number] { width: 64px; }
+#ozk-ai .ozk-bk-x select { width: auto; }
+#ozk-ai .ozk-bk-x label { display: flex; align-items: center; gap: 3px; }
+#ozk-ai .ozk-bk-x[hidden] { display: none; }
+@media (max-width: 560px) { #ozk-ai .ozk-bk-g { grid-template-columns: 1fr; } }

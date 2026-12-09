@@ -5346,15 +5346,23 @@
               return '<option value="' + esc(k) + '">Yalnızca şu camı kullananlar: ' + esc((G[k] && G[k].name) || k) + '</option>'
             })
             .join('') +
-          '</select></label>' +
+          '</select></label>' + ppHtml(pr) +
           '<label class="ozk-ai-chk"><input type="checkbox" data-leaf checked> Bölmelere özel seçilmiş camları da değiştir</label>' +
           '<label class="ozk-ai-chk"><input type="checkbox" data-units checked> Birleşik pozların diğer birimlerini de değiştir</label>' +
           '<p class="ozk-ai-p">Panel / kapı dolguları değişmez. İşlem geri alınabilir (Ctrl+Z).</p>' +
-          '<div class="ozk-ai-f"><span data-msg></span><button class="ozk-ai-go" data-apply>Tüm projeye uygula</button></div>',
+          '<div class="ozk-ai-f"><span data-msg></span><button class="ozk-ai-go" data-apply>Seçili pozlara uygula</button></div>',
       )
       m.querySelector('[data-x]').onclick = aiClose
+      var pp = ppWire(m)
+      m.querySelector('[data-from]').onchange = function () {
+        var v = this.value
+        pp.set(function (p) {
+          return !v || p.glass === v
+        })
+      }
       m.querySelector('[data-apply]').onclick = async function () {
         if (roBlock()) return
+        if (!pp.n()) return toast('Önce en az bir poz seçin')
         var nk = m.querySelector('[data-g]').value,
           from = m.querySelector('[data-from]').value,
           leaf = m.querySelector('[data-leaf]').checked,
@@ -5377,7 +5385,8 @@
         await ensurePJ()
         var __ap = function (cur) {
         changed = 0
-        var positions = (cur.positions || []).map(function (p) {
+        var positions = (cur.positions || []).map(function (p, i) {
+          if (!pp.has(p, i)) return p
           var q = Object.assign({}, p)
           if (ok(p.glass)) {
             if (p.glass !== nk) changed++
@@ -5442,15 +5451,23 @@
               return '<option value="' + esc(k) + '">Yalnızca: iç ' + esc(nm(a[0])) + ' · dış ' + esc(nm(a[1])) + '</option>'
             })
             .join('') +
-          '</select></label>' +
+          '</select></label>' + ppHtml(pr) +
           '<label class="ozk-ai-chk"><input type="checkbox" data-units checked> Birleşik pozların diğer birimlerini de değiştir</label>' +
           '<label class="ozk-ai-chk"><input type="checkbox" data-extra> Karolaj ve sineklik rengini de dış renk yap</label>' +
           '<p class="ozk-ai-p">Fiyatlar program tarafından renge göre yeniden hesaplanır. İşlem geri alınabilir (Ctrl+Z).</p>' +
-          '<div class="ozk-ai-f"><span data-msg></span><button class="ozk-ai-go" data-apply>Tüm projeye uygula</button></div>',
+          '<div class="ozk-ai-f"><span data-msg></span><button class="ozk-ai-go" data-apply>Seçili pozlara uygula</button></div>',
       )
       m.querySelector('[data-x]').onclick = aiClose
+      var pp = ppWire(m)
+      m.querySelector('[data-from]').onchange = function () {
+        var v = this.value
+        pp.set(function (p) {
+          return !v || (p.color || 'WHITE') + '|' + (p.colorOutside || p.color || 'WHITE') === v
+        })
+      }
       m.querySelector('[data-apply]').onclick = async function () {
         if (roBlock()) return
+        if (!pp.n()) return toast('Önce en az bir poz seçin')
         var ci = m.querySelector('[data-in]').value,
           co = m.querySelector('[data-out]').value || ci,
           from = m.querySelector('[data-from]').value,
@@ -5469,9 +5486,9 @@
         await ensurePJ()
         var __ap = function (cur) {
         changed = 0
-        var positions = (cur.positions || []).map(function (p) {
+        var positions = (cur.positions || []).map(function (p, i) {
           var k = (p.color || 'WHITE') + '|' + (p.colorOutside || p.color || 'WHITE')
-          if (from && k !== from) return p
+          if ((from && k !== from) || !pp.has(p, i)) return p
           if (p.color !== ci || (p.colorOutside || p.color) !== co) changed++
           var q = paint(p)
           if (hw && p.techSpecs && p.techSpecs.hardwareColorAuto) q.techSpecs = Object.assign({}, p.techSpecs, { hardwareColorPreset: hw })
@@ -5527,15 +5544,22 @@
               return '<option value="' + esc(k) + '">Yalnızca: ' + esc((S[k] && S[k].name) || k) + '</option>'
             })
             .join('') +
-          '</select></label>' +
+          '</select></label>' + ppHtml(pr, swappable) +
           '<p class="ozk-ai-p">Cam ölçüleri, kanat / kasa ölçüleri ve kesim listesi yeni profile göre kendiliğinden hesaplanır. Cam tipi aynı kalır; yeni serinin cam kanalına sığmayan cam o serinin temel camına geçer.</p>' +
           '<label class="ozk-ai-chk"><input type="checkbox" data-units checked> Birleşik pozların diğer birimlerini de değiştir</label>' +
           '<p class="ozk-ai-p">Sürmeler ve alüminyum panel kapılar değişmez. Kasa tipi yeni seride yoksa standart kasaya döner.</p>' +
           '<div class="ozk-ai-f"><span data-msg></span>' +
-          '<button class="ozk-ai-go ghost" data-here>Bu projede değiştir</button>' +
-          '<button class="ozk-ai-go" data-variant title="Mevcut teklif korunur; yeni sistem ayrı bir varyant olur, alttaki çubuktan tek tıkla geçilir">＋ Varyant olarak ekle</button></div>',
+          '<button class="ozk-ai-go ghost" data-here>Seçili pozlarda değiştir</button>' +
+          '<button class="ozk-ai-go" data-variant title="Mevcut teklif korunur; yeni sistem ayrı bir varyant olur (tüm proje), alttaki çubuktan tek tıkla geçilir">＋ Varyant olarak ekle</button></div>',
       )
       m.querySelector('[data-x]').onclick = aiClose
+      var pp = ppWire(m)
+      m.querySelector('[data-from]').onchange = function () {
+        var v = this.value
+        pp.set(function (p) {
+          return swappable(p.series) && (!v || p.series === v)
+        })
+      }
       async function apply(variant) {
         var ns = m.querySelector('[data-s]').value,
           from = m.querySelector('[data-from]').value,
@@ -5569,8 +5593,9 @@
           glassChanged = 0
         await ensurePJ()
         var cur = PJ.project
-        var positions = (cur.positions || []).map(function (p) {
-          if (!okS(p.series)) return p
+        if (!variant && !pp.n()) return toast('Önce en az bir poz seçin')
+        var positions = (cur.positions || []).map(function (p, i) {
+          if (!okS(p.series) || !pp.has(p, i)) return p
           var q = Object.assign({}, p, { series: ns, title: retitle(PJ.catalog || {}, p.title, p.series, ns) })
           if (p.series !== ns) changed++
           var ng = fitGlass(p.glass)
@@ -5603,6 +5628,209 @@
       }
       m.querySelector('[data-variant]').onclick = function () {
         apply(true)
+      }
+    })
+  }
+  // ---- Toplu işlemlerde poz seçici (kullanıcı 09.12: "uygulanacak pozları tek tek seçebilelim ya da hepsi diye bir seçenek olsun")
+  function ppKey(p, i) {
+    return p && p.id ? 'id:' + p.id : 'i:' + i
+  }
+  function ppHtml(pr, okFn) {
+    var S = (PJ.catalog && PJ.catalog.series) || {}
+    var rows = (pr.positions || [])
+      .map(function (p, i) {
+        var s = S[p.series],
+          sn = s ? String(s.shortName || s.name || p.series).split(' (')[0] : p.series || '',
+          can = !okFn || okFn(p.series)
+        var info = [p.title && !/^Poz$/i.test(p.title) ? p.title : '', sn, Math.round(p.width || 0) + '×' + Math.round(p.height || 0), (Math.max(1, p.qty) || 1) + ' ad'].filter(Boolean).join(' · ')
+        return '<label class="ozk-pp-r' + (can ? '' : ' off') + '"><input type="checkbox" data-pp="' + esc(ppKey(p, i)) + '"' + (can ? ' checked' : ' disabled') + '><b>' + esc(posLabel(p, i)) + '</b><span>' + esc(info) + '</span></label>'
+      })
+      .join('')
+    return '<div class="ozk-pp"><div class="ozk-pp-h"><b>Uygulanacak pozlar</b><label><input type="checkbox" data-pp-all checked> Hepsi</label><small data-pp-n></small></div><div class="ozk-pp-l">' + rows + '</div></div>'
+  }
+  function ppWire(m) {
+    var all = m.querySelector('[data-pp-all]'),
+      n = m.querySelector('[data-pp-n]')
+    function boxes() {
+      return [].slice.call(m.querySelectorAll('[data-pp]:not(:disabled)'))
+    }
+    function cnt() {
+      return boxes().filter(function (x) {
+        return x.checked
+      }).length
+    }
+    function upd() {
+      var b = boxes().length,
+        c = cnt()
+      all.checked = b > 0 && c === b
+      all.indeterminate = c > 0 && c < b
+      n.textContent = c + ' / ' + b + ' poz seçili'
+    }
+    all.onchange = function () {
+      boxes().forEach(function (x) {
+        x.checked = all.checked
+      })
+      upd()
+    }
+    m.querySelector('.ozk-pp-l').addEventListener('change', upd)
+    upd()
+    return {
+      n: cnt,
+      set: function (fn) {
+        var ps = (PJ.project && PJ.project.positions) || []
+        boxes().forEach(function (x) {
+          var k = x.getAttribute('data-pp'),
+            i = -1
+          ps.some(function (p, j) {
+            if (ppKey(p, j) === k) i = j
+            return i >= 0
+          })
+          x.checked = i >= 0 && !!fn(ps[i], i)
+        })
+        upd()
+      },
+      has: function (p, i) {
+        var k = ppKey(p, i)
+        return boxes().some(function (x) {
+          return x.checked && x.getAttribute('data-pp') === k
+        })
+      },
+    }
+  }
+  // Programın otomatik aksesuar rengi kuralı (Beyaz → Beyaz, antrasit / gri / siyah → Gümüş Gri, diğer → Koyu Kahve)
+  function hwRule(c) {
+    return c === 'WHITE' || c === 'CREAM_WHITE' ? 'Beyaz' : /^(ANTHRACITE|ANTHRACITE_SMOOTH|BLACK|SILVER_GREY|RAL7040|BASALT_GREY|QUARTZ_GREY|ALUX_DB703)$/.test(c) ? 'Gümüş Gri' : 'Koyu Kahve'
+  }
+  // ---- Toplu düzenle: panjur · sineklik · denizlik · eşik · karolaj · kasa yükseltme · aksesuar rengi (kullanıcı 09.12)
+  // Yalnız pozun alanlarını programın kendi panelindeki gibi değiştirir; fiyatı program hesaplar. "Değiştirme" seçili alan dokunulmaz.
+  var SH_T = { monoblock: [195, 230, 'subtract', 'Monoblok 195×230'], external: [165, 165, 'subtract', 'Dıştan Alu 165×165'], hidden_lento: [300, 300, 'add', 'Gizli Lento 300×300'] }
+  function extrasBulkOpen() {
+    var m0 = aiModal('<div class="ozk-ai-h"><b>🧰 Toplu Düzenle</b><button data-x>✕</button></div><p class="ozk-ai-p">Proje bilgileri yükleniyor…</p>')
+    m0.querySelector('[data-x]').onclick = aiClose
+    var back = APP ? null : currentTab()
+    ensurePJ().then(function () {
+      if (back) clickTab(back)
+      var pr = PJ.project
+      if (!pr || !(pr.positions || []).length) return (m0.querySelector('.ozk-ai-p').textContent = 'Projede poz yok.')
+      function sel(k, label, list) {
+        return (
+          '<label class="ozk-ai-lbl ozk-bk-f">' + label + '<select data-k="' + k + '"><option value="">— Değiştirme —</option>' +
+          list
+            .map(function (o) {
+              return '<option value="' + esc(o[0]) + '">' + esc(o[1]) + '</option>'
+            })
+            .join('') +
+          '</select></label>'
+        )
+      }
+      var m = aiModal(
+        '<div class="ozk-ai-h"><b>🧰 Toplu Düzenle</b><button data-x>✕</button></div>' +
+          '<div class="ozk-bk-go"><button data-o="glass">🪟 Cam…</button><button data-o="color">🎨 Renk…</button><button data-o="series">🧱 Profil sistemi…</button></div>' +
+          '<p class="ozk-ai-p">Seçtiğiniz özellikler işaretli pozların hepsine birden uygulanır; “Değiştirme” kalanlara dokunulmaz.</p>' +
+          '<div class="ozk-bk-g">' +
+          sel('sh', 'Panjur', [['off', 'Panjur yok (kaldır)'], ['monoblock', 'Monoblok 195×230'], ['external', 'Dıştan Alu 165×165'], ['hidden_lento', 'Gizli Lento 300×300']]) +
+          sel('fs', 'Sineklik', [['NONE', 'Sineklik yok (kaldır)'], ['SABIT', 'Plise Sürme Sineklik'], ['MENTESELI', 'Menteşeli Sineklik'], ['PILELI_YATAY', 'Pileli Yatay Sineklik'], ['PILELI_DIKEY', 'Pileli Dikey Sineklik']]) +
+          sel('fb', 'Denizlik (Fensterbank)', [['on', 'Ekle'], ['off', 'Kaldır']]) +
+          sel('th', 'Kapı eşiği (yalnız kapılarda)', [['pvc', '4 Kenar PVC Kasa Eşik'], ['alu20', '20 mm Alüminyum Düşük Eşik']]) +
+          sel('mu', 'Cam içi karolaj', [['on', 'Ekle'], ['off', 'Kaldır']]) +
+          sel('fx', 'Kasa yükseltme (ek profil)', [['on', 'Ekle'], ['off', 'Kaldır']]) +
+          sel('hw', 'Aksesuar / kol rengi', [['auto', 'Otomatik (renge göre)'], ['Beyaz', 'Beyaz'], ['Gümüş Gri', 'Gümüş Gri'], ['Koyu Kahve', 'Koyu Kahve']]) +
+          '</div>' +
+          '<div class="ozk-bk-x" data-mu-x hidden><span>Karolaj:</span> dikey <input type="number" min="0" max="6" value="1" data-mu-c> yatay <input type="number" min="0" max="6" value="2" data-mu-r> kalınlık <select data-mu-w><option value="18">18 mm</option><option value="26" selected>26 mm</option><option value="45">45 mm</option></select></div>' +
+          '<div class="ozk-bk-x" data-fx-x hidden><span>Kasa yükseltme:</span> <input type="number" min="10" max="200" value="35" data-fx-s> mm · <label><input type="checkbox" data-fx-b checked> Alt</label><label><input type="checkbox" data-fx-t> Üst</label><label><input type="checkbox" data-fx-l> Sol</label><label><input type="checkbox" data-fx-r> Sağ</label></div>' +
+          ppHtml(pr) +
+          '<label class="ozk-ai-chk"><input type="checkbox" data-units checked> Birleşik pozların diğer birimlerine de uygula</label>' +
+          '<p class="ozk-ai-p">Fiyat program tarafından yeniden hesaplanır. İşlem geri alınabilir (Ctrl+Z).</p>' +
+          '<div class="ozk-ai-f"><span data-msg></span><button class="ozk-ai-go" data-apply>Seçili pozlara uygula</button></div>',
+      )
+      m.querySelector('[data-x]').onclick = aiClose
+      var pp = ppWire(m)
+      m.querySelector('.ozk-bk-go').onclick = function (e) {
+        var b = e.target.closest('[data-o]')
+        if (!b) return
+        var o = b.getAttribute('data-o')
+        aiClose()
+        if (o === 'glass') glassBulkOpen()
+        else if (o === 'color') colorBulkOpen()
+        else seriesBulkOpen()
+      }
+      function v(k) {
+        return m.querySelector('[data-k="' + k + '"]').value
+      }
+      m.querySelector('.ozk-bk-g').addEventListener('change', function () {
+        m.querySelector('[data-mu-x]').hidden = v('mu') !== 'on'
+        m.querySelector('[data-fx-x]').hidden = v('fx') !== 'on'
+      })
+      m.querySelector('[data-apply]').onclick = async function () {
+        if (roBlock()) return
+        var V = { sh: v('sh'), fs: v('fs'), fb: v('fb'), th: v('th'), mu: v('mu'), fx: v('fx'), hw: v('hw') }
+        if (!Object.keys(V).some(function (k) {
+          return V[k]
+        }))
+          return toast('Değiştirilecek bir özellik seçin')
+        if (!pp.n()) return toast('Önce en az bir poz seçin')
+        var units = m.querySelector('[data-units]').checked
+        function num(sel, d, lo, hi) {
+          var x = parseInt(m.querySelector(sel).value, 10)
+          return isFinite(x) ? Math.max(lo, Math.min(hi, x)) : d
+        }
+        var MU = { cols: num('[data-mu-c]', 1, 0, 6), rows: num('[data-mu-r]', 2, 0, 6), widthMm: num('[data-mu-w]', 26, 18, 45) }
+        var FX = { size: num('[data-fx-s]', 35, 10, 200), bottom: m.querySelector('[data-fx-b]').checked, top: m.querySelector('[data-fx-t]').checked, left: m.querySelector('[data-fx-l]').checked, right: m.querySelector('[data-fx-r]').checked }
+        // own = birleşik birim: yalnız kendi değeri olan alanlar değişir (yoksa ana pozdan alır)
+        function patch(x, own) {
+          var y = Object.assign({}, x)
+          function has(k) {
+            return !own || Object.prototype.hasOwnProperty.call(x, k)
+          }
+          if (V.sh && has('shutter')) {
+            var s0 = x.shutter || {}
+            if (V.sh === 'off') y.shutter = Object.assign({}, s0, { enabled: false })
+            else if (!(s0.enabled && s0.type === V.sh)) {
+              var t = SH_T[V.sh]
+              y.shutter = Object.assign({}, s0, { enabled: true, type: V.sh, boxHeight: t[0], boxDepth: t[1], mode: t[2] })
+            }
+          }
+          if (V.fs && has('flyscreen')) y.flyscreen = Object.assign({}, typeof x.flyscreen === 'object' && x.flyscreen ? x.flyscreen : {}, { type: V.fs })
+          if (V.fb && has('fensterbank')) y.fensterbank = Object.assign({}, x.fensterbank || {}, { enabled: V.fb === 'on' })
+          if (V.th && has('threshold')) y.threshold = V.th
+          if (V.mu && has('muntin')) {
+            var m0 = typeof x.muntin === 'object' && x.muntin ? x.muntin : {}
+            y.muntin = V.mu === 'on' ? Object.assign({}, m0, MU, { enabled: true }) : Object.assign({}, m0, { enabled: false })
+          }
+          if (V.fx && has('frameExt')) y.frameExt = V.fx === 'on' ? Object.assign({}, x.frameExt || {}, FX, { enabled: true }) : Object.assign({}, x.frameExt || {}, { enabled: false })
+          if (V.hw && has('techSpecs')) {
+            var ts = Object.assign({}, x.techSpecs || {})
+            if (V.hw === 'auto') {
+              ts.hardwareColorAuto = true
+              ts.hardwareColorPreset = hwRule(x.color || 'WHITE')
+            } else {
+              ts.hardwareColorAuto = false
+              ts.hardwareColorPreset = V.hw
+            }
+            y.techSpecs = ts
+          }
+          return y
+        }
+        var changed = 0
+        await ensurePJ()
+        var __ap = function (cur) {
+          changed = 0
+          var positions = (cur.positions || []).map(function (p, i) {
+            if (!pp.has(p, i)) return p
+            var q = patch(p, false)
+            if (units && Array.isArray(p.coupledUnits))
+              q.coupledUnits = p.coupledUnits.map(function (u) {
+                return u ? patch(u, true) : u
+              })
+            if (JSON.stringify(q) !== JSON.stringify(p)) changed++
+            return q
+          })
+          return Object.assign({}, cur, { positions: positions })
+        }
+        __ap(PJ.project)
+        editPJ(__ap)
+        aiClose()
+        toast('Toplu düzenleme: ' + changed + ' poz güncellendi')
       }
     })
   }
@@ -9407,6 +9635,7 @@
       '<div class="ozk-tools">' +
         '<button data-t="unit">📏 Ünite çizimi (fiyatsız, ölçülü)</button>' +
         '<button data-t="pd">🔎 Poz detay kesiti (A-A / B-B)</button>' +
+        '<button data-t="bulk">🧰 Toplu düzenle: panjur · sineklik · denizlik · eşik · karolaj (poz seçerek)</button>' +
         '<button data-t="series">🧱 Profil sistemi değiştir / varyant ekle</button>' +
         '<button data-t="glass">🪟 Tüm camları değiştir</button>' +
         '<button data-t="pcolor">🎨 Tüm projenin rengini değiştir</button>' +
@@ -9422,7 +9651,8 @@
           if (!b) return
           var t = b.getAttribute('data-t')
           closePop()
-          if (t === 'series') seriesBulkOpen()
+          if (t === 'bulk') extrasBulkOpen()
+          else if (t === 'series') seriesBulkOpen()
           else if (t === 'unit') unitOpen()
           else if (t === 'pd') pdOpen()
           else if (t === 'glass') glassBulkOpen()
@@ -12967,6 +13197,7 @@
       return APP
     },
     docOpen: docOpen,
+    extrasBulkOpen: extrasBulkOpen,
     shareHTML: shareHTML,
     tplToggle: tplToggle,
     roBlock: roBlock,
