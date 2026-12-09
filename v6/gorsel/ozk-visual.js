@@ -6004,7 +6004,7 @@
       }, ms || 20000)
     })
   }
-  function erpOpen(lid) {
+  function erpOpen(lid, after) {
     ERP.openReq = true
     // ERP → Teklifler → Düzenle: o projeyi çizimde aç (açık proje önce kaydedilir)
     saveNow()
@@ -6020,6 +6020,19 @@
           setTimeout(function () {
             clickNav(/^Çizim/)
           }, 200)
+          // v13.135: ERP Teklifler'de "Satışa döndü" seçildi → proje açılır açılmaz Satış oldu penceresi (satış + depo + üretim paketi)
+          if (after === 'sold') {
+            var t0 = Date.now()
+            ;(function wait() {
+              var cur = null
+              try {
+                cur = APP && APP.getProject()
+              } catch (e) {}
+              if ((!cur || cur.id !== lid) && Date.now() - t0 < 8000) return setTimeout(wait, 200)
+              setTimeout(soldFlow, 400)
+            })()
+            return toast('Teklif satışa döndü — satışı onayla, depo ve üretime gitsin')
+          }
           toast('Teklif açıldı — düzenlemeye devam edebilirsin')
         })
       })
@@ -6072,7 +6085,7 @@
       return
     }
     if (d.type === 'oie:open' && d.localId) {
-      erpOpen(d.localId)
+      erpOpen(d.localId, d.sold ? 'sold' : '')
       return
     }
     if (d.reqId && ERP.pending[d.reqId]) {
