@@ -7139,6 +7139,7 @@
         })
         if (mx) pr.quoteNo = String(mx + 1)
         pr.revision = 0
+        pbUnpin(pr)
         pr.projectName = base + ' (Kopya)'
       }
       return pr
@@ -11318,8 +11319,95 @@
       return cat
     }
   }
+  /* ---- v13.135 fiyat defteri (kullanıcı 10.12: "inova sürme için fiyatlar bu şekilde olsun … fiyat güncellemesi yaptırdığımda daha önceki
+     verilen tekliflerin fiyatlarıyla da oynuyorsun … güncelle fiyatı sonraki vereceğimiz tekliflerde devam etsin"). Katalog fiyatı yeni değere
+     geçer; değişiklik tarihinden ÖNCE açılmış ve o seriyi kullanan projelere eski birim fiyat proje fiyat düzeltmesi (priceOverrides) olarak
+     bir kez çakılır (elle yazılmış düzeltmeye dokunulmaz) → eski teklifin tutarı değişmez. Yeni proje / "Kopya — yeni teklif no" yeni fiyatla. */
+  var PB = [
+    {
+      v: 1, from: '2026-12-10', series: 'REHAU_INOVA',
+      // ABT ile aynı (INOVA 3000×2300 renkli: kasa 25, kanat 25, ortakayıt 35 €/m); beyaz = renkli / 1,2 (katalog oranı)
+      set: { frame: [20.83, 25], winSash: [20.83, 25], doorSash: [20.83, 25], mullion: [29.17, 35] },
+      old: {
+        'profile|334508/09|white': 23.5, 'profile|334508/09|colored': 28.2,
+        'profile|334511/12|white': 24.2, 'profile|334511/12|colored': 29.04,
+        'profile|334513/14|white': 25.8, 'profile|334513/14|colored': 30.96,
+      },
+    },
+  ]
+  var PB_VER = PB[PB.length - 1].v
+  function pbSetSeries(sr, set) {
+    var pf = Object.assign({}, sr.profiles)
+    Object.keys(set).forEach(function (r) {
+      if (pf[r]) pf[r] = Object.assign({}, pf[r], { white: set[r][0], colored: set[r][1] })
+    })
+    return Object.assign({}, sr, { profiles: pf })
+  }
+  function pbCatalog(cat, defs) {
+    try {
+      PB.forEach(function (b) {
+        var d = defs && defs.series && defs.series[b.series]
+        if (d && d.profiles) defs.series[b.series] = pbSetSeries(d, b.set)
+      })
+      var have = (cat && +cat.ozkPB) || 0
+      if (!cat || !cat.series || have >= PB_VER) return cat
+      var ser = Object.assign({}, cat.series)
+      PB.forEach(function (b) {
+        if (b.v > have && ser[b.series] && ser[b.series].profiles) ser[b.series] = pbSetSeries(ser[b.series], b.set)
+      })
+      return Object.assign({}, cat, { series: ser, ozkPB: PB_VER })
+    } catch (e) {
+      return cat
+    }
+  }
+  function pbDate(d) {
+    d = String(d || '').trim()
+    var m = d.match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{4})/)
+    if (m) return m[3] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[1]).slice(-2)
+    return d.slice(0, 10)
+  }
+  // projeyi yüklerken: fiyat değişikliğinden önceki projeye eski birim fiyatları çak (bir kez; proje.priceBook damgası)
+  function pbPin(pr) {
+    try {
+      if (!pr || typeof pr !== 'object' || !Array.isArray(pr.positions)) return pr
+      var have = +pr.priceBook || 0
+      if (have >= PB_VER) return pr
+      var d = pbDate(pr.date), js = null, ov = null, pin = null
+      PB.forEach(function (b) {
+        if (b.v <= have || (d && d >= b.from)) return
+        if (js === null) js = JSON.stringify(pr.positions)
+        if (js.indexOf('"' + b.series + '"') < 0) return
+        ov = ov || Object.assign({}, pr.priceOverrides && typeof pr.priceOverrides === 'object' ? pr.priceOverrides : {})
+        pin = pin || Object.assign({}, pr.pbPin || {})
+        Object.keys(b.old).forEach(function (k) {
+          if (!Object.prototype.hasOwnProperty.call(ov, k)) {
+            ov[k] = b.old[k]
+            pin[k] = b.old[k]
+          }
+        })
+      })
+      var o = Object.assign({}, pr, { priceBook: PB_VER })
+      if (ov) o.priceOverrides = ov
+      if (pin) o.pbPin = pin
+      return o
+    } catch (e) {
+      return pr
+    }
+  }
+  // "Kopya — yeni teklif no" = yeni teklif → çakılı eski fiyatlar kalkar (elle değiştirilmişse kalır); revize teklif eski fiyatla devam eder
+  function pbUnpin(pr) {
+    if (!pr || !pr.pbPin) return pr
+    var ov = Object.assign({}, pr.priceOverrides || {})
+    Object.keys(pr.pbPin).forEach(function (k) {
+      if (ov[k] === pr.pbPin[k]) delete ov[k]
+    })
+    pr.priceOverrides = ov
+    delete pr.pbPin
+    pr.priceBook = PB_VER
+    return pr
+  }
   function glassHike(cat, defs) {
-    cat = inovaFix(cat, defs)
+    cat = pbCatalog(inovaFix(cat, defs), defs)
     try {
       if (defs && defs.glasses)
         Object.keys(defs.glasses).forEach(function (k) {
@@ -13754,6 +13842,7 @@
     fsAttach: fsAttach,
     hwBrand: hwBrand,
     hwNames: hwNames,
+    pbPin: pbPin,
     hwRebrand: hwRebrand,
     muAttach: muAttach,
     muLabel: muLabel,

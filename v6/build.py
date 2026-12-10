@@ -245,6 +245,11 @@ sub(E('Array.from(new Set(Y.map(re=>re.hardwareBrand))).join(" + ")," — ",Sl(_
 sub(E('," — ",Sl(_,A)," · ",j.isAluPanelDoor'),
     '," — ",Sl(_,A),(window.OZKV&&OZKV.hwNames?OZKV.hwNames(A.leaves,t):"")," · ",j.isAluPanelDoor', 'teklif: seçilen aksesuar adı')
 
+# v13.135 fiyat defteri: proje normalleştirilirken (her yükleme yolu: açılış, Projeler, ERP, JSON, kayıtlı liste) fiyat değişikliğinden
+# önceki projeye eski birim fiyat çakılır (OZKV.pbPin) → verilmiş tekliflerin tutarı katalog fiyatı değişse de oynamaz.
+sub(E('function Xa(i,e){const t=S0("default");'),
+    'function Xa(i,e){i=window.OZKV&&OZKV.pbPin?OZKV.pbPin(i):i;const t=S0("default");', 'fiyat defteri: eski projeye eski fiyat')
+
 # Cam fiyatları +%7 (kullanıcı isteği, 12.2026): tüm camlar (panel / dolgu hariç), tüm para birimleri (fiyat EUR tabanlı,
 # diğer kurlar bundan çevrilir). Tek seferlik: varsayılanlar + kayıtlı katalog bir kez artar (katalogda ozkGlassHike işareti),
 # sonradan eklenen / elle değiştirilen fiyatlara bir daha dokunulmaz. GlassTool'un önerdiği cam fiyatı da +%7.
