@@ -2340,13 +2340,54 @@
       })
       .join(' ')
     var title = (pdfName('quote') || 'Teklif').replace(/-/g, ' ')
-    return (
+    return shareDedupe(
       '<!doctype html><html ' + at + '><head><meta charset="utf-8"><meta name="viewport" content="width=900">' +
       '<meta name="robots" content="noindex,nofollow"><title>' + esc(title) + '</title><style>' + css.join('\n') + '</style>' +
       '<style>html,body{background:#e9edf1!important;margin:0}body{padding:24px 0 40px}.ozk-share{max-width:210mm;margin:0 auto}' +
       '@media print{html,body{background:#fff!important;padding:0}}</style></head><body><main class="ozk-share">' +
       cl.outerHTML + piShareHTML() + '</main></body></html>'
     )
+  }
+  /* v13.145 (kullanıcı 10.12: "Online link oluşturulamadı: Maximum call stack size exceeded"): renk dokuları her poz
+     çiziminde aynı görsel olarak tekrar ediyor (11 pozda 9 görsel 151 kez → 6,5 MB; gzip uzak tekrarı yakalamıyor).
+     Tekrar eden her data:image bir kez sona yorum olarak yazılır (oie-du:N), yerlerinde oie-du/N/ kalır;
+     müşteri sayfası (functions/teklif) açarken geri yerleştirir → müşterinin gördüğü sayfa birebir aynı. */
+  function shareDedupe(h) {
+    var K = 'data:image/', occ = [], cnt = Object.create(null), i = 0
+    while ((i = h.indexOf(K, i)) >= 0) {
+      var b = h.indexOf(';base64,', i)
+      if (b < 0 || b - i > 40) {
+        i += K.length
+        continue
+      }
+      var j = b + 8
+      for (var c; j < h.length; j++) {
+        c = h.charCodeAt(j)
+        if (!((c >= 65 && c <= 90) || (c >= 97 && c <= 122) || (c >= 48 && c <= 57) || c === 43 || c === 47 || c === 61)) break
+      }
+      if (j - i >= 1000) {
+        var u = h.slice(i, j)
+        occ.push([i, j, u])
+        cnt[u] = (cnt[u] || 0) + 1
+      }
+      i = j
+    }
+    var ids = Object.create(null), defs = [], out = [], p = 0
+    occ.forEach(function (o) {
+      if (cnt[o[2]] < 2) return
+      var n = ids[o[2]]
+      if (n === undefined) {
+        n = ids[o[2]] = defs.length
+        defs.push('<' + '!--oie-du:' + n + ':' + o[2] + '--' + '>')
+      }
+      out.push(h.slice(p, o[0]), 'oie-du/' + n + '/')
+      p = o[1]
+    })
+    if (!defs.length) return h
+    out.push(h.slice(p))
+    var r = out.join(''),
+      e = r.lastIndexOf('</body>')
+    return e < 0 ? r + defs.join('') : r.slice(0, e) + defs.join('') + r.slice(e)
   }
   var SHARE_POS = 0
   var PI_OPEN = '<' + '!--oie-pi--' + '>', PI_CLOSE = '<' + '!--/oie-pi--' + '>'
@@ -14250,6 +14291,7 @@
     docOpen: docOpen,
     extrasBulkOpen: extrasBulkOpen,
     shareHTML: shareHTML,
+    shareDedupe: shareDedupe,
     tplToggle: tplToggle,
     roBlock: roBlock,
     slidePair: slidePair,
