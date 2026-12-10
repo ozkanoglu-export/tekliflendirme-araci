@@ -11313,7 +11313,26 @@
   // varsayılan + her kayıtlı katalog her yüklemede 1000 € (EUR taban; diğer kurlar bundan çevrilir). Eski 2000 €.
   var INOVA_HW = 'REHAU_INOVA_PISTONLU',
     INOVA_EUR = 1000
+  // Mikro havalandırma yazısı sistemden kalktı (kullanıcı 10.12): kayıtlı katalogdaki seri conta açıklamasından da silinir (yalnız yazı).
+  var MV_RX = /\s*\(\s*4\s*mm\s+Mikro\s+Havaland[ıi]rmal[ıi]\s*\)/i
+  function mvFix(cat) {
+    try {
+      var sr = cat && cat.series, out = null
+      if (!sr) return cat
+      Object.keys(sr).forEach(function (k) {
+        var x = sr[k]
+        if (x && typeof x.sealSystem === 'string' && MV_RX.test(x.sealSystem)) {
+          out = out || Object.assign({}, sr)
+          out[k] = Object.assign({}, x, { sealSystem: x.sealSystem.replace(MV_RX, '') })
+        }
+      })
+      return out ? Object.assign({}, cat, { series: out }) : cat
+    } catch (e) {
+      return cat
+    }
+  }
   function inovaFix(cat, defs) {
+    cat = mvFix(cat)
     try {
       if (defs && defs.hardware && defs.hardware[INOVA_HW]) defs.hardware[INOVA_HW].price = INOVA_EUR
       var h = cat && cat.hardware && cat.hardware[INOVA_HW]

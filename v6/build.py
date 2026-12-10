@@ -923,6 +923,15 @@ subL('` · ${h.microVent}: ${J.microVentilation?h.yes:h.no}`]})})()})', '` · ${
 subL('children:h.notesHeader})', 'children:window.OZKV&&OZKV.notesHdr?OZKV.notesHdr(h.notesHeader,c.language,(E.unitFlyscreens&&E.unitFlyscreens.length>0)||A.flyscreenSpec.enabled):h.notesHeader})', 'teklif: notlar başlığı yalnız kullanılan')
 # Low-E zaten Sinerji (kullanıcı 10.12: "lowe yazan yerdeki sinerji yazılarını kaldır")
 subL('name:"Şişecam Low-E Cam (Isıcam Sinerji)",shortName:"Low-E (Sinerji)"', 'name:"Şişecam Low-E Cam",shortName:"Low-E"', 'cam: Low-E adında Sinerji yok')
+# Sabit doğramada (kanatsız) kol / aksesuar yok → teklifte Aksesuar / Donanım ve Kol Rengi satırı çıkmaz; Mikro havalandırma
+# yazısı sistemden kaldırıldı (kullanıcı 10.12: "doğramada kol yok ama kol rengi yazıyor … mikro havalandırma komple kaldır"). Fiyata girmiyordu.
+subL('n.jsxs("tr",{className:"border-b border-slate-100 bg-indigo-50/40",children:[n.jsx("td",{className:"border-e border-indigo-100 px-2 py-1 font-bold text-[#002b5c]",children:h.hardware})', 'A.sashes.length>0&&n.jsxs("tr",{className:"border-b border-slate-100 bg-indigo-50/40",children:[n.jsx("td",{className:"border-e border-indigo-100 px-2 py-1 font-bold text-[#002b5c]",children:h.hardware})', 'teklif: sabitte donanım satırı yok')
+subL('n.jsxs("tr",{className:"border-b border-slate-100",children:[n.jsx("td",{className:"border-e border-indigo-100 px-2 py-0.5 italic text-slate-500",children:h.handleColor})', 'A.sashes.length>0&&n.jsxs("tr",{className:"border-b border-slate-100",children:[n.jsx("td",{className:"border-e border-indigo-100 px-2 py-0.5 italic text-slate-500",children:h.handleColor})', 'teklif: sabitte kol rengi satırı yok')
+subL(',!j.isAluPanelDoor&&` · ${h.microVent}: ${J.microVentilation?h.yes:h.no}`]', ']', 'teklif: mikro havalandırma yok')
+subL('sealSystem:"İç-Dış 2’li TPE Conta (4 mm Mikro Havalandırmalı)"', 'sealSystem:"İç-Dış 2’li TPE Conta"', 'seri: contada mikro havalandırma yazısı yok')
+# Alt alta (kullanıcı 10.12: "tek düze yan yana olmayacak alt alta olsun"): Ek Profil / Panjur / Denizlik ve Destek Sacı satırlarında da ' · ' parçalar alt satıra.
+subL('children:oe.join(" · ")})]})', 'children:(window.OZKV&&OZKV.qBr||((x,a)=>a))(n,oe.map((x,i)=>i?" · "+x:x))})]})', 'teklif: ek profil satırı alt alta')
+subL('`${Se.label} (${pt(E.steelMeters)} m · ${pt(E.steelWeightKg,1)} kg)${j.technicalMeta?.steelSpec?` · ${j.technicalMeta.steelSpec}`:""}`', '(window.OZKV&&OZKV.qBr||((x,a)=>a))(n,[`${Se.label} (${pt(E.steelMeters)} m · ${pt(E.steelWeightKg,1)} kg)`,j.technicalMeta?.steelSpec?` · ${j.technicalMeta.steelSpec}`:""])', 'teklif: destek sacı satırı alt alta')
 
 # ------------------------------------------------------------ tema CSS
 CANVAS_TO_PAPER = {
