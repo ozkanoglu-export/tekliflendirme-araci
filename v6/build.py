@@ -922,6 +922,13 @@ subL('&&" · 3 Kancalı Dilli Kilitli Sistem"]})]})', '&&" · 3 Kancalı Dilli K
 subL('n.jsxs(n.Fragment,{children:[n.jsx("strong",{children:re?`İç: Kaldır-Sür Kolu', 'n.jsxs(n.Fragment,{children:' + QB + 'n.jsx("strong",{children:re?`İç: Kaldır-Sür Kolu', 'teklif: kol rengi alt satır (baş)')
 subL('` · ${h.microVent}: ${J.microVentilation?h.yes:h.no}`]})})()})', '` · ${h.microVent}: ${J.microVentilation?h.yes:h.no}`])})})()})', 'teklif: kol rengi alt satır (son)')
 subL('children:h.notesHeader})', 'children:window.OZKV&&OZKV.notesHdr?OZKV.notesHdr(h.notesHeader,c.language,(E.unitFlyscreens&&E.unitFlyscreens.length>0)||A.flyscreenSpec.enabled):h.notesHeader})', 'teklif: notlar başlığı yalnız kullanılan')
+# Ses yalıtımı Şişecam GlassTool'a göre (kullanıcı 10.12: "6.6+12+4+12+4.4 Şişecam'da 50 dB, bizde 47 … daha iyi entegre et, o değeri
+# düzelt"): üçlü camda 2+ lamine plaka ve en az biri akustik PVB ise ikinci lamine ayrı yaprakta ayrıca sönümler → +3 dB (66.2A+12+4+12+44.2A
+# 47 → 50 = Şişecam). Çift / tek cam ve akustiksiz üçlüler AYNI. Yeni cama ozkRw:2 damgası (eski kayıtlı camlar OZKV.rwFix ile bir kez +3).
+subL('let ae=0,oe=0,le=!1;for(const Ee of t)if(Ee.isLaminated){oe+=1;const Ue=Mr[Ee.pvbType]??Mr.std_076;Ue.acoustic&&(le=!0),ae=Math.max(ae,Ue.rwBonusDb)}const Y=oe>=2?ae+2.5:ae,',
+     'let ae=0,oe=0,le=!1;for(const Ee of t)if(Ee.isLaminated){oe+=1;const Ue=Mr[Ee.pvbType]??Mr.std_076;Ue.acoustic&&(le=!0),ae=Math.max(ae,Ue.rwBonusDb)}const Y=(oe>=2?ae+2.5:ae)+(e===3&&oe>=2&&le?3:0),',
+     'cam: üçlü akustik lamine Rw Şişecam ile aynı')
+subL('shadingCoeff:t.shadingCoeff,rwDb:t.rwDb,sisecamSpec:', 'shadingCoeff:t.shadingCoeff,rwDb:t.rwDb,ozkRw:2,sisecamSpec:', 'cam: yeni GlassTool camı Rw damgası')
 # Low-E zaten Sinerji (kullanıcı 10.12: "lowe yazan yerdeki sinerji yazılarını kaldır")
 subL('name:"Şişecam Low-E Cam (Isıcam Sinerji)",shortName:"Low-E (Sinerji)"', 'name:"Şişecam Low-E Cam",shortName:"Low-E"', 'cam: Low-E adında Sinerji yok')
 # Sabit doğramada (kanatsız) kol / aksesuar yok → teklifte Aksesuar / Donanım ve Kol Rengi satırı çıkmaz; Mikro havalandırma

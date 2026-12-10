@@ -417,6 +417,10 @@
         '</div></div>' +
         '<label class="ozk-ai-lbl">Fiyat (€ / m², KDV hariç)<input data-p type="number" min="0" step="0.01" value="' + esc(String(Y.price || '')) + '"></label>' +
         '<p class="ozk-ai-p" style="margin-top:-4px">GlassTool önerisi: ' + esc(String(Y.price)) + ' € / m² (cam zammı dahil). Değiştirirsen yazdığın fiyat kaydedilir.</p>' +
+        (Y.rwDb
+          ? '<label class="ozk-ai-lbl">Ses yalıtımı Rw (dB)<input data-rw type="number" min="20" max="60" step="1" value="' + esc(String(Y.rwDb)) + '"></label>' +
+            '<p class="ozk-ai-p" style="margin-top:-4px">Hesaplanan: ' + esc(String(Y.rwDb)) + ' dB. Şişecam GlassTool (glasstool.sisecam.com) aynı dizilimde farklı gösteriyorsa onu yaz — teklifte ve cam listesinde o yazılır.</p>'
+          : '') +
         '<div class="ozk-ai-f"><span data-msg></span><button class="ozk-ai-go" data-ok>Kaydet</button></div>',
     )
     m.querySelector('[data-x]').onclick = aiClose
@@ -435,7 +439,15 @@
       if (!sr) return (msg.textContent = '⚠ Görünüm / renk seçin')
       if (!(pr > 0)) return (msg.textContent = '⚠ Fiyatı girin (0\'dan büyük)')
       var st = sr.value
-      var Y2 = Object.assign({}, Y, {
+      var rwI = m.querySelector('[data-rw]'),
+        rwV = rwI ? Math.round(+String(rwI.value).replace(',', '.')) : 0,
+        rwX = {}
+      if (rwI && String(rwI.value).trim() !== '') {
+        if (!(rwV >= 20 && rwV <= 60)) return (msg.textContent = '⚠ Rw 20–60 dB arasında olmalı')
+        if (rwV !== Math.round(+Y.rwDb))
+          rwX = { rwDb: rwV, ozkRw: 2, ozkRwSrc: 'sisecam', sisecamSpec: String(Y.sisecamSpec || '').replace(/Rw \d+ dB/, 'Rw ' + rwV + ' dB') }
+      }
+      var Y2 = Object.assign({}, Y, rwX, {
         name: nm,
         category: c,
         price: Math.round(pr * 100) / 100,
@@ -11611,8 +11623,42 @@
       return cat
     }
   }
+  // Ses yalıtımı (kullanıcı 10.12: Şişecam GlassTool 66.2A+12+4+12+44.2A = 50 dB, bizde 47): bu düzeltmeden önce kaydedilmiş GlassTool
+  // camlarında (ozkRw damgası yok, elle Şişecam değeri yazılmamış) dizilim üçlü, 2+ lamine, en az biri akustik (.2A / .4A) ise Rw bir kez +3
+  // (en çok 52; hesap aracındaki yeni formülle aynı). Yalnız Rw yazısı; fiyat, Ug, kalınlık aynı.
+  function rwNeeds(g) {
+    if (!g || !/^SISECAM_/.test(String(g.key || '')) || g.ozkRw || !(+g.rwDb > 0)) return false
+    var seg = String(g.sisecamSpec || '').split(' · ')[0].replace(/^Şişecam\s*/, '').split('+')
+    if (seg.length < 5) return false
+    var lam = seg.filter(function (x) {
+      return /^\s*\d+\.\d/.test(x)
+    })
+    return lam.length >= 2 && lam.some(function (x) {
+      return /^\s*\d+\.\dA/.test(x)
+    })
+  }
+  function rwFix(cat) {
+    try {
+      var G = cat && cat.glasses, out = null
+      if (!G) return cat
+      Object.keys(G).forEach(function (k) {
+        var g = G[k]
+        if (!rwNeeds(g)) return
+        var rw = Math.min(52, Math.round(+g.rwDb) + 3)
+        out = out || Object.assign({}, G)
+        out[k] = Object.assign({}, g, {
+          rwDb: rw,
+          ozkRw: 2,
+          sisecamSpec: String(g.sisecamSpec || '').replace(/Rw \d+ dB/, 'Rw ' + rw + ' dB'),
+        })
+      })
+      return out ? Object.assign({}, cat, { glasses: out }) : cat
+    } catch (e) {
+      return cat
+    }
+  }
   function inovaFix(cat, defs) {
-    cat = mvFix(cat)
+    cat = rwFix(mvFix(cat))
     try {
       if (defs && defs.hardware && defs.hardware[INOVA_HW]) defs.hardware[INOVA_HW].price = INOVA_EUR
       var h = cat && cat.hardware && cat.hardware[INOVA_HW]
@@ -14434,6 +14480,7 @@
     },
     g6Suggest: g6Suggest,
     gtSave: gtSave,
+    rwFix: rwFix,
     g6Open: g6Open,
     isLambri: isLambri,
     camPatch: camPatch,
