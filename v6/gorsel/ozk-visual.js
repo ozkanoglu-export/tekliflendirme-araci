@@ -11334,6 +11334,16 @@
         'profile|334513/14|white': 25.8, 'profile|334513/14|colored': 30.96,
       },
     },
+    {
+      // v13.138 basit sürme seti 2 kanatlık fiyattan HAREKETLİ KANAT BAŞINA fiyata (yarı); adet = hareketli kanat (2) → tutar aynı.
+      // Birim değişikliği (fiyat değil): kayıtlı katalog ve projelerdeki elle yazılmış birim fiyat da yarıya iner (tarih fark etmez).
+      v: 2, unit: 0.5,
+      hw: {
+        SURME_PERGE_SET: [46.36, 'Yerli Sürme Kanat Aksesuar Seti'],
+        ROTO_SURME_CIFT_KOL: [61.74, 'İthal Roto Sürme Kanat Aksesuarı (SLINOVA)'],
+        ROTO_SURME_4_SET: [123.48, 'İthal Roto Sürme 4 Kanat — Orta Kanat Aksesuarı (SLINOVA)'],
+      },
+    },
   ]
   var PB_VER = PB[PB.length - 1].v
   function pbSetSeries(sr, set) {
@@ -11346,16 +11356,33 @@
   function pbCatalog(cat, defs) {
     try {
       PB.forEach(function (b) {
-        var d = defs && defs.series && defs.series[b.series]
+        var d = b.series && defs && defs.series && defs.series[b.series]
         if (d && d.profiles) defs.series[b.series] = pbSetSeries(d, b.set)
+        if (b.hw && defs && defs.hardware)
+          Object.keys(b.hw).forEach(function (k) {
+            var h = defs.hardware[k]
+            if (h) { h.price = b.hw[k][0]; h.name = b.hw[k][1] }
+          })
       })
+      // varsayılandan kopyalanan yeni katalog zaten yeni birimde doğar → bir daha çevrilmez
+      if (defs && typeof defs === 'object') defs.ozkPB = PB_VER
       var have = (cat && +cat.ozkPB) || 0
       if (!cat || !cat.series || have >= PB_VER) return cat
-      var ser = Object.assign({}, cat.series)
+      var ser = Object.assign({}, cat.series), hwo = cat.hardware ? Object.assign({}, cat.hardware) : null
       PB.forEach(function (b) {
-        if (b.v > have && ser[b.series] && ser[b.series].profiles) ser[b.series] = pbSetSeries(ser[b.series], b.set)
+        if (b.v <= have) return
+        if (b.series && ser[b.series] && ser[b.series].profiles) ser[b.series] = pbSetSeries(ser[b.series], b.set)
+        if (b.hw && hwo)
+          Object.keys(b.hw).forEach(function (k) {
+            var h = hwo[k]
+            // yeni birim fiyatındaysa (varsayılandan doğmuş) dokunma; değilse (eski 2 kanat fiyatı / elle yazılmış) aynı oranda
+            if (h && h.price !== b.hw[k][0]) hwo[k] = Object.assign({}, h, { price: Math.round(h.price * b.unit * 100) / 100, name: b.hw[k][1] })
+            else if (h) hwo[k] = Object.assign({}, h, { name: b.hw[k][1] })
+          })
       })
-      return Object.assign({}, cat, { series: ser, ozkPB: PB_VER })
+      var out = Object.assign({}, cat, { series: ser, ozkPB: PB_VER })
+      if (hwo) out.hardware = hwo
+      return out
     } catch (e) {
       return cat
     }
@@ -11374,7 +11401,20 @@
       if (have >= PB_VER) return pr
       var d = pbDate(pr.date), js = null, ov = null, pin = null
       PB.forEach(function (b) {
-        if (b.v <= have || (d && d >= b.from)) return
+        if (b.v <= have) return
+        if (b.hw) {
+          // birim değişikliği: projede bu setlere elle yazılmış birim fiyat varsa aynı oranda (tutar değişmesin)
+          var po = pr.priceOverrides && typeof pr.priceOverrides === 'object' ? pr.priceOverrides : null
+          Object.keys(b.hw).forEach(function (k) {
+            var key = 'hw|' + k
+            if (po && typeof po[key] === 'number') {
+              ov = ov || Object.assign({}, po)
+              ov[key] = Math.round(po[key] * b.unit * 1000) / 1000
+            }
+          })
+          return
+        }
+        if (d && d >= b.from) return
         if (js === null) js = JSON.stringify(pr.positions)
         if (js.indexOf('"' + b.series + '"') < 0) return
         ov = ov || Object.assign({}, pr.priceOverrides && typeof pr.priceOverrides === 'object' ? pr.priceOverrides : {})
@@ -11443,7 +11483,8 @@
     if (slideK) {
       var ss = (g.sashes || []).filter(function (s) { return s && s.rect })
       ;ss.forEach(function (s) {
-        if (s.opening === 'slide' || s.opening === 'liftslide') out.push({ w: r(s.rect.w), h: r(s.rect.h), k: 'slide', x: r(s.rect.x), y: r(s.rect.y) })
+        // v13.138 basit sürmede "Sabit kanat" (ozFixed) hareketli sayılmaz → sineklik yalnız hareketli kanada
+        if ((s.opening === 'slide' || s.opening === 'liftslide') && !s.ozFixed) out.push({ w: r(s.rect.w), h: r(s.rect.h), k: 'slide', x: r(s.rect.x), y: r(s.rect.y) })
       })
       // v13.124 (kullanıcı 09.12: "Perge'de iki kanat da sürgülü açıldığı için sineklik yükseltmesiyle iki kanadı kapatacak şekilde
       //   ayarlıyoruz; aynı şekilde plise ve duble"): bütün kanatlar hareketliyse sineklik bütün kasayı kapatır — tek parça ya da
@@ -12326,7 +12367,7 @@
       order = []
     ;(geo.sashes || []).forEach(function (s) {
       var k = s.door && s.opening !== 'liftslide' && s.opening !== 'slide' ? 'door' : s.opening || 'turn'
-      var lbl = (T.ops[k] || T.ops.turn) + (s.hinge === 'left' || s.hinge === 'right' ? ' (' + (s.hinge === 'left' ? T.l : T.r) + ')' : '')
+      var lbl = s.ozFixed ? T.fixed : (T.ops[k] || T.ops.turn) + (s.hinge === 'left' || s.hinge === 'right' ? ' (' + (s.hinge === 'left' ? T.l : T.r) + ')' : '')
       if (!m[lbl]) {
         m[lbl] = 0
         order.push(lbl)
@@ -13843,6 +13884,7 @@
     hwBrand: hwBrand,
     hwNames: hwNames,
     pbPin: pbPin,
+    pbVer: PB_VER,
     hwRebrand: hwRebrand,
     muAttach: muAttach,
     muLabel: muLabel,

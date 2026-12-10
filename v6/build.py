@@ -249,6 +249,23 @@ sub(E('," — ",Sl(_,A)," · ",j.isAluPanelDoor'),
 # önceki projeye eski birim fiyat çakılır (OZKV.pbPin) → verilmiş tekliflerin tutarı katalog fiyatı değişse de oynamaz.
 sub(E('function Xa(i,e){const t=S0("default");'),
     'function Xa(i,e){i=window.OZKV&&OZKV.pbPin?OZKV.pbPin(i):i;const t=S0("default");', 'fiyat defteri: eski projeye eski fiyat')
+# yeni proje fiyat defterinin güncel sürümüyle doğar (kayıtta priceBook kalır → birim çevirisi bir daha uygulanmaz)
+sub(E('function S0(i="default"){const e=new Date()'),
+    'function S0(i="default"){const _r=S0_(i);if(_r&&window.OZKV&&OZKV.pbVer)_r.priceBook=OZKV.pbVer;return _r}function S0_(i="default"){const e=new Date()', 'fiyat defteri: yeni proje damgalı')
+
+# v13.138 basit sürme (Perge / SLINOVA / SLINOVA X): aksesuar seti HAREKETLİ KANAT BAŞINA (kullanıcı 10.12: "perge çift sürme için şuanki
+# aksesuar fiyatı 2 kanat için olan fiyat, yarıya düşür, hareketli kanat başı bir aksesuar … sabit kanat yapma seçeneğimiz de olsun").
+# Set fiyatı katalogda yarıya iner (OZKV.pbCatalog), adet = hareketli kanat sayısı (2) → mevcut teklif tutarı AYNI; "Sabit kanat"
+# (slideLeftHandle "fixed") seçilince sol (4 kanatta sol orta) kanat sabit, kolsuz, kaymaz → 1 set.
+sub(E('p=e.slideLeftHandle??"flush_pull",b=(t.brand||"").toUpperCase().includes("REHAU"),k=(e.root.kind==="leaf"&&e.root.hardware?e.root.hardware:null)??(b?c?"ROTO_SURME_4_SET":"ROTO_SURME_CIFT_KOL":"SURME_PERGE_SET");if(i.leaves.push({id:l,fill:"sash",rect:{x:0,y:0,w:r,h:o},edges:{l:"frame",t:"frame",r:"frame",b:"frame"},hardwareKey:k,handleMode:v'),
+    '_ozF=e.slideLeftHandle==="fixed",p=_ozF?"none":e.slideLeftHandle??"flush_pull",b=(t.brand||"").toUpperCase().includes("REHAU"),k=(e.root.kind==="leaf"&&e.root.hardware?e.root.hardware:null)??(b?c?"ROTO_SURME_4_SET":"ROTO_SURME_CIFT_KOL":"SURME_PERGE_SET");if(i.leaves.push({id:l,fill:"sash",rect:{x:0,y:0,w:r,h:o},edges:{l:"frame",t:"frame",r:"frame",b:"frame"},hardwareKey:k,hwQty:_ozF?1:2,ozFixedSash:_ozF,handleMode:v',
+    'basit sürme: hareketli kanat başına set + sabit kanat')
+sub(E('slideDir:-1,slideTrack:1,slideTravelMm:j}),i.panes.push({leafId:l,rect:{x:E.x'),
+    'slideDir:_ozF?0:-1,slideTrack:1,slideTravelMm:_ozF?0:j}),i.panes.push({leafId:l,rect:{x:E.x', 'basit sürme 4 kanat: sol orta sabit')
+sub(E('[["flush_pull","Havuz Kol"],["none","Kolsuz"],["lever","Standart"]].map'),
+    '[["flush_pull","Havuz Kol"],["none","Kolsuz"],["lever","Standart"],...(Qe.kind==="slide2"?[["fixed","Sabit kanat"]]:[])].map', 'basit sürme: Sabit kanat seçeneği')
+sub(E('return r+(i.slideScheme==="4_panel"?`${m} 4 Kanat Sürme (Sabit + 2 Orta Hareketli + Sabit)`:`${m} Çift Kanat Sürme`)'),
+    'return r+(i.slideScheme==="4_panel"?(i.slideLeftHandle==="fixed"?`${m} 4 Kanat Sürme (Sabit + Sabit + Hareketli + Sabit)`:`${m} 4 Kanat Sürme (Sabit + 2 Orta Hareketli + Sabit)`):i.slideLeftHandle==="fixed"?`${m} Sürme (Sabit + Hareketli)`:`${m} Çift Kanat Sürme`)', 'basit sürme: sabit kanatlı poz adı')
 
 # Cam fiyatları +%7 (kullanıcı isteği, 12.2026): tüm camlar (panel / dolgu hariç), tüm para birimleri (fiyat EUR tabanlı,
 # diğer kurlar bundan çevrilir). Tek seferlik: varsayılanlar + kayıtlı katalog bir kez artar (katalogda ozkGlassHike işareti),
@@ -726,6 +743,11 @@ for _kind, _tail in (('ts', rf',{ID}=\3\.slideLeftHandle\?\?"flush_pull"'), ('hs
         js = js[:_p] + f'hwQty:{_cv}?2:1,' + js[_p:]
         print('  ✓ HST / 880 Şema C: 2 hareketli kanat → 2 aksesuar seti')
 
+sub(E('y=e.slideLeftHandle??"flush_pull",v=(t.brand'),
+    'y=e.slideLeftHandle&&e.slideLeftHandle!=="fixed"?e.slideLeftHandle:"flush_pull",v=(t.brand', 'thermo sürme: sabit kanat seçimi basit sürmeye özel')
+sub(E('handleStyle:p,slideDir:_ozF?0:-1'), 'ozFixed:_ozF,handleStyle:p,slideDir:_ozF?0:-1', 'basit sürme 4 kanat: sabit kanat işareti')
+sub(E('handleSide:"left",handleStyle:p,slideDir:0,slideTrack:0'), 'handleSide:"left",ozFixed:_ozF,handleStyle:p,slideDir:0,slideTrack:0', 'basit sürme: sabit kanat işareti')
+sub(E('k&&ge.opening==="slide"&&n.jsx("path",{d:we?'), 'k&&ge.opening==="slide"&&!ge.ozFixed&&n.jsx("path",{d:we?', '2D: sabit sürme kanadında ok yok')
 _mt = find1(rf'if\(({ID})\.kind==="slide2"\)\{{const ({ID})=({ID})\|\|"Sürme";return ({ID})\+\(({ID})\.slideScheme==="4_panel"\?', 'poz açıklaması (sürme)')
 js = js[:_mt.start()] + f'{{const _oz={OZ}&&OZKV.slideTitle&&OZKV.slideTitle({_mt.group(5)},{_mt.group(1)},{_mt.group(3)});if(_oz)return {_mt.group(4)}+_oz}}' + js[_mt.start():]
 print('  ✓ sürme şemaları: poz açıklaması (yalnız yeni şemalar)')

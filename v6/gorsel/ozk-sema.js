@@ -93,7 +93,7 @@
     var REH = (t.brand || '').toUpperCase().indexOf('REHAU') >= 0
     var INO = t.key === 'REHAU_INOVA', SLD = t.key === 'REHAU_SYNEGO_SLIDE'
     var hs = kind === 'hs'
-    var yS = e.slideLeftHandle || 'flush_pull'
+    var yS = e.slideLeftHandle && e.slideLeftHandle !== 'fixed' ? e.slideLeftHandle : 'flush_pull'
     var P = panels(e, lay), N = P.length
     var wts = lay.w || P.split('').map(function () { return 1 })
     var sumW = wts.reduce(function (a, b) { return a + b }, 0)
