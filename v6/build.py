@@ -891,6 +891,17 @@ _pseg2, _n5 = re.subn(rf'(?<![\w$]){re.escape(_y)}(?![\w$])(?=[,):])', f'{_y}*({
 js = js[:_pk.end()] + _pseg[:_pq.start()] + _pseg2 + js[_pke:]
 print(f'  ✓ depo listesi: kanat başına set ({_n5} yer)')
 
+# v13.139 Ek barel (kullanıcı 10.12): kanat düğümünde barrel → geometri kanadına ozBarrel (OZKV.brAttach) → fiyat hw|BAREL_EK
+# (katalog 35 €, EUR taban → diğer para birimleri otomatik), depo listesi; aksesuarı zaten barelliyse sayılmaz (OZKV.brN).
+sub(E('return window.OZKV&&OZKV.fsAttach?OZKV.fsAttach(i,__g):__g}function lo0('),
+    'return window.OZKV&&OZKV.fsAttach?(OZKV.brAttach?OZKV.brAttach(i,OZKV.fsAttach(i,__g)):OZKV.fsAttach(i,__g)):__g}function lo0(', 'barel: geometriye işaret')
+sub(E('for(const Te of l.leaves)Te.hardwareKey&&tt.set(Te.hardwareKey,(tt.get(Te.hardwareKey)??0)+(Te.hwQty||1));'),
+    'for(const Te of l.leaves)Te.hardwareKey&&tt.set(Te.hardwareKey,(tt.get(Te.hardwareKey)??0)+(Te.hwQty||1));for(const Te of l.leaves){const __b=window.OZKV&&OZKV.brN?OZKV.brN(Te,e):0;__b&&e.hardware.BAREL_EK&&tt.set("BAREL_EK",(tt.get("BAREL_EK")??0)+__b)}', 'barel: fiyat (hw|BAREL_EK)')
+sub(E('O.pozMap.set(v,(O.pozMap.get(v)??0)+y*(E.hwQty||1))}const w=e.colors[k.color]?.name??k.color;'),
+    'O.pozMap.set(v,(O.pozMap.get(v)??0)+y*(E.hwQty||1))}for(const E of g.leaves){const __b=window.OZKV&&OZKV.brN?OZKV.brN(E,e):0,L=__b&&e.hardware.BAREL_EK;if(!L)continue;const j=`BAREL_EK|${x}`;let O=t.get(j);O||(O={code:"BAREL_EK",name:L.name,brand:"",colorLabel:x,qty:0,leftCount:0,rightCount:0,positionsNote:"",pozMap:new Map},t.set(j,O)),O.qty+=y*__b,O.pozMap.set(v,(O.pozMap.get(v)??0)+y*__b)}const w=e.colors[k.color]?.name??k.color;', 'barel: depo listesi')
+sub(E('},xe)})]})]})})()]})]}),Ee==="addons"'),
+    '},xe)})]}),window.OZKV&&OZKV.brUi?OZKV.brUi(n,Tt,Q,we,x):null]})})()]})]}),Ee==="addons"', 'barel: aksesuar altında "Barel ekle"')
+
 # ------------------------------------------------------------ tema CSS
 CANVAS_TO_PAPER = {
     '#94a3b8': '#475569', '#38bdf8': '#0284c7', '#7dd3fc': '#0369a1', '#334155': '#94a3b8', '#fbbf24': '#b45309',

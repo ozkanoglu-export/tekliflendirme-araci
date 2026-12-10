@@ -5809,6 +5809,8 @@
         var nm = h && h.name ? hwClean(h.name) : '' // marka satırın başında zaten yazıyor
         if (nm && seen.indexOf(nm) < 0) seen.push(nm)
       })
+      // v13.139 ek barel teklifte aksesuar adının yanında
+      if ((leaves || []).some(function (l) { return brN(l, cat) > 0 })) seen.push('Ek Barel (Anahtarlı Silindir)')
       return seen.length ? ' · ' + seen.join(' + ') : ''
     } catch (e) { return '' }
   }
@@ -8280,6 +8282,7 @@
      Sütunlar: TR | EN | DE | FR | NL | IT | RU | AR | ES | PT. Bu satırlar I18N_TERMS'ün ÖNÜNE eklenir (aynı anahtarda bunlar geçerli).
      Yalnız teklif yazısı değişir; fiyat / ölçü / kayıt değişmez. */
   var I18N_FIX = [
+    ['Ek Barel (Anahtarlı Silindir)', 'Extra Key Cylinder', 'Zusätzlicher Schließzylinder', 'Cylindre à clé supplémentaire', 'Extra cilinderslot', 'Cilindro con chiave aggiuntivo', 'Дополнительный цилиндр с ключом', 'أسطوانة قفل إضافية بمفتاح', 'Cilindro de llave adicional', 'Cilindro de chave adicional'],
     ['Parçalı panjur, kutu sayısı', 'Split roller shutter, number of boxes', 'Geteilter Rollladen, Anzahl Kästen', 'Volet roulant fractionné, nombre de coffres', 'Gedeeld rolluik, aantal kasten', 'Avvolgibile diviso, numero di cassonetti', 'Секционная рольставня, коробов', 'شتر مقسّم، عدد الصناديق', 'Persiana dividida, número de cajones', 'Estore dividido, número de caixas'],
     ['HOK', 'Floating Mullion', 'Stulp', 'battement', 'stolp', 'battuta', 'штульп', 'قائم التقاء', 'encuentro', 'encontro'],
     ['Çift Kanat HOK', 'Double Sash with Floating Mullion,', 'Zweiflügelig mit Stulp', 'Deux vantaux à battement', 'Dubbel stolp', 'Due ante con battuta', 'Двустворчатое штульповое', 'ضلفتان بقائم التقاء', 'Doble hoja con encuentro', 'Duas folhas com encontro'],
@@ -11344,6 +11347,11 @@
         ROTO_SURME_4_SET: [123.48, 'İthal Roto Sürme 4 Kanat — Orta Kanat Aksesuarı (SLINOVA)'],
       },
     },
+    {
+      // v13.139 ek barel (kullanıcı 10.12: "her profile barel ekleyebilelim … barel fiyatı 35 euro, diğer para birimlerine otomatik")
+      v: 3,
+      add: { BAREL_EK: { key: 'BAREL_EK', code: 'BAREL', name: 'Ek Barel (Anahtarlı Silindir)', price: 35, category: 'barel' } },
+    },
   ]
   var PB_VER = PB[PB.length - 1].v
   function pbSetSeries(sr, set) {
@@ -11363,6 +11371,10 @@
             var h = defs.hardware[k]
             if (h) { h.price = b.hw[k][0]; h.name = b.hw[k][1] }
           })
+        if (b.add && defs && defs.hardware)
+          Object.keys(b.add).forEach(function (k) {
+            if (!defs.hardware[k]) defs.hardware[k] = Object.assign({}, b.add[k])
+          })
       })
       // varsayılandan kopyalanan yeni katalog zaten yeni birimde doğar → bir daha çevrilmez
       if (defs && typeof defs === 'object') defs.ozkPB = PB_VER
@@ -11378,6 +11390,11 @@
             // yeni birim fiyatındaysa (varsayılandan doğmuş) dokunma; değilse (eski 2 kanat fiyatı / elle yazılmış) aynı oranda
             if (h && h.price !== b.hw[k][0]) hwo[k] = Object.assign({}, h, { price: Math.round(h.price * b.unit * 100) / 100, name: b.hw[k][1] })
             else if (h) hwo[k] = Object.assign({}, h, { name: b.hw[k][1] })
+          })
+        // yeni kalem: kayıtlı katalogda yoksa eklenir (varsa — elle değiştirilmiş fiyat — dokunulmaz)
+        if (b.add && hwo)
+          Object.keys(b.add).forEach(function (k) {
+            if (!hwo[k]) hwo[k] = Object.assign({}, b.add[k])
           })
       })
       var out = Object.assign({}, cat, { series: ser, ozkPB: PB_VER })
@@ -11414,7 +11431,7 @@
           })
           return
         }
-        if (d && d >= b.from) return
+        if (!b.series || (d && d >= b.from)) return
         if (js === null) js = JSON.stringify(pr.positions)
         if (js.indexOf('"' + b.series + '"') < 0) return
         ov = ov || Object.assign({}, pr.priceOverrides && typeof pr.priceOverrides === 'object' ? pr.priceOverrides : {})
@@ -11560,6 +11577,55 @@
     var m = [], ix = {}
     ps.forEach(function (q) { var t = q.w + 'x' + q.h; if (ix[t] == null) { ix[t] = m.length; m.push({ n: 0, w: q.w, h: q.h, mw: q.mw, mh: q.mh }) } m[ix[t]].n++ })
     return m
+  }
+  // ---- v13.139 Ek barel (kullanıcı 10.12: "her profile barel ekleyebilelim sürmeden tut da basit sürmeye hbsb ye kadar ve kapı profili
+  // kullanılan bütün doğramalara kadar, zaten barelli olan aksesuarlarla oynama ama aksesuar yerinde ek olarak barel ekle seçeneğimiz olsun";
+  // "barel fiyatı 35 euro"): kanat düğümünde `barrel: 1` → geometri kanadına ozBarrel → fiyat hw|BAREL_EK (katalog, EUR taban),
+  // depo listesi ve teklif. Kanadın aksesuarı zaten barelliyse sayılmaz.
+  var BR_KEY = 'BAREL_EK', BR_RX = /barel|brl\.|silindir|cylinder/i
+  function brHas(h) {
+    return !!(h && BR_RX.test(h.name || ''))
+  }
+  function brAttach(pos, g) {
+    try {
+      if (!g || !g.leaves || !pos || !pos.root) return g
+      var ids = {}
+      ;(function walk(n) {
+        if (!n) return
+        if (n.kind === 'split' && n.children)
+          n.children.forEach(function (c) {
+            walk(c && c.field ? c.field : c)
+          })
+        else if (n.barrel) ids[n.id] = 1
+      })(pos.root)
+      g.leaves.forEach(function (l) {
+        if (ids[l.id] && l.hardwareKey) l.ozBarrel = 1
+      })
+    } catch (e) {}
+    return g
+  }
+  function brN(l, cat) {
+    if (!l || !l.ozBarrel || !l.hardwareKey) return 0
+    return brHas(cat && cat.hardware && cat.hardware[l.hardwareKey]) ? 0 : l.ozBarrel
+  }
+  // aksesuar seçicinin altında tik: "＋ Barel ekle" (aksesuar zaten barelliyse gösterilmez)
+  function brUi(n, node, hw, set, cat) {
+    try {
+      if (!node || !hw || brHas(hw)) return null
+      var b = cat && cat.hardware && cat.hardware[BR_KEY]
+      if (!b) return null
+      return n.jsxs('label', {
+        className: 'flex cursor-pointer items-center gap-1.5 rounded border border-ink-800 bg-ink-900 px-2 py-1 text-[10.5px] text-ink-200',
+        title: 'Bu kanada ek anahtarlı barel (silindir) — fiyata ve depo listesine eklenir',
+        children: [
+          n.jsx('input', { type: 'checkbox', 'data-ozk-barrel': '1', checked: !!node.barrel, onChange: function (e) { set({ barrel: e.target.checked ? 1 : void 0 }) } }),
+          '＋ Barel ekle (anahtarlı silindir)',
+          n.jsx('span', { className: 'ml-auto font-mono font-bold text-gold-300', children: (+b.price || 0).toFixed(2) + ' €' }),
+        ],
+      })
+    } catch (e) {
+      return null
+    }
   }
   function fsAttach(pos, g) {
     try {
@@ -13885,6 +13951,9 @@
     hwNames: hwNames,
     pbPin: pbPin,
     pbVer: PB_VER,
+    brAttach: brAttach,
+    brN: brN,
+    brUi: brUi,
     hwRebrand: hwRebrand,
     muAttach: muAttach,
     muLabel: muLabel,
