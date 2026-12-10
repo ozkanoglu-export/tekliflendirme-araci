@@ -8282,6 +8282,9 @@
      Sütunlar: TR | EN | DE | FR | NL | IT | RU | AR | ES | PT. Bu satırlar I18N_TERMS'ün ÖNÜNE eklenir (aynı anahtarda bunlar geçerli).
      Yalnız teklif yazısı değişir; fiyat / ölçü / kayıt değişmez. */
   var I18N_FIX = [
+    ['— pencere kanadı', '— window sash', '— Fensterflügel', '— ouvrant de fenêtre', '— raamvleugel', '— anta finestra', '— створка окна', '— ضلفة نافذة', '— hoja de ventana', '— folha de janela'],
+    ['— kapı kanadı', '— door leaf', '— Türflügel', '— vantail de porte', '— deurvleugel', '— anta porta', '— дверное полотно', '— ضلفة باب', '— hoja de puerta', '— folha de porta'],
+    ['— sürme kanat', '— sliding sash', '— Schiebeflügel', '— vantail coulissant', '— schuifvleugel', '— anta scorrevole', '— раздвижная створка', '— ضلفة منزلقة', '— hoja corredera', '— folha de correr'],
     ['Ek Barel (Anahtarlı Silindir)', 'Extra Key Cylinder', 'Zusätzlicher Schließzylinder', 'Cylindre à clé supplémentaire', 'Extra cilinderslot', 'Cilindro con chiave aggiuntivo', 'Дополнительный цилиндр с ключом', 'أسطوانة قفل إضافية بمفتاح', 'Cilindro de llave adicional', 'Cilindro de chave adicional'],
     ['Parçalı panjur, kutu sayısı', 'Split roller shutter, number of boxes', 'Geteilter Rollladen, Anzahl Kästen', 'Volet roulant fractionné, nombre de coffres', 'Gedeeld rolluik, aantal kasten', 'Avvolgibile diviso, numero di cassonetti', 'Секционная рольставня, коробов', 'شتر مقسّم، عدد الصناديق', 'Persiana dividida, número de cajones', 'Estore dividido, número de caixas'],
     ['HOK', 'Floating Mullion', 'Stulp', 'battement', 'stolp', 'battuta', 'штульп', 'قائم التقاء', 'encuentro', 'encontro'],
@@ -13060,7 +13063,61 @@
     [/\bcentre\b/g, 'center'], [/\bCentre\b/g, 'Center'], [/\bgrey\b/g, 'gray'], [/\bGrey\b/g, 'Gray'], [/\bmetre(s?)\b/g, 'meter$1'],
     [/\bMetre(s?)\b/g, 'Meter$1'], [/\bfavourite\b/g, 'favorite'], [/\b([Gg])alvanised\b/g, '$1alvanized'], [/\b([Ii])nsulated glass unit\b/g, '$1nsulated glass'], [/\bcheque\b/g, 'check'], [/\bTotalling\b/g, 'Totaling'], [/\btotalling\b/g, 'totaling'],
     [/\bfly ?screen(s?)\b/gi, 'insect screen$1'], [/\bAmount due\b/g, 'Amount due'],
+    // v13.140 sade ABD İngilizcesi (kullanıcı 10.12: "usa ingilizcesine geçtiğimizde gb ingilizcesi gibi ağır bir ingilizce kullanma")
+    [/\bOuter Frame\b/g, 'Frame'], [/\bNet Frame Size\b/g, 'Frame size (net)'], [/\bTotal Outer Size\b/g, 'overall size'],
+    [/\bAdd-on \/ Shutter \/ Sill Profile\b/g, 'Extras'], [/\bGlazing \/ Infill\b/g, 'Glass'], [/\bGlazing Used\b/g, 'Glass'],
+    [/\bSash Profile\b/g, 'Sash'], [/\bHardware \/ Handle Colou?r\b/g, 'Handle'], [/\bThermal Transmittance \(Uw\)/g, 'U-value (Uw)'],
+    [/\bThermal transmittance \(Uw\)/g, 'U-value (Uw)'], [/\bUnit Weight \/ Perimeter\b/g, 'Weight / perimeter / area'],
+    [/\bSteel Reinforcement\b/g, 'Steel reinforcement'], [/ · Inward Opening\b/g, ' · Opens inward'], [/ · Outward Opening\b/g, ' · Opens outward'], [/\bInward Opening Door Sash\b/g, 'Inward-opening door sash'], [/\bOutward Opening Door Sash\b/g, 'Outward-opening door sash'],
+    [/\bInternal Georgian Bars \(in Glass\)/g, 'Grilles between the glass'], [/\bGeorgian Bars\b/g, 'Grilles'],
+    [/\bHandle Height \(from bottom\)/g, 'Handle height'], [/\bMicro-ventilation\b/g, 'Micro vent'],
+    [/\bWindow Sill Profile\b/g, 'Window sill'], [/\bSpecial Sub-Sill Extension\b/g, 'Sill extension'],
+    [/\bSpecial Frame Extension under Threshold\b/g, 'Frame extension under threshold'],
+    [/\b(\d+) Section Composite Unit\b/g, '$1-section unit'], [/\b(\d+) Unit Coupled Unit\b/g, '$1 units combined'], [/\bCoupled Position\b/g, 'Combined unit'], [/\bSingle Leaf Door\b/g, 'Single door'],
+    [/\bTilt & Turn Window & Door, Security Version\b/g, 'Tilt & turn hardware, security grade'],
+    [/\bDoor with Latch Lock, Espagnolette & Cylinder\b/g, 'Door lock with latch, multipoint locking & key cylinder'],
+    [/\bPalletizing Cost\b/g, 'Pallets'], [/\bExport Packaging & Crate\b/g, 'Export crating'], [/\bFreight \/ Transport\b/g, 'Shipping'],
+    [/Destination import duties and local VAT are borne by the buyer\./g, 'Import duties and local taxes at destination are paid by the buyer.'],
+    [/Installation and scaffolding are excluded \(supply-only contract\)\./g, 'Installation and scaffolding are not included (supply only).'],
+    [/Remaining 50% balance must be settled prior to dispatch\./g, 'The remaining 50% is due before shipment.'],
+    [/Production lead time is (\S+) weeks following 50% advance payment and signed drawing approval\./g, 'Production takes $1 weeks after the 50% deposit and the signed drawing approval.'],
+    [/\bBuyer country VAT\b/g, "Local taxes (buyer's country)"], [/\bDrawn By\b/g, 'Prepared by'],
+    [/\bWINDOW & DOOR SYSTEMS QUOTATION\b/g, 'WINDOW & DOOR QUOTE'],
   ]
+  // v13.140 teklif satırında " · " ile başlayan parçalar alt satıra (kullanıcı 10.12: sarı noktalar — Sıcak Kenar, aksesuar seti,
+  // Sol kanat havuz kol, Mikro havalandırma). Yalnız görünüm.
+  function qBr(n, a) {
+    try {
+      var out = [], k = 0
+      for (var i = 0; i < a.length; i++) {
+        var x = a[i]
+        if (typeof x === 'string' && x.length > 3 && x.slice(0, 3) === ' · ') {
+          out.push(n.jsx('br', {}, 'ozb' + k++))
+          out.push(x.slice(3))
+        } else out.push(x)
+      }
+      return out
+    } catch (e) {
+      return a
+    }
+  }
+  // "Teknik Notlar & Sineklik / Panjur Detayı" başlığı yalnız kullanılan malzemeyi söyler (notlarda panjur hiç yok; sineklik varsa yazılır)
+  var NOTES_H = {
+    TR: ['Teknik Notlar', 'Teknik Notlar & Sineklik Detayı'],
+    EN: ['Technical Notes', 'Technical Notes & Insect Screen'],
+    DE: ['Technische Hinweise', 'Technische Hinweise & Insektenschutz'],
+    NL: ['Technische opmerkingen', 'Technische opmerkingen & Hor'],
+    FR: ['Notes techniques', 'Notes techniques & Moustiquaire'],
+    IT: ['Note tecniche', 'Note tecniche & Zanzariera'],
+    RU: ['Технические примечания', 'Технические примечания и москитная сетка'],
+    AR: ['ملاحظات فنية', 'ملاحظات فنية وتفاصيل الناموسية'],
+    ES: ['Notas técnicas', 'Notas técnicas y mosquitera'],
+    PT: ['Notas técnicas', 'Notas técnicas e rede mosquiteira'],
+  }
+  function notesHdr(def, lang, fly) {
+    var r = NOTES_H[String(lang || '').toUpperCase()]
+    return r ? r[fly ? 1 : 0] : def
+  }
   function enVariant() {
     try {
       var pr = APP && APP.getProject()
@@ -13950,6 +14007,8 @@
     hwBrand: hwBrand,
     hwNames: hwNames,
     pbPin: pbPin,
+    qBr: qBr,
+    notesHdr: notesHdr,
     pbVer: PB_VER,
     brAttach: brAttach,
     brN: brN,

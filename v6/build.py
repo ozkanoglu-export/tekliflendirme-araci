@@ -902,6 +902,26 @@ sub(E('O.pozMap.set(v,(O.pozMap.get(v)??0)+y*(E.hwQty||1))}const w=e.colors[k.co
 sub(E('},xe)})]})]})})()]})]}),Ee==="addons"'),
     '},xe)})]}),window.OZKV&&OZKV.brUi?OZKV.brUi(n,Tt,Q,we,x):null]})})()]})]}),Ee==="addons"', 'barel: aksesuar altında "Barel ekle"')
 
+# ---- v13.140 teklif düzeltmeleri (kullanıcı 10.12, görsel 28): Dış Kasa / Kanat Profili'nde profil kodu, kasa kalınlığı ("75 mm") ve
+# görüş/derinlik notu ("117 mm (72+Z59) …") yok — bütün seriler; sürme kanatta "İçe Açılır" yazmaz; Cam / Donanım / Kol Rengi satırlarında
+# " · " ile başlayan parçalar alt satıra (OZKV.qBr); notlar başlığı yalnız kullanılan malzeme (panjur yok, sineklik varsa). Yalnız yazı.
+def subL(old, new, name):
+    sub(E(old), lambda m: new, name)
+subL('${ne.brand} ${ne.shortName}: ${ne.profiles.frame.code} (${ne.thickness}mm)`', '${ne.brand} ${ne.shortName}: ${ne.profiles.frame.name}`', 'teklif: kasa kodu yok (çok seri)')
+subL('`${re.code}, ${re.name}, ${j.thickness} mm${A.pervazFlangeMm>0?', '`${re.name}${A.pervazFlangeMm>0?', 'teklif: kasa kodu + kalınlık yok')
+subL('${j.technicalMeta?.sightlineMm?` · ${j.technicalMeta.sightlineMm}`:""}`})()', '`})()', 'teklif: derinlik/görüş notu yok')
+subL('return`${ne.code}, ${ne.name}${re.isFlushSash?" [Hemyüz / Flächenbündig]":""}${G?" · Dışa Açılır":" · İçe Açılır"}`',
+     'return`${ne.name}${re.isFlushSash?" [Hemyüz / Flächenbündig]":""}${A.sashes.every(z=>z.opening==="slide"||z.opening==="liftslide")?"":G?" · Dışa Açılır":" · İçe Açılır"}`', 'teklif: kanat kodu yok, sürmede açılım yönü yok')
+QB = '(window.OZKV&&OZKV.qBr||((x,a)=>a))(n,['
+subL('n.jsxs(n.Fragment,{children:[(window.OZKV?OZKV.gName(se,c.language):se.name)," [Ug=",pt(se.ug,2),"] (",se.thicknessMm??24,"mm) · ",he.label,',
+     'n.jsxs(n.Fragment,{children:' + QB + '(window.OZKV?OZKV.gName(se,c.language):se.name)," [Ug=",pt(se.ug,2),"] (",se.thicknessMm??24,"mm)"," · "+he.label,', 'teklif: cam satırı alt satır (baş)')
+subL('OZKV.colorName(_.muntin.color):""})`))]})})]}),A.sashes.length>0', 'OZKV.colorName(_.muntin.color):""})`))])})})]}),A.sashes.length>0', 'teklif: cam satırı alt satır (son)')
+subL('n.jsxs("td",{className:"px-2 py-1 font-semibold",children:[(window.OZKV&&OZKV.hwBrand?', 'n.jsxs("td",{className:"px-2 py-1 font-semibold",children:' + QB + '(window.OZKV&&OZKV.hwBrand?', 'teklif: donanım alt satır (baş)')
+subL('&&" · 3 Kancalı Dilli Kilitli Sistem"]})]})', '&&" · 3 Kancalı Dilli Kilitli Sistem"])})]})', 'teklif: donanım alt satır (son)')
+subL('n.jsxs(n.Fragment,{children:[n.jsx("strong",{children:re?`İç: Kaldır-Sür Kolu', 'n.jsxs(n.Fragment,{children:' + QB + 'n.jsx("strong",{children:re?`İç: Kaldır-Sür Kolu', 'teklif: kol rengi alt satır (baş)')
+subL('` · ${h.microVent}: ${J.microVentilation?h.yes:h.no}`]})})()})', '` · ${h.microVent}: ${J.microVentilation?h.yes:h.no}`])})})()})', 'teklif: kol rengi alt satır (son)')
+subL('children:h.notesHeader})', 'children:window.OZKV&&OZKV.notesHdr?OZKV.notesHdr(h.notesHeader,c.language,(E.unitFlyscreens&&E.unitFlyscreens.length>0)||A.flyscreenSpec.enabled):h.notesHeader})', 'teklif: notlar başlığı yalnız kullanılan')
+
 # ------------------------------------------------------------ tema CSS
 CANVAS_TO_PAPER = {
     '#94a3b8': '#475569', '#38bdf8': '#0284c7', '#7dd3fc': '#0369a1', '#334155': '#94a3b8', '#fbbf24': '#b45309',
