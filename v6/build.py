@@ -921,6 +921,8 @@ subL('&&" · 3 Kancalı Dilli Kilitli Sistem"]})]})', '&&" · 3 Kancalı Dilli K
 subL('n.jsxs(n.Fragment,{children:[n.jsx("strong",{children:re?`İç: Kaldır-Sür Kolu', 'n.jsxs(n.Fragment,{children:' + QB + 'n.jsx("strong",{children:re?`İç: Kaldır-Sür Kolu', 'teklif: kol rengi alt satır (baş)')
 subL('` · ${h.microVent}: ${J.microVentilation?h.yes:h.no}`]})})()})', '` · ${h.microVent}: ${J.microVentilation?h.yes:h.no}`])})})()})', 'teklif: kol rengi alt satır (son)')
 subL('children:h.notesHeader})', 'children:window.OZKV&&OZKV.notesHdr?OZKV.notesHdr(h.notesHeader,c.language,(E.unitFlyscreens&&E.unitFlyscreens.length>0)||A.flyscreenSpec.enabled):h.notesHeader})', 'teklif: notlar başlığı yalnız kullanılan')
+# Low-E zaten Sinerji (kullanıcı 10.12: "lowe yazan yerdeki sinerji yazılarını kaldır")
+subL('name:"Şişecam Low-E Cam (Isıcam Sinerji)",shortName:"Low-E (Sinerji)"', 'name:"Şişecam Low-E Cam",shortName:"Low-E"', 'cam: Low-E adında Sinerji yok')
 
 # ------------------------------------------------------------ tema CSS
 CANVAS_TO_PAPER = {
