@@ -8450,6 +8450,19 @@ new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
     Array.prototype.forEach.call(cl.querySelectorAll('canvas'), function (x) {
       x.remove()
     })
+    // v13.143 satın alma: müşteri sayfası her pozun altına "ölçüleri inceledim, onaylıyorum" imzasını buraya koyar
+    var pi = 0
+    Array.prototype.forEach.call(cl.querySelectorAll('.print-avoid-break.rounded-xl'), function (x) {
+      var cn = String(x.className || '')
+      if (cn.indexOf('border-indigo-200') < 0 && cn.indexOf('grid-cols-[200px_1fr_130px]') < 0) return
+      if (x.parentElement && x.parentElement.closest('[data-oie-pos]')) return
+      x.setAttribute('data-oie-pos', String(pi++))
+    })
+    var apb = Array.prototype.filter.call(cl.querySelectorAll('.print-avoid-break.border-dashed'), function (x) {
+      return !x.closest('[data-oie-pos]')
+    })
+    if (apb.length) apb[apb.length - 1].setAttribute('data-oie-sign', '1')
+    SHARE_POS = pi
     var at = Array.prototype.map
       .call(document.documentElement.attributes, function (a) {
         if (a.name === 'data-ozk-theme') return 'data-ozk-theme="day"'
@@ -8463,9 +8476,11 @@ new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
       '<meta name="robots" content="noindex,nofollow"><title>' + esc(title) + '</title><style>' + css.join('\n') + '</style>' +
       '<style>html,body{background:#e9edf1!important;margin:0}body{padding:24px 0 40px}.ozk-share{max-width:210mm;margin:0 auto}' +
       '@media print{html,body{background:#fff!important;padding:0}}</style></head><body><main class="ozk-share">' +
-      cl.outerHTML + '</main></body></html>'
+      cl.outerHTML + piShareHTML() + '</main></body></html>'
     )
   }
+  var SHARE_POS = 0
+  var PI_OPEN = '<' + '!--oie-pi--' + '>', PI_CLOSE = '<' + '!--/oie-pi--' + '>'
   function gzip64(s) {
     var st = new Blob([s]).stream().pipeThrough(new CompressionStream('gzip'))
     return new Response(st).arrayBuffer().then(function (buf) {
@@ -8502,7 +8517,7 @@ new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
         }
         return gzip64(html).then(function (gz) {
           return saveNow().then(function () {
-            return erpCall('pcd:share', { localId: snap.id, project: snap, summary: projectSummary(snap), html_gz: gz, lang: quoteLang(), title: pdfName('quote') }, 60000)
+            return erpCall('pcd:share', { localId: snap.id, project: snap, summary: projectSummary(snap), html_gz: gz, lang: quoteLang(), title: pdfName('quote'), pi: html.indexOf(PI_OPEN) >= 0, pos: SHARE_POS }, 60000)
           })
         })
       })
@@ -16724,7 +16739,8 @@ new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
       row(L[10], fm(t.products)) +
       (t.packaging ? row(L[11], fm(t.packaging)) : '') +
       (t.pallet ? row(L[12], fm(t.pallet)) : '') +
-      (t.freight ? row(L[13], fm(t.freight)) : '') +
+      (piSplit(t).customs ? row(piT(lang).customs, fm(piSplit(t).customs)) : '') +
+      (piSplit(t).freight ? row(L[13], fm(piSplit(t).freight)) : '') +
       (t.installation ? row(L[14], fm(t.installation)) : '') +
       (t.subtotal !== t.products ? row(L[15], fm(t.subtotal)) : '') +
       (t.discount ? row(L[16] + (c.discountPercent ? ' (%' + c.discountPercent + ')' : ''), '− ' + fm(t.discount)) : '') +
@@ -16746,6 +16762,229 @@ new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
       '</div><table class="ozk-doc-tot">' + tot + '</table></div>' +
       '<div class="ozk-doc-sign"><span>' + esc(L[21]) + '</span></div></div>'
     docOpen('pi', docFileName('PROFORMA-' + no), html)
+  }
+  /* ---- v13.143 Satın alma proforması (kullanıcı 10.12: online linkte "satın almak istiyorum" → onay → imza → proforma; şablon:
+     Tarık'ın PROFORMA FATURA Excel'i). Yalnız OKUR: calcTotals olduğu gibi; nakliyenin 100 €'su "Türkiye Gümrük Beyannamesi Ücreti"
+     satırına ayrılır (kullanıcı: "gümrükleme tutarını nakliyenin içinden 100 euro olarak düş"), toplam aynı kalır. */
+  var PI_CUSTOMS = 100 // € taban (calcTotals EUR tabanında; OZKV.fmt para birimine çevirir)
+  function piSplit(t) {
+    var f = +(t && t.freight) || 0
+    return f >= PI_CUSTOMS ? { freight: f - PI_CUSTOMS, customs: PI_CUSTOMS } : { freight: f, customs: 0 }
+  }
+  var PI_K = ['customs', 'rep', 'company', 'showroom', 'factory', 'phone', 'mail', 'contact', 'country', 'address', 'product', 'dims', 'origin', 'payment', 'payVal', 'prod', 'prodVal', 'deliv', 'dest', 'gtip', 'bankHdr', 'accName', 'bank', 'bankAddr', 'transfer', 'tech', 'profile', 'color', 'hw', 'glass', 'fly', 'shut', 'rules', 'inc', 'exc', 'approved', 'excItem', 'de', 'tr']
+  var PI_TX = {
+    TR: ['Türkiye Gümrük Beyannamesi Ücreti', 'Satış Temsilcisi', 'Şirket', 'Showroom Adresi', 'Fabrika Adresi', 'Telefon', 'E-posta', 'İlgili Kişi', 'Ülke', 'Adres', 'Ürün', 'Ölçüler (mm)', 'Ürünlerin Menşei ve Markası', 'Ödeme', '%100 peşin, banka havalesi', 'Üretim Süresi', '7–9 hafta (cam, profil ve aksesuar tedarikine göre değişebilir)', 'Teslimat Şartları', 'Varış Ülkesi', 'GTİP', 'ÖDEME ŞEKLİ', 'Hesap adı', 'Banka', 'Banka adresi', '%100 HAVALE (Gönderimden önce hesabın kapanması şarttır.)', 'TEKNİK ÖZELLİKLER', 'Profil', 'Profil Rengi', 'Aksesuar', 'Cam', 'Sineklik', 'Panjur', 'ŞİRKET KURALLARI', 'FİYATA DAHİL OLANLAR', 'FİYATA DAHİL OLMAYANLAR', 'ONAYLAYAN', 'Varış ülkesindeki vergiler', 'Almanya', 'Türkiye'],
+    EN: ['Turkish customs declaration fee', 'Sales representative', 'Company', 'Showroom address', 'Factory address', 'Phone', 'Email', 'Contact person', 'Country', 'Address', 'Product', 'Dimensions (mm)', 'Origin & brand of products', 'Payment', '100% in advance by bank transfer', 'Production time', '7–9 weeks (may vary with glass, profile and hardware supply)', 'Delivery terms', 'Destination country', 'HS code', 'PAYMENT METHOD', 'Account name', 'Bank', 'Bank address', '100% TRANSFER (The full amount must be paid before shipment.)', 'TECHNICAL SPECIFICATIONS', 'Profile', 'Profile color', 'Hardware', 'Glass', 'Insect screen', 'Roller shutter', 'COMPANY TERMS', 'INCLUDED IN THE PRICE', 'NOT INCLUDED IN THE PRICE', 'APPROVED BY', 'Taxes in the destination country', 'Germany', 'Türkiye'],
+    DE: ['Türkische Zollanmeldung', 'Vertriebsmitarbeiter', 'Firma', 'Showroom-Adresse', 'Werksadresse', 'Telefon', 'E-Mail', 'Ansprechpartner', 'Land', 'Adresse', 'Produkt', 'Maße (mm)', 'Herkunft & Marke', 'Zahlung', '100 % Vorkasse per Banküberweisung', 'Produktionszeit', '7–9 Wochen (abhängig von Glas-, Profil- und Beschlaglieferung)', 'Lieferbedingungen', 'Bestimmungsland', 'Zolltarifnummer (HS)', 'ZAHLUNGSWEISE', 'Kontoinhaber', 'Bank', 'Bankadresse', '100 % ÜBERWEISUNG (Der Betrag muss vor dem Versand vollständig bezahlt sein.)', 'TECHNISCHE DATEN', 'Profil', 'Profilfarbe', 'Beschlag', 'Glas', 'Insektenschutz', 'Rollladen', 'GESCHÄFTSBEDINGUNGEN', 'IM PREIS ENTHALTEN', 'NICHT IM PREIS ENTHALTEN', 'FREIGEGEBEN VON', 'Steuern im Bestimmungsland', 'Deutschland', 'Türkei'],
+    FR: ['Déclaration en douane (Turquie)', 'Commercial', 'Société', 'Adresse du showroom', "Adresse de l'usine", 'Téléphone', 'E-mail', 'Contact', 'Pays', 'Adresse', 'Produit', 'Dimensions (mm)', 'Origine et marque', 'Paiement', '100 % à la commande par virement', 'Délai de fabrication', '7 à 9 semaines (selon l’approvisionnement en vitrage, profilés et quincaillerie)', 'Conditions de livraison', 'Pays de destination', 'Code SH', 'MODE DE PAIEMENT', 'Titulaire du compte', 'Banque', 'Adresse de la banque', 'VIREMENT 100 % (Le montant doit être réglé avant l’expédition.)', 'CARACTÉRISTIQUES TECHNIQUES', 'Profilé', 'Couleur du profilé', 'Quincaillerie', 'Vitrage', 'Moustiquaire', 'Volet roulant', 'CONDITIONS DE LA SOCIÉTÉ', 'INCLUS DANS LE PRIX', 'NON INCLUS DANS LE PRIX', 'APPROUVÉ PAR', 'Taxes du pays de destination', 'Allemagne', 'Turquie'],
+    NL: ['Douaneaangifte Turkije', 'Vertegenwoordiger', 'Bedrijf', 'Adres showroom', 'Adres fabriek', 'Telefoon', 'E-mail', 'Contactpersoon', 'Land', 'Adres', 'Product', 'Afmetingen (mm)', 'Herkomst en merk', 'Betaling', '100% vooraf per bankoverschrijving', 'Productietijd', '7–9 weken (afhankelijk van levering van glas, profielen en beslag)', 'Leveringsvoorwaarden', 'Land van bestemming', 'GN-code (HS)', 'BETAALWIJZE', 'Rekeninghouder', 'Bank', 'Adres bank', '100% OVERSCHRIJVING (Het volledige bedrag moet vóór verzending betaald zijn.)', 'TECHNISCHE SPECIFICATIES', 'Profiel', 'Profielkleur', 'Beslag', 'Glas', 'Horren', 'Rolluik', 'BEDRIJFSVOORWAARDEN', 'INBEGREPEN IN DE PRIJS', 'NIET INBEGREPEN IN DE PRIJS', 'GOEDGEKEURD DOOR', 'Belastingen in het land van bestemming', 'Duitsland', 'Turkije'],
+    IT: ['Dichiarazione doganale (Turchia)', 'Referente commerciale', 'Azienda', 'Indirizzo showroom', 'Indirizzo stabilimento', 'Telefono', 'E-mail', 'Referente', 'Paese', 'Indirizzo', 'Prodotto', 'Misure (mm)', 'Origine e marca', 'Pagamento', '100% anticipato tramite bonifico', 'Tempi di produzione', '7–9 settimane (in base alla fornitura di vetro, profili e ferramenta)', 'Condizioni di consegna', 'Paese di destinazione', 'Codice HS', 'MODALITÀ DI PAGAMENTO', 'Intestatario', 'Banca', 'Indirizzo banca', 'BONIFICO 100% (L’importo deve essere pagato prima della spedizione.)', 'CARATTERISTICHE TECNICHE', 'Profilo', 'Colore profilo', 'Ferramenta', 'Vetro', 'Zanzariera', 'Tapparella', 'CONDIZIONI AZIENDALI', 'INCLUSO NEL PREZZO', 'NON INCLUSO NEL PREZZO', 'APPROVATO DA', 'Tasse nel paese di destinazione', 'Germania', 'Turchia'],
+    RU: ['Таможенная декларация (Турция)', 'Менеджер по продажам', 'Компания', 'Адрес шоурума', 'Адрес завода', 'Телефон', 'Эл. почта', 'Контактное лицо', 'Страна', 'Адрес', 'Изделие', 'Размеры (мм)', 'Происхождение и бренд', 'Оплата', '100% предоплата банковским переводом', 'Срок производства', '7–9 недель (зависит от поставок стекла, профиля и фурнитуры)', 'Условия поставки', 'Страна назначения', 'Код ТН ВЭД (HS)', 'СПОСОБ ОПЛАТЫ', 'Получатель', 'Банк', 'Адрес банка', 'ПЕРЕВОД 100% (Оплата должна быть полностью произведена до отгрузки.)', 'ТЕХНИЧЕСКИЕ ХАРАКТЕРИСТИКИ', 'Профиль', 'Цвет профиля', 'Фурнитура', 'Стекло', 'Москитная сетка', 'Рольставни', 'УСЛОВИЯ КОМПАНИИ', 'ВКЛЮЧЕНО В ЦЕНУ', 'НЕ ВКЛЮЧЕНО В ЦЕНУ', 'УТВЕРДИЛ', 'Налоги в стране назначения', 'Германия', 'Турция'],
+    AR: ['رسوم البيان الجمركي (تركيا)', 'مندوب المبيعات', 'الشركة', 'عنوان صالة العرض', 'عنوان المصنع', 'الهاتف', 'البريد الإلكتروني', 'الشخص المسؤول', 'الدولة', 'العنوان', 'المنتج', 'الأبعاد (مم)', 'المنشأ والعلامة التجارية', 'الدفع', '100% مقدماً بتحويل بنكي', 'مدة التصنيع', '7–9 أسابيع (قد تختلف حسب توريد الزجاج والبروفيل والإكسسوارات)', 'شروط التسليم', 'بلد الوصول', 'رمز النظام المنسق (HS)', 'طريقة الدفع', 'اسم الحساب', 'البنك', 'عنوان البنك', 'تحويل 100% (يجب سداد المبلغ بالكامل قبل الشحن.)', 'المواصفات الفنية', 'البروفيل', 'لون البروفيل', 'الإكسسوارات', 'الزجاج', 'شبك الحشرات', 'الشيش الدوار', 'شروط الشركة', 'مشمول في السعر', 'غير مشمول في السعر', 'اعتمد من', 'الضرائب في بلد الوصول', 'ألمانيا', 'تركيا'],
+    ES: ['Declaración de aduanas (Turquía)', 'Representante de ventas', 'Empresa', 'Dirección del showroom', 'Dirección de fábrica', 'Teléfono', 'Correo electrónico', 'Persona de contacto', 'País', 'Dirección', 'Producto', 'Medidas (mm)', 'Origen y marca', 'Pago', '100% por adelantado mediante transferencia', 'Plazo de fabricación', '7–9 semanas (según el suministro de vidrio, perfiles y herrajes)', 'Condiciones de entrega', 'País de destino', 'Código HS', 'FORMA DE PAGO', 'Titular', 'Banco', 'Dirección del banco', 'TRANSFERENCIA 100% (El importe debe estar pagado antes del envío.)', 'ESPECIFICACIONES TÉCNICAS', 'Perfil', 'Color del perfil', 'Herrajes', 'Vidrio', 'Mosquitera', 'Persiana', 'CONDICIONES DE LA EMPRESA', 'INCLUIDO EN EL PRECIO', 'NO INCLUIDO EN EL PRECIO', 'APROBADO POR', 'Impuestos en el país de destino', 'Alemania', 'Turquía'],
+    PT: ['Declaração aduaneira (Turquia)', 'Representante comercial', 'Empresa', 'Morada do showroom', 'Morada da fábrica', 'Telefone', 'E-mail', 'Pessoa de contacto', 'País', 'Morada', 'Produto', 'Medidas (mm)', 'Origem e marca', 'Pagamento', '100% antecipado por transferência bancária', 'Prazo de produção', '7–9 semanas (conforme o fornecimento de vidro, perfis e ferragens)', 'Condições de entrega', 'País de destino', 'Código SH', 'FORMA DE PAGAMENTO', 'Titular', 'Banco', 'Morada do banco', 'TRANSFERÊNCIA 100% (O valor deve estar pago antes do envio.)', 'ESPECIFICAÇÕES TÉCNICAS', 'Perfil', 'Cor do perfil', 'Ferragens', 'Vidro', 'Rede mosquiteira', 'Estore', 'CONDIÇÕES DA EMPRESA', 'INCLUÍDO NO PREÇO', 'NÃO INCLUÍDO NO PREÇO', 'APROVADO POR', 'Impostos no país de destino', 'Alemanha', 'Turquia'],
+  }
+  // şirket kuralları (şablondaki 9 madde; 2. madde nakliyeye göre) + fiyata dahil olanlar [gümrük, paketleme, nakliye]
+  var PI_RULES = {
+    TR: [['Fiyata paketleme ve Türkiye gümrük işlemleri dahildir.', 'Fiyata nakliye dahildir.', 'Fiyata nakliye dahil değildir.', 'Fiyata karşı ülkede ödenecek vergiler dahil değildir.', 'İstenirse Özkanoğlu alıcı için nakliye fiyat araştırması yapabilir.', 'Standart üretim süresi 7–9 haftadır; küresel tedarik zincirinde oluşabilecek durumlara göre değişebilir.', 'Üretim süresi ödemenin yapıldığı gün başlar.', 'Ödeme yapılmadan nakliye yapılmaz. Özkanoğlu, ödeme tamamlanmadan sipariş veya yükleme yapılmasından sorumlu değildir.', 'Alıcı tarafından imzalanmamış veya kaşelenmemiş proformalar resmî nitelik taşımaz.', 'Alıcı, bu proformayı onaylayarak bu kuralları kabul etmiş sayılır.'], ['Türkiye gümrük işlemleri', 'Paketleme', 'Nakliye']],
+    EN: [['Packaging and Turkish customs clearance are included in the price.', 'Freight is included in the price.', 'Freight is not included in the price.', 'Taxes and duties payable in the destination country are not included.', 'On request, Özkanoğlu can get freight quotes for the buyer.', 'Standard production time is 7–9 weeks; it may vary with global supply-chain conditions.', 'Production time starts on the day payment is received.', 'Nothing is shipped before payment. Özkanoğlu is not responsible for orders or loading before payment is complete.', 'Proformas not signed or stamped by the buyer have no official validity.', 'By approving this proforma, the buyer accepts these terms.'], ['Turkish customs clearance', 'Packaging', 'Freight']],
+    DE: [['Verpackung und türkische Zollabfertigung sind im Preis enthalten.', 'Fracht ist im Preis enthalten.', 'Fracht ist nicht im Preis enthalten.', 'Steuern und Abgaben im Bestimmungsland sind nicht enthalten.', 'Auf Wunsch holt Özkanoğlu Frachtangebote für den Käufer ein.', 'Die Standard-Produktionszeit beträgt 7–9 Wochen; sie kann je nach globaler Lieferkette abweichen.', 'Die Produktionszeit beginnt am Tag des Zahlungseingangs.', 'Ohne Zahlung erfolgt kein Versand. Özkanoğlu haftet nicht für Bestellungen oder Verladungen vor vollständiger Zahlung.', 'Vom Käufer nicht unterschriebene oder gestempelte Proformas sind nicht verbindlich.', 'Mit der Freigabe dieser Proforma akzeptiert der Käufer diese Bedingungen.'], ['Türkische Zollabfertigung', 'Verpackung', 'Fracht']],
+    FR: [["L'emballage et le dédouanement en Turquie sont inclus dans le prix.", 'Le transport est inclus dans le prix.', "Le transport n'est pas inclus dans le prix.", 'Les taxes et droits du pays de destination ne sont pas inclus.', "Sur demande, Özkanoğlu peut obtenir des devis de transport pour l'acheteur.", 'Le délai de fabrication standard est de 7 à 9 semaines ; il peut varier selon la chaîne d’approvisionnement mondiale.', 'Le délai de fabrication commence le jour du paiement.', "Aucune expédition sans paiement. Özkanoğlu n'est pas responsable des commandes ou chargements effectués avant le paiement complet.", "Les proformas non signées ou non tamponnées par l'acheteur n'ont aucune valeur officielle.", "En approuvant cette proforma, l'acheteur accepte ces conditions."], ['Dédouanement en Turquie', 'Emballage', 'Transport']],
+    NL: [['Verpakking en Turkse douaneafhandeling zijn inbegrepen in de prijs.', 'Vracht is inbegrepen in de prijs.', 'Vracht is niet inbegrepen in de prijs.', 'Belastingen en heffingen in het land van bestemming zijn niet inbegrepen.', 'Op verzoek kan Özkanoğlu vrachtoffertes voor de koper opvragen.', 'De standaard productietijd is 7–9 weken; deze kan variëren door de wereldwijde toeleveringsketen.', 'De productietijd begint op de dag van betaling.', 'Zonder betaling wordt niet verzonden. Özkanoğlu is niet verantwoordelijk voor bestellingen of laden vóór volledige betaling.', "Proforma's die niet door de koper zijn ondertekend of gestempeld, zijn niet officieel geldig.", 'Door deze proforma goed te keuren, aanvaardt de koper deze voorwaarden.'], ['Turkse douaneafhandeling', 'Verpakking', 'Vracht']],
+    IT: [["Imballo e sdoganamento in Turchia sono inclusi nel prezzo.", 'Il trasporto è incluso nel prezzo.', 'Il trasporto non è incluso nel prezzo.', 'Tasse e dazi del paese di destinazione non sono inclusi.', "Su richiesta, Özkanoğlu può richiedere preventivi di trasporto per l'acquirente.", 'Il tempo di produzione standard è di 7–9 settimane; può variare in base alla catena di fornitura globale.', 'Il periodo di produzione inizia il giorno del pagamento.', 'Nessuna spedizione senza pagamento. Özkanoğlu non è responsabile di ordini o carichi effettuati prima del pagamento completo.', "Le proforma non firmate o timbrate dall'acquirente non hanno valore ufficiale.", "Approvando questa proforma, l'acquirente accetta queste condizioni."], ['Sdoganamento in Turchia', 'Imballo', 'Trasporto']],
+    RU: [['Упаковка и таможенное оформление в Турции включены в цену.', 'Доставка включена в цену.', 'Доставка не включена в цену.', 'Налоги и пошлины страны назначения не включены.', 'По запросу Özkanoğlu может запросить для покупателя стоимость доставки.', 'Стандартный срок производства — 7–9 недель; он может меняться из-за мировой цепочки поставок.', 'Срок производства начинается со дня оплаты.', 'Без оплаты отгрузка не производится. Özkanoğlu не несёт ответственности за заказы или погрузку до полной оплаты.', 'Проформы, не подписанные или не заверенные печатью покупателя, не имеют официальной силы.', 'Утверждая эту проформу, покупатель принимает данные условия.'], ['Таможенное оформление в Турции', 'Упаковка', 'Доставка']],
+    AR: [['السعر يشمل التغليف والتخليص الجمركي في تركيا.', 'السعر يشمل الشحن.', 'السعر لا يشمل الشحن.', 'السعر لا يشمل الضرائب والرسوم في بلد الوصول.', 'عند الطلب، يمكن لشركة Özkanoğlu الحصول على عروض أسعار الشحن للمشتري.', 'مدة التصنيع القياسية 7–9 أسابيع، وقد تتغير بحسب ظروف سلاسل التوريد العالمية.', 'تبدأ مدة التصنيع من يوم استلام الدفعة.', 'لا يتم الشحن قبل الدفع. شركة Özkanoğlu غير مسؤولة عن الطلبات أو التحميل قبل اكتمال الدفع.', 'الفواتير المبدئية غير الموقعة أو غير المختومة من المشتري ليست لها صفة رسمية.', 'بموافقة المشتري على هذه الفاتورة المبدئية يُعدّ قابلاً لهذه الشروط.'], ['التخليص الجمركي في تركيا', 'التغليف', 'الشحن']],
+    ES: [['El embalaje y el despacho de aduanas en Turquía están incluidos en el precio.', 'El flete está incluido en el precio.', 'El flete no está incluido en el precio.', 'Los impuestos y aranceles del país de destino no están incluidos.', 'A petición, Özkanoğlu puede solicitar cotizaciones de flete para el comprador.', 'El plazo de fabricación estándar es de 7–9 semanas; puede variar según la cadena de suministro global.', 'El plazo de fabricación comienza el día del pago.', 'No se realiza ningún envío sin pago. Özkanoğlu no se responsabiliza de pedidos o cargas realizados antes del pago completo.', 'Las proformas no firmadas o selladas por el comprador no tienen validez oficial.', 'Al aprobar esta proforma, el comprador acepta estas condiciones.'], ['Despacho de aduanas en Turquía', 'Embalaje', 'Flete']],
+    PT: [['A embalagem e o desalfandegamento na Turquia estão incluídos no preço.', 'O frete está incluído no preço.', 'O frete não está incluído no preço.', 'Impostos e taxas no país de destino não estão incluídos.', 'A pedido, a Özkanoğlu pode obter cotações de frete para o comprador.', 'O prazo de produção padrão é de 7–9 semanas; pode variar conforme a cadeia de abastecimento global.', 'O prazo de produção começa no dia do pagamento.', 'Não há envio sem pagamento. A Özkanoğlu não se responsabiliza por encomendas ou cargas antes do pagamento completo.', 'Proformas não assinadas ou carimbadas pelo comprador não têm validade oficial.', 'Ao aprovar esta proforma, o comprador aceita estas condições.'], ['Desalfandegamento na Turquia', 'Embalagem', 'Frete']],
+  }
+  function piT(lang) {
+    var a = PI_TX[lang] || PI_TX.EN,
+      o = {}
+    PI_K.forEach(function (k, i) {
+      o[k] = a[i]
+    })
+    return o
+  }
+  var PI_ADDR = {
+    showroom: 'Prof. Dr. Ahmet Taner Kışlalı Mah. Alacaatlı Cad. Anchor İş Merkezi No: 18 B-2 Çankaya / ANKARA / TÜRKİYE',
+    factory: 'Buğday Pazarı Mah. Şehit Abdulkadir Acar Sok. No: 8-A Merkez / ÇANKIRI / TÜRKİYE',
+    bank: 'Cumhuriyet Mah. Elif Cad. No: 30E, 18100 Çankırı Merkez / ÇANKIRI / TÜRKİYE',
+  }
+  // Online link kopyasının sonuna eklenen proforma (müşteri sayfası yalnız satın alma onaylanınca gösterir; aksi hâlde sunucu çıkarır)
+  function piShareHTML() {
+    if (!APP) return ''
+    try {
+      var pr = APP.getProject(),
+        cat = APP.getCatalog(),
+        st = APP.getSettings() || {}
+      if (!pr || !(pr.positions || []).length) return ''
+      var c = pr.commercial || {},
+        cur = c.currency || 'EUR',
+        cu = pr.customer || {},
+        co = st.company || {}
+      var lang = docLang(),
+        L = DOC_L[lang],
+        T = piT(lang),
+        R = PI_RULES[lang] || PI_RULES.EN,
+        P = i18nPrep(quoteLang())
+      var t = OZKV.calcTotals(pr.positions, cat, c, st, pr.priceOverrides || {})
+      var sp = piSplit(t)
+      function tr(s) {
+        s = String(s == null ? '' : s)
+        return P && s ? i18nText(s, P) : s
+      }
+      function fm(v) {
+        return OZKV.fmt(v, cur, cat)
+      }
+      function sname(se) {
+        return String(se.shortName || se.name || '').replace(/\s*\(.*$/, '')
+      }
+      var today = new Date()
+      var no = 'PI-' + (pr.quoteNo || today.toISOString().slice(2, 10).replace(/-/g, ''))
+      var used = {},
+        colors = [],
+        glasses = [],
+        alu = false,
+        pvc = false,
+        fly = false,
+        shut = false
+      function addU(a, v) {
+        if (v && a.indexOf(v) < 0) a.push(v)
+      }
+      var rows = (t.lines || [])
+        .map(function (l, i) {
+          var p = l.pos || pr.positions[i] || {}
+          var se = (cat.series || {})[p.series] || {}
+          var ci = (cat.colors || {})[p.color] || {},
+            co2 = (cat.colors || {})[p.colorOutside || p.color] || {}
+          var col = ci.name && co2.name && ci.name !== co2.name ? ci.name + ' / ' + co2.name : ci.name || ''
+          ;[p.series].concat((p.coupledUnits || []).map(function (u) { return u && u.series })).forEach(function (k) {
+            if (k) used[k] = 1
+          })
+          if (se.isAluPanelDoor) alu = true
+          else pvc = true
+          addU(colors, col)
+          var g = (cat.glasses || {})[p.glass]
+          addU(glasses, g && g.name)
+          if (p.flyscreen && p.flyscreen.type && p.flyscreen.type !== 'NONE') fly = true
+          if (p.shutter && (p.shutter.enabled || (p.shutter.type && p.shutter.type !== 'NONE' && p.shutter.enabled !== false))) shut = true
+          var d1 = [sname(se), p.title || ''].filter(Boolean).join(' — ')
+          return (
+            '<tr><td class="c">' + esc(posLabel(p, i)) + '</td><td><b>' + esc(tr(d1)) + '</b>' + (col ? '<small>' + esc(tr(col)) + '</small>' : '') + '</td><td class="c">' +
+            esc(p.width && p.height ? p.width + ' × ' + p.height : '') + '</td><td class="r">' + esc(String(p.qty || 1)) + '</td><td class="r">' + fm(l.priceUnit) + '</td><td class="r">' + fm(l.priceLine) + '</td></tr>'
+          )
+        })
+        .join('')
+      function row(lbl, v, cls) {
+        return '<tr' + (cls ? ' class="' + cls + '"' : '') + '><td>' + esc(lbl) + '</td><td class="r">' + v + '</td></tr>'
+      }
+      var tot =
+        row(L[10], fm(t.products)) +
+        (t.packaging ? row(L[11], fm(t.packaging)) : '') +
+        (t.pallet ? row(L[12], fm(t.pallet)) : '') +
+        (sp.customs ? row(T.customs, fm(sp.customs)) : '') +
+        (sp.freight ? row(L[13], fm(sp.freight)) : '') +
+        (t.installation ? row(L[14], fm(t.installation)) : '') +
+        (t.discount ? row(L[15], fm(t.subtotal)) + row(L[16] + (c.discountPercent ? ' (%' + c.discountPercent + ')' : ''), '− ' + fm(t.discount)) : '') +
+        (+c.vatPercent ? row(L[17] + ' (%' + (+c.vatPercent || 0) + ')', fm(t.vat)) : '') +
+        row(L[18], fm(t.grand), 'g')
+      var keys = Object.keys(used)
+      var brands = [],
+        origin = []
+      keys.forEach(function (k) {
+        var s = (cat.series || {})[k] || {}
+        var b = String(s.brand || '').trim()
+        var o = /REHAU/i.test(b) ? T.de : T.tr
+        addU(origin, o + (b ? ' — ' + b : ''))
+        addU(brands, hwBrandSeries(pr, cat, k, s.hardwareBrand || ''))
+      })
+      function kv(a) {
+        return a
+          .filter(function (r) {
+            return r[1]
+          })
+          .map(function (r) {
+            return '<tr><th>' + esc(r[0]) + '</th><td>' + r[1] + '</td></tr>'
+          })
+          .join('')
+      }
+      var hasFr = !!t.freight
+      var ruleList = [R[0][0], hasFr ? R[0][1] : R[0][2]].concat(R[0].slice(3))
+      var incl = [R[1][0], R[1][1]].concat(hasFr ? [R[1][2]] : [])
+      var dash = lang === 'AR' ? 'rtl' : 'ltr'
+      var inco = c.incoterm ? c.incoterm + (c.incotermPlace ? ' — ' + c.incotermPlace : '') : ''
+      return (
+        PI_OPEN + '<section class="oie-pi" data-oie-pi dir="' + dash + '" lang="' + lang.toLowerCase() + '">' +
+        '<style>.oie-pi{break-before:page;page-break-before:always;background:#fff;color:#0f172a;font:11px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;padding:14mm 12mm;margin:24px auto 0;max-width:210mm;box-sizing:border-box;box-shadow:0 1px 4px rgba(15,23,42,.12)}' +
+        '.oie-pi h2{margin:0;font-size:18px;letter-spacing:.06em;color:#002b5c}.oie-pi small{display:block;color:#475569}.oie-pi-h{display:flex;justify-content:space-between;gap:12px;border-bottom:2px solid #002b5c;padding-bottom:8px;margin-bottom:10px}.oie-pi-h b{font-size:15px;color:#002b5c}.oie-pi .r{text-align:right}[dir=rtl] .oie-pi .r{text-align:left}.oie-pi .c{text-align:center}' +
+        '.oie-pi-p{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}.oie-pi-p>div{border:1px solid #cbd5e1;border-radius:6px;padding:6px 8px}.oie-pi-p i{display:block;font-style:normal;font-weight:700;color:#002b5c;text-transform:uppercase;letter-spacing:.05em;margin-bottom:3px}' +
+        '.oie-pi table{border-collapse:collapse;width:100%}.oie-pi-kv th{text-align:start;font-weight:600;color:#475569;padding:1px 8px 1px 0;width:38%;vertical-align:top}.oie-pi-kv td{padding:1px 0;vertical-align:top}' +
+        '.oie-pi-t{margin:4px 0 8px}.oie-pi-t th{background:#002b5c;color:#fff;font-weight:600;padding:5px 6px;text-align:start}.oie-pi-t td{border-bottom:1px solid #e2e8f0;padding:4px 6px;vertical-align:top}.oie-pi-t td small{font-size:10px}' +
+        '.oie-pi-tot{width:58%!important;margin-inline-start:auto;margin-bottom:10px}.oie-pi-tot td{padding:3px 6px;border-bottom:1px solid #e2e8f0}.oie-pi-tot tr.g td{background:#002b5c;color:#fff;font-weight:800;font-size:13px}' +
+        '.oie-pi-g{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}.oie-pi-box{border:1px solid #cbd5e1;border-radius:6px;padding:6px 8px;break-inside:avoid}.oie-pi-box>b{display:block;color:#002b5c;letter-spacing:.05em;margin-bottom:3px}' +
+        '.oie-pi-bank .m{font-family:ui-monospace,Consolas,monospace;font-weight:700}.oie-pi-bank em{display:block;font-style:normal;font-weight:700;color:#b45309;margin-top:4px}' +
+        '.oie-pi ol{margin:0;padding-inline-start:18px}.oie-pi ol li{margin:1px 0}.oie-pi ul{margin:0;padding-inline-start:16px}' +
+        '.oie-pi-sig{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:12px;break-inside:avoid}.oie-pi-sig>div{border:1px solid #94a3b8;border-radius:6px;padding:6px 8px;min-height:34mm;display:flex;flex-direction:column}.oie-pi-sig i{font-style:normal;font-weight:700;color:#002b5c;letter-spacing:.05em}.oie-pi-sig .oie-sigbox{flex:1;min-height:20mm;display:flex;align-items:center;justify-content:center}.oie-pi-sig .oie-sigbox img{max-height:24mm;max-width:100%}.oie-pi-sig b{border-top:1px dashed #94a3b8;padding-top:3px}' +
+        '@media print{.oie-pi{box-shadow:none;margin:0;padding:0}}@media (max-width:640px){.oie-pi-p,.oie-pi-g,.oie-pi-sig{grid-template-columns:1fr}.oie-pi-tot{width:100%!important}}</style>' +
+        '<div class="oie-pi-h"><div><b>' + esc(co.name || 'ÖZKANOĞLU') + '</b><small>' + esc(co.legalName || '') + '</small></div><div class="r"><h2>' + esc(L[0]) + '</h2><small>' + esc(L[1]) + ': <b>' + esc(no) + '</b><br>' + esc(L[2]) + ': ' + esc(docDate(today, lang)) + '</small></div></div>' +
+        '<div class="oie-pi-p"><div><i>' + esc(L[4]) + '</i><table class="oie-pi-kv">' +
+        kv([
+          [T.rep, esc(userName())],
+          [T.company, esc(co.legalName || co.name || '')],
+          [T.showroom, esc(PI_ADDR.showroom)],
+          [T.factory, esc(PI_ADDR.factory)],
+          [T.phone, esc(co.phone || '')],
+          [T.mail, esc(co.email || '')],
+        ]) +
+        '</table></div><div><i>' + esc(L[5]) + '</i><table class="oie-pi-kv">' +
+        kv([
+          [T.company, esc(cu.company || '')],
+          [T.contact, esc(cu.name || '')],
+          [T.country, esc(cu.country || '')],
+          [T.address, esc(cu.address || '')],
+          [T.phone, esc(cu.phone || '')],
+          [T.mail, esc(cu.email || '')],
+        ]) +
+        '</table></div></div>' +
+        '<table class="oie-pi-t"><thead><tr><th class="c">#</th><th>' + esc(T.product) + '</th><th class="c">' + esc(T.dims) + '</th><th class="r">' + esc(L[7]) + '</th><th class="r">' + esc(L[8]) + '</th><th class="r">' + esc(L[9]) + '</th></tr></thead><tbody>' + rows + '</tbody></table>' +
+        '<table class="oie-pi-tot">' + tot + '</table>' +
+        '<div class="oie-pi-g"><div class="oie-pi-box"><table class="oie-pi-kv">' +
+        kv([
+          [T.origin, esc(origin.join(' · '))],
+          [T.payment, esc(T.payVal)],
+          [L[22], esc(String(Math.round((t.totalArea || 0) * 100) / 100).replace('.', lang === 'EN' ? '.' : ',')) + ' m² · ' + esc(String(Math.round(t.totalWeightKg || 0))) + ' kg'],
+          [T.prod, esc(T.prodVal)],
+          [T.deliv, esc(inco)],
+          [T.dest, esc(cu.country || '')],
+          [T.gtip, esc('3925.2000.00.00 (' + (pvc ? 'X' : ' ') + ') PVC · 7610.1000.00.00 (' + (alu ? 'X' : ' ') + ') ALU')],
+        ]) +
+        '</table></div><div class="oie-pi-box oie-pi-bank" data-oie-bank><b>' + esc(T.bankHdr) + '</b><table class="oie-pi-kv">' +
+        kv([
+          [T.accName, esc(co.bankAccountName || co.legalName || '')],
+          ['IBAN', '<span class="m">' + esc(co.iban || '') + '</span>'],
+          ['SWIFT', '<span class="m">' + esc(co.swift || '') + '</span>'],
+          [T.bank, esc(co.bankName || '')],
+          [T.bankAddr, esc(PI_ADDR.bank)],
+        ]) +
+        '</table><em>' + esc(T.transfer) + '</em></div></div>' +
+        '<div class="oie-pi-g"><div class="oie-pi-box"><b>' + esc(T.tech) + '</b><table class="oie-pi-kv">' +
+        kv([
+          [T.profile, esc(tr(keys.map(function (k) { var s = (cat.series || {})[k] || {}; return (s.brand ? s.brand + ' ' : '') + sname(s) }).join(' · ')))],
+          [T.color, esc(tr(colors.join(' · ')))],
+          [T.hw, esc(tr(brands.join(' · ')))],
+          [T.glass, esc(tr(glasses.join(' · ')))],
+          [T.fly, fly ? '✓' : ''],
+          [T.shut, shut ? '✓' : ''],
+        ]) +
+        '</table></div><div class="oie-pi-box"><b>' + esc(T.inc) + '</b><ul>' + incl.map(function (x) { return '<li>' + esc(x) + '</li>' }).join('') + '</ul><b style="margin-top:6px">' + esc(T.exc) + '</b><ul><li>' + esc(T.excItem) + '</li></ul></div></div>' +
+        '<div class="oie-pi-box"><b>' + esc(T.rules) + '</b><ol>' + ruleList.map(function (x) { return '<li>' + esc(x) + '</li>' }).join('') + '</ol></div>' +
+        '<div class="oie-pi-sig"><div data-oie-repsig><i>' + esc(T.approved) + ' — ' + esc(L[4]) + '</i><div class="oie-sigbox"></div><b data-oie-repname>' + esc(userName()) + '</b></div>' +
+        '<div data-oie-custsig><i>' + esc(T.approved) + ' — ' + esc(L[5]) + '</i><div class="oie-sigbox"></div><b data-oie-custname>' + esc(cu.name || cu.company || '') + '</b></div></div>' +
+        '</section>' + PI_CLOSE
+      )
+    } catch (e) {
+      return ''
+    }
   }
   function currentTab() {
     var b = Array.prototype.slice.call(document.querySelectorAll('header button')).filter(function (x) {
