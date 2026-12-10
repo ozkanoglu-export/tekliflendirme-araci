@@ -905,13 +905,14 @@ sub(E('},xe)})]})]})})()]})]}),Ee==="addons"'),
 # ---- v13.140 teklif düzeltmeleri (kullanıcı 10.12, görsel 28): Dış Kasa / Kanat Profili'nde profil kodu, kasa kalınlığı ("75 mm") ve
 # görüş/derinlik notu ("117 mm (72+Z59) …") yok — bütün seriler; sürme kanatta "İçe Açılır" yazmaz; Cam / Donanım / Kol Rengi satırlarında
 # " · " ile başlayan parçalar alt satıra (OZKV.qBr); notlar başlığı yalnız kullanılan malzeme (panjur yok, sineklik varsa). Yalnız yazı.
+QI = '(window.OZKV&&OZKV.qInt||((n,c)=>""))'  # kod / iç bilgi: yalnız bizde görünür
 def subL(old, new, name):
     sub(E(old), lambda m: new, name)
 subL('${ne.brand} ${ne.shortName}: ${ne.profiles.frame.code} (${ne.thickness}mm)`', '${ne.brand} ${ne.shortName}: ${ne.profiles.frame.name}`', 'teklif: kasa kodu yok (çok seri)')
-subL('`${re.code}, ${re.name}, ${j.thickness} mm${A.pervazFlangeMm>0?', '`${re.name}${A.pervazFlangeMm>0?', 'teklif: kasa kodu + kalınlık yok')
-subL('${j.technicalMeta?.sightlineMm?` · ${j.technicalMeta.sightlineMm}`:""}`})()', '`})()', 'teklif: derinlik/görüş notu yok')
+subL('`${re.code}, ${re.name}, ${j.thickness} mm${A.pervazFlangeMm>0?', '[(window.OZKV&&OZKV.qInt||((n,c)=>\"\"))(n,`${re.code} · `),`${re.name}${A.pervazFlangeMm>0?', 'teklif: kasa kodu + kalınlık yalnız bizde')
+subL('${j.technicalMeta?.sightlineMm?` · ${j.technicalMeta.sightlineMm}`:""}`})()', '`,(window.OZKV&&OZKV.qInt||((n,c)=>""))(n,` · ${j.thickness} mm${j.technicalMeta?.sightlineMm?` · ${j.technicalMeta.sightlineMm}`:""}`)]})()', 'teklif: kalınlık/görüş notu yalnız bizde')
 subL('return`${ne.code}, ${ne.name}${re.isFlushSash?" [Hemyüz / Flächenbündig]":""}${G?" · Dışa Açılır":" · İçe Açılır"}`',
-     'return`${ne.name}${re.isFlushSash?" [Hemyüz / Flächenbündig]":""}${A.sashes.every(z=>z.opening==="slide"||z.opening==="liftslide")?"":G?" · Dışa Açılır":" · İçe Açılır"}`', 'teklif: kanat kodu yok, sürmede açılım yönü yok')
+     'return['+QI+'(n,`${ne.code} · `),`${ne.name}${re.isFlushSash?" [Hemyüz / Flächenbündig]":""}${A.sashes.every(z=>z.opening==="slide"||z.opening==="liftslide")?"":G?" · Dışa Açılır":" · İçe Açılır"}`]', 'teklif: kanat kodu yalnız bizde, sürmede açılım yönü yok')
 QB = '(window.OZKV&&OZKV.qBr||((x,a)=>a))(n,['
 subL('n.jsxs(n.Fragment,{children:[(window.OZKV?OZKV.gName(se,c.language):se.name)," [Ug=",pt(se.ug,2),"] (",se.thicknessMm??24,"mm) · ",he.label,',
      'n.jsxs(n.Fragment,{children:' + QB + '(window.OZKV?OZKV.gName(se,c.language):se.name)," [Ug=",pt(se.ug,2),"] (",se.thicknessMm??24,"mm)"," · "+he.label,', 'teklif: cam satırı alt satır (baş)')
@@ -931,7 +932,8 @@ subL(',!j.isAluPanelDoor&&` · ${h.microVent}: ${J.microVentilation?h.yes:h.no}`
 subL('sealSystem:"İç-Dış 2’li TPE Conta (4 mm Mikro Havalandırmalı)"', 'sealSystem:"İç-Dış 2’li TPE Conta"', 'seri: contada mikro havalandırma yazısı yok')
 # Alt alta (kullanıcı 10.12: "tek düze yan yana olmayacak alt alta olsun"): Ek Profil / Panjur / Denizlik ve Destek Sacı satırlarında da ' · ' parçalar alt satıra.
 subL('children:oe.join(" · ")})]})', 'children:(window.OZKV&&OZKV.qBr||((x,a)=>a))(n,oe.map((x,i)=>i?" · "+x:x))})]})', 'teklif: ek profil satırı alt alta')
-subL('`${Se.label} (${pt(E.steelMeters)} m · ${pt(E.steelWeightKg,1)} kg)${j.technicalMeta?.steelSpec?` · ${j.technicalMeta.steelSpec}`:""}`', '(window.OZKV&&OZKV.qBr||((x,a)=>a))(n,[`${Se.label} (${pt(E.steelMeters)} m · ${pt(E.steelWeightKg,1)} kg)`,j.technicalMeta?.steelSpec?` · ${j.technicalMeta.steelSpec}`:""])', 'teklif: destek sacı satırı alt alta')
+subL('`${Se.label} (${pt(E.steelMeters)} m · ${pt(E.steelWeightKg,1)} kg)${j.technicalMeta?.steelSpec?` · ${j.technicalMeta.steelSpec}`:""}`', '[`${Se.label} (${pt(E.steelMeters)} m · ${pt(E.steelWeightKg,1)} kg)`,j.technicalMeta?.steelSpec?(window.OZKV&&OZKV.qInt||((n,c)=>""))(n,[n.jsx("br",{},"ozsb"),j.technicalMeta.steelSpec]):""]', 'teklif: destek sacı satırı alt alta')
+subL('Z&&` · Çıta: ${Z.label} (${Z.code})`', 'Z&&` · Çıta: ${Z.label}`,Z&&(window.OZKV&&OZKV.qInt||((n,c)=>""))(n,` (${Z.code})`)', 'teklif: çıta kodu yalnız bizde')
 
 # ------------------------------------------------------------ tema CSS
 CANVAS_TO_PAPER = {

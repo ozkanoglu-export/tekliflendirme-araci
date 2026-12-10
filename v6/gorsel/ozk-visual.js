@@ -2313,7 +2313,7 @@
       sp.textContent = v
       dst[k].parentNode.replaceChild(sp, dst[k])
     }
-    Array.prototype.forEach.call(cl.querySelectorAll('script,iframe,object,embed,button,.no-print,[class*="print:hidden"]'), function (x) {
+    Array.prototype.forEach.call(cl.querySelectorAll('script,iframe,object,embed,button,.no-print,.ozk-int,[class*="print:hidden"]'), function (x) {
       x.remove()
     })
     Array.prototype.forEach.call(cl.querySelectorAll('canvas'), function (x) {
@@ -13105,6 +13105,17 @@
   ]
   // v13.140 teklif satırında " · " ile başlayan parçalar alt satıra (kullanıcı 10.12: sarı noktalar — Sıcak Kenar, aksesuar seti,
   // Sol kanat havuz kol, Mikro havalandırma). Yalnız görünüm.
+  /* Kod / iç bilgi (kullanıcı 10.12: "teklifte müşteriye görünmesin ama biz görelim ne olduğunu, hepsi için geçerli"):
+     profil / çıta / sac kodları, kasa kalınlığı, görüş derinliği ekranda soluk yazıyla görünür; PDF / baskı ve online linkte YOK
+     (@media print gizler, shareHTML .ozk-int'i siler). */
+  var QI_K = 0
+  function qInt(n, ch) {
+    try {
+      return n.jsx('span', { className: 'ozk-int', title: 'Yalnız bizde görünür — müşteri teklifinde (PDF / online link) yok', children: ch }, 'ozi' + QI_K++)
+    } catch (e) {
+      return ''
+    }
+  }
   function qBr(n, a) {
     try {
       var out = [], k = 0
@@ -14027,6 +14038,7 @@
     hwNames: hwNames,
     pbPin: pbPin,
     qBr: qBr,
+    qInt: qInt,
     notesHdr: notesHdr,
     pbVer: PB_VER,
     brAttach: brAttach,
