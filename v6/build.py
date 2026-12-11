@@ -1004,6 +1004,9 @@ subL(f'{_c}.packagingOverride!==null&&n.jsx("button",{{onClick:()=>{_b}({{packag
      f'({_c}.packagingOverride!==null||({_c}.palletOverride??null)!==null)&&n.jsx("button",{{onClick:()=>{_b}({{packagingOverride:null,palletOverride:null}})',
      'panel: ambalaj otomatiğe dön (palet de)')
 
+# ---- v13.149 Projeler (yerel kayıtlı) "Aç" → doğrudan Çizim sekmesi (kullanıcı 11.12: "üstte tekrar çizime gir diyor, gerek yok")
+sub(rf'(onClick:\(\)=>\{{({ID})\(({ID})\),({ID})\(`#\$\{{\3\.quoteNo\}} açıldı`,"ok"\))\}}', lambda m: m.group(1) + ',window.OZKV&&OZKV.goDraw&&OZKV.goDraw()}', 'Projeler: Aç → çizim')
+
 # ------------------------------------------------------------ dokular + kartela
 rehau = json.loads((GOR / 'rehau_kartela.json').read_text(encoding='utf-8'))
 

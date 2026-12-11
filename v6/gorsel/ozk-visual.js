@@ -3686,6 +3686,7 @@
                       onClick: function () {
                         if (!confirm('#' + x.quoteNo + ' teklifindeki proje açılsın mı? (Açık çalışma dosyası bununla değişir)')) return
                         props.load(JSON.parse(JSON.stringify(x.project)))
+                        goDraw()
                         props.notify && props.notify('#' + x.quoteNo + ' verilen tekliften açıldı', 'ok')
                       },
                       className: 'rounded-lg bg-brand-600 px-2.5 py-1 font-semibold text-white hover:bg-brand-500',
@@ -6089,6 +6090,12 @@
       }, ms || 20000)
     })
   }
+  // Projeler'de "Aç" → doğrudan Çizim sekmesi (kullanıcı 11.12)
+  function goDraw() {
+    setTimeout(function () {
+      clickNav(/^Çizim/)
+    }, 200)
+  }
   function erpOpen(lid, after) {
     ERP.openReq = true
     // ERP → Teklifler → Düzenle: o projeyi çizimde aç (açık proje önce kaydedilir)
@@ -7130,6 +7137,7 @@
                                 ERP.adoptAt = Date.now()
                                 ERP.adoptOnce = 1
                                 PJ.load(pj)
+                                goDraw() // kullanıcı 11.12: "Aç" doğrudan çizimi açsın, "← Çizime dön"e gerek kalmasın
                                 toast('#' + (x.quote_no || '') + ' açıldı — çizen: ' + (x.owner_name || '?'))
                               })
                             })
@@ -14363,6 +14371,7 @@
     },
     docOpen: docOpen,
     extrasBulkOpen: extrasBulkOpen,
+    goDraw: goDraw,
     colorBulkOpen: colorBulkOpen,
     shareHTML: shareHTML,
     shareDedupe: shareDedupe,
