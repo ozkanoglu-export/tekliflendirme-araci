@@ -984,6 +984,26 @@ for _bp in ('640', '768', '1024'):
 theme_css += '\n@media print{' + ''.join(_pr) + '}\n'
 print(f'  ✓ yazdırma: ekran düzeni sabitlendi ({len(_pr)} kural)')
 
+# ---- v13.149 palet maliyeti kaldırıldı (kullanıcı 11.12: "palet maliyetini kaldır, ambalaj sandık kalsın, ikisi de aynı şey"):
+# hesapta palet tutarı ambalaja eklenir (b += T, T = 0) → genel toplam kuruşu kuruşuna AYNI; palet satırı hiçbir yerde çıkmaz.
+# Eski projelerde includePallet / palletOverride saklı kalır (tutar ambalajın içinde); panelde tek "Ambalaj / Sandık" kutusu.
+sub(rf'(let ({ID})=0;({ID})&&({ID})\.includePackaging&&\(\2=\4\.packagingOverride!==null\?Math\.max\(0,\4\.packagingOverride\):{ID}\({ID}\*{ID}\.packagingPerM2\)\);let ({ID})=0;\3&&\4\.includePallet&&\(.*?\)\)\);)(let {ID}=0;\3&&\4\.includeFreight)',
+    lambda m: m.group(1) + m.group(2) + '+=' + m.group(5) + ';' + m.group(5) + '=0;' + m.group(6), 'hesap: palet tutarı ambalaja (toplam aynı)')
+_pm = find1(r'n\.jsxs\("div",\{className:"rounded-lg border border-ink-800 bg-ink-900/80 p-2 space-y-1\.5",children:\[n\.jsxs\("label",\{className:"flex cursor-pointer items-center justify-between",children:\[n\.jsxs\("span",\{className:"flex items-center gap-1\.5 font-semibold text-white",children:\[n\.jsx\("input",\{type:"checkbox",checked:(' + ID + r')\.includePallet,.*?children:"Palet Maliyeti".*?\}\)\]\}\)\]\}\),(?=n\.jsxs\("div",\{className:"rounded-lg border border-ink-800 bg-ink-900/80 p-2 space-y-1\.5",children:\[n\.jsxs\("label",\{className:"flex cursor-pointer items-center justify-between",children:\[n\.jsxs\("span",\{className:"flex items-center gap-1\.5 font-semibold text-white",children:\[n\.jsx\("input",\{type:"checkbox",checked:' + ID + r'\.includePackaging)', 'panel: palet kutusu')
+js = js[:_pm.start()] + js[_pm.end():]
+print('  ✓ panel: palet kutusu kaldırıldı')
+_pk = find1(r'n\.jsx\("input",\{type:"checkbox",checked:(' + ID + r')\.includePackaging,onChange:(' + ID + r')=>(' + ID + r')\(\{includePackaging:\2\.target\.checked\}\)', 'panel: ambalaj tiki')
+_c, _e, _b = _pk.group(1), _pk.group(2), _pk.group(3)
+_tt = find1(r'children:"Ambalaj / Sandık"\}\)\]\}\),n\.jsx\("span",\{className:"[^"]*",children:' + ID + r'\((' + ID + r')\.packaging\)', 'panel: toplam değişkeni').group(1)
+js = js[:_pk.start()] + f'n.jsx("input",{{type:"checkbox",checked:!!({_c}.includePackaging||{_c}.includePallet),onChange:{_e}=>{_b}({{includePackaging:{_e}.target.checked,includePallet:{_e}.target.checked}})' + js[_pk.end():]
+print('  ✓ panel: ambalaj tiki = ambalaj + (eski) palet')
+subL(f'{_c}.includePackaging&&n.jsxs("div",{{className:"flex items-center gap-1",children:[n.jsx("input",{{type:"number",min:0,placeholder:"Otomatik (15€/m²)",value:{_c}.packagingOverride??"",onChange:{_e}=>{_b}({{packagingOverride:{_e}.target.value===""?null:Math.max(0,parseFloat({_e}.target.value)||0)}}),',
+     f'({_c}.includePackaging||{_c}.includePallet)&&n.jsxs("div",{{className:"flex items-center gap-1",children:[n.jsx("input",{{type:"number",min:0,placeholder:"Otomatik (m² + palet)",value:{_c}.packagingOverride===null&&({_c}.palletOverride??null)===null?"":{_tt}.packaging,onChange:{_e}=>{_b}({_e}.target.value===""?{{packagingOverride:null,palletOverride:null}}:{{includePackaging:!0,includePallet:!0,packagingOverride:Math.max(0,parseFloat({_e}.target.value)||0),palletOverride:0}}),',
+     'panel: ambalaj tutarı = toplam (yazılınca palet 0)')
+subL(f'{_c}.packagingOverride!==null&&n.jsx("button",{{onClick:()=>{_b}({{packagingOverride:null}})',
+     f'({_c}.packagingOverride!==null||({_c}.palletOverride??null)!==null)&&n.jsx("button",{{onClick:()=>{_b}({{packagingOverride:null,palletOverride:null}})',
+     'panel: ambalaj otomatiğe dön (palet de)')
+
 # ------------------------------------------------------------ dokular + kartela
 rehau = json.loads((GOR / 'rehau_kartela.json').read_text(encoding='utf-8'))
 

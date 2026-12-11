@@ -3118,8 +3118,8 @@
       var inc = [],
         exc = []
       ;[
-        [c.includePackaging, h.packaging],
-        [c.includePallet, h.pallet],
+        // v13.149: palet ayrı kalem değil, ambalaj / sandığın içinde (kullanıcı 11.12)
+        [c.includePackaging || c.includePallet, h.packaging],
         [c.includeFreight, h.freight],
         [c.includeInstallation && c.installationPrice > 0, T.inst],
       ].forEach(function (x) {
@@ -5522,6 +5522,7 @@
           '</select></label>' + ppHtml(pr) +
           '<label class="ozk-ai-chk"><input type="checkbox" data-units checked> Birleşik pozların diğer birimlerini de değiştir</label>' +
           '<label class="ozk-ai-chk"><input type="checkbox" data-extra> Karolaj ve sineklik rengini de dış renk yap</label>' +
+          '<label class="ozk-ai-chk"><input type="checkbox" data-shc checked> Panjur rengini de dış renk yap (kutu · lamel · dikme) — farklı renk panjur için Toplu düzenle › Panjur rengi</label>' +
           '<p class="ozk-ai-p">Fiyatlar program tarafından renge göre yeniden hesaplanır. İşlem geri alınabilir (Ctrl+Z).</p>' +
           '<div class="ozk-ai-f"><span data-msg></span><button class="ozk-ai-go" data-apply>Seçili pozlara uygula</button></div>',
       )
@@ -5540,10 +5541,13 @@
           co = m.querySelector('[data-out]').value || ci,
           from = m.querySelector('[data-from]').value,
           units = m.querySelector('[data-units]').checked,
-          extra = m.querySelector('[data-extra]').checked
+          extra = m.querySelector('[data-extra]').checked,
+          shc = m.querySelector('[data-shc]').checked
         var hw = OZKV.hwPreset ? OZKV.hwPreset(ci) : null
         function paint(x) {
           var y = Object.assign({}, x, { color: ci, colorOutside: co })
+          // kullanıcı 11.12: renk değişince panjur da (genelde doğramayla aynı renk)
+          if (shc && x.shutter && typeof x.shutter === 'object') y.shutter = Object.assign({}, x.shutter, { boxColor: co, slatColor: co, guideColor: co })
           if (extra) {
             if (x.muntin) y.muntin = Object.assign({}, x.muntin, { color: co })
             if (x.flyscreen && typeof x.flyscreen === 'object') y.flyscreen = Object.assign({}, x.flyscreen, { color: co })
@@ -5562,7 +5566,10 @@
           if (hw && p.techSpecs && p.techSpecs.hardwareColorAuto) q.techSpecs = Object.assign({}, p.techSpecs, { hardwareColorPreset: hw })
           if (units && Array.isArray(p.coupledUnits))
             q.coupledUnits = p.coupledUnits.map(function (u) {
-              return u && (u.color || u.colorOutside) ? Object.assign({}, u, { color: ci, colorOutside: co }) : u
+              if (!(u && (u.color || u.colorOutside))) return u
+              var v2 = Object.assign({}, u, { color: ci, colorOutside: co })
+              if (shc && u.shutter && typeof u.shutter === 'object') v2.shutter = Object.assign({}, u.shutter, { boxColor: co, slatColor: co, guideColor: co })
+              return v2
             })
           return q
         })
@@ -5903,7 +5910,7 @@
     })
     return hwBrand(def, keys, cat)
   }
-  // ---- Toplu düzenle: panjur · sineklik · denizlik · eşik · karolaj · kasa yükseltme · aksesuar rengi (kullanıcı 09.12)
+  // ---- Toplu düzenle: panjur · panjur rengi (11.12) · sineklik · denizlik · eşik · karolaj · kasa yükseltme · aksesuar rengi (kullanıcı 09.12)
   // Yalnız pozun alanlarını programın kendi panelindeki gibi değiştirir; fiyatı program hesaplar. "Değiştirme" seçili alan dokunulmaz.
   var SH_T = { monoblock: [195, 230, 'subtract', 'Monoblok 195×230'], external: [165, 165, 'subtract', 'Dıştan Alu 165×165'], hidden_lento: [300, 300, 'add', 'Gizli Lento 300×300'] }
   function extrasBulkOpen() {
@@ -5931,6 +5938,9 @@
           '<p class="ozk-ai-p">Seçtiğiniz özellikler işaretli pozların hepsine birden uygulanır; “Değiştirme” kalanlara dokunulmaz.</p>' +
           '<div class="ozk-bk-g">' +
           sel('sh', 'Panjur', [['off', 'Panjur yok (kaldır)'], ['monoblock', 'Monoblok 195×230'], ['external', 'Dıştan Alu 165×165'], ['hidden_lento', 'Gizli Lento 300×300']]) +
+          sel('sc', 'Panjur rengi (kutu · lamel · dikme)', [['win', 'Doğramanın dış rengiyle aynı']].concat(Object.keys((PJ.catalog || {}).colors || {}).map(function (k) {
+            return [k, ((PJ.catalog.colors[k] || {}).name || k)]
+          }))) +
           sel('fs', 'Sineklik', [['NONE', 'Sineklik yok (kaldır)'], ['SABIT', 'Plise Sürme Sineklik'], ['MENTESELI', 'Menteşeli Sineklik'], ['PILELI_YATAY', 'Pileli Yatay Sineklik'], ['PILELI_DIKEY', 'Pileli Dikey Sineklik']]) +
           sel('fb', 'Denizlik (Fensterbank)', [['on', 'Ekle'], ['off', 'Kaldır']]) +
           sel('th', 'Kapı eşiği (yalnız kapılarda)', [['pvc', '4 Kenar PVC Kasa Eşik'], ['alu20', '20 mm Alüminyum Düşük Eşik']]) +
@@ -5966,7 +5976,7 @@
       })
       m.querySelector('[data-apply]').onclick = async function () {
         if (roBlock()) return
-        var V = { sh: v('sh'), fs: v('fs'), fb: v('fb'), th: v('th'), mu: v('mu'), fx: v('fx'), hw: v('hw'), hb: v('hb') }
+        var V = { sh: v('sh'), sc: v('sc'), fs: v('fs'), fb: v('fb'), th: v('th'), mu: v('mu'), fx: v('fx'), hw: v('hw'), hb: v('hb') }
         if (!Object.keys(V).some(function (k) {
           return V[k]
         }))
@@ -5992,6 +6002,11 @@
               var t = SH_T[V.sh]
               y.shutter = Object.assign({}, s0, { enabled: true, type: V.sh, boxHeight: t[0], boxDepth: t[1], mode: t[2] })
             }
+          }
+          // yalnız panjuru olan pozlarda; kaldırılmış panjura renk yazılmaz
+          if (V.sc && has('shutter') && y.shutter && typeof y.shutter === 'object' && y.shutter.enabled) {
+            var shc2 = V.sc === 'win' ? x.colorOutside || x.color || 'WHITE' : V.sc
+            y.shutter = Object.assign({}, y.shutter, { boxColor: shc2, slatColor: shc2, guideColor: shc2 })
           }
           if (V.fs && has('flyscreen')) y.flyscreen = Object.assign({}, typeof x.flyscreen === 'object' && x.flyscreen ? x.flyscreen : {}, { type: V.fs })
           if (V.fb && has('fensterbank')) y.fensterbank = Object.assign({}, x.fensterbank || {}, { enabled: V.fb === 'on' })
@@ -9900,7 +9915,7 @@
       '<div class="ozk-tools">' +
         '<button data-t="unit">📏 Ünite çizimi (fiyatsız, ölçülü)</button>' +
         '<button data-t="pd">🔎 Poz detay kesiti (A-A / B-B)</button>' +
-        '<button data-t="bulk">🧰 Toplu düzenle: panjur · sineklik · denizlik · eşik · karolaj (poz seçerek)</button>' +
+        '<button data-t="bulk">🧰 Toplu düzenle: panjur · panjur rengi · sineklik · denizlik · eşik · karolaj (poz seçerek)</button>' +
         '<button data-t="series">🧱 Profil sistemi değiştir / varyant ekle</button>' +
         '<button data-t="glass">🪟 Tüm camları değiştir</button>' +
         '<button data-t="pcolor">🎨 Tüm projenin rengini değiştir</button>' +
@@ -14348,6 +14363,7 @@
     },
     docOpen: docOpen,
     extrasBulkOpen: extrasBulkOpen,
+    colorBulkOpen: colorBulkOpen,
     shareHTML: shareHTML,
     shareDedupe: shareDedupe,
     tplToggle: tplToggle,
