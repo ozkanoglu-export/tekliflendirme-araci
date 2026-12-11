@@ -16858,6 +16858,7 @@ new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
     })
     return o
   }
+  var PI_TAX = { TR: 'Vergi No', EN: 'Tax ID / VAT', DE: 'USt-IdNr.', FR: 'N° TVA', NL: 'Btw-nummer', IT: 'Partita IVA', RU: 'ИНН / VAT', AR: 'الرقم الضريبي', ES: 'NIF / IVA', PT: 'NIF / IVA' }
   var PI_ADDR = {
     showroom: 'Prof. Dr. Ahmet Taner Kışlalı Mah. Alacaatlı Cad. Anchor İş Merkezi No: 18 B-2 Çankaya / ANKARA / TÜRKİYE',
     factory: 'Buğday Pazarı Mah. Şehit Abdulkadir Acar Sok. No: 8-A Merkez / ÇANKIRI / TÜRKİYE',
@@ -16978,7 +16979,10 @@ new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
         '.oie-pi-bank .m{font-family:ui-monospace,Consolas,monospace;font-weight:700}.oie-pi-bank em{display:block;font-style:normal;font-weight:700;color:#b45309;margin-top:4px}' +
         '.oie-pi ol{margin:0;padding-inline-start:20px;list-style:decimal}.oie-pi ol li{margin:1px 0;display:list-item}.oie-pi ul{margin:0;padding-inline-start:18px;list-style:disc}.oie-pi ul li{display:list-item}' +
         '.oie-pi-sig{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:12px;break-inside:avoid}.oie-pi-sig>div{border:1px solid #94a3b8;border-radius:6px;padding:6px 8px;min-height:34mm;display:flex;flex-direction:column}.oie-pi-sig i{font-style:normal;font-weight:700;color:#002b5c;letter-spacing:.05em}.oie-pi-sig .oie-sigbox{flex:1;min-height:20mm;display:flex;align-items:center;justify-content:center}.oie-pi-sig .oie-sigbox img{max-height:24mm;max-width:100%}.oie-pi-sig b{border-top:1px dashed #94a3b8;padding-top:3px}' +
+        '.oie-pi-ant{display:block;width:100%;height:auto;margin:-4mm 0 8px}.oie-pi-antb{display:block;width:100%;height:auto;margin:14px 0 0;break-inside:avoid}' +
         '@media print{.oie-pi{box-shadow:none;margin:0;padding:0}}@media (max-width:640px){.oie-pi-p,.oie-pi-g,.oie-pi-sig{grid-template-columns:1fr}.oie-pi-tot{width:100%!important}}</style>' +
+        // v13.148 antet (kullanıcı 10.12: "proformaya da antet koy"): üstte logo bandı, en altta adresler + logo — teklifteki görsellerle aynı
+        (ASSETS.antet_ust ? '<img class="oie-pi-ant" alt="" src="' + ASSETS.antet_ust + '">' : '') +
         '<div class="oie-pi-h"><div><b>' + esc(co.name || 'ÖZKANOĞLU') + '</b><small>' + esc(co.legalName || '') + '</small></div><div class="r"><h2>' + esc(L[0]) + '</h2><small>' + esc(L[1]) + ': <b>' + esc(no) + '</b><br>' + esc(L[2]) + ': ' + esc(docDate(today, lang)) + '</small></div></div>' +
         '<div class="oie-pi-p"><div><i>' + esc(L[4]) + '</i><table class="oie-pi-kv">' +
         kv([
@@ -16989,15 +16993,22 @@ new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
           [T.phone, esc(co.phone || '')],
           [T.mail, esc(co.email || '')],
         ]) +
-        '</table></div><div><i>' + esc(L[5]) + '</i><table class="oie-pi-kv">' +
-        kv([
-          [T.company, esc(cu.company || '')],
-          [T.contact, esc(cu.name || '')],
-          [T.country, esc(cu.country || '')],
-          [T.address, esc(cu.address || '')],
-          [T.phone, esc(cu.phone || '')],
-          [T.mail, esc(cu.email || '')],
-        ]) +
+        // v13.148 alıcı bilgileri (kullanıcı 10.12: "proformadaki şirket bilgilerini düzenleyebilelim … eksik yerleri müşteri kendi de girebilsin"):
+        // her alan boş da olsa satırı basılır, data-oie-buyer ile işaretlenir → müşteri sayfası / ERP düzenler (vergi no eklendi)
+        '</table></div><div><i>' + esc(L[5]) + '</i><table class="oie-pi-kv" data-oie-buyers>' +
+        [
+          ['company', T.company, cu.company],
+          ['contact', T.contact, cu.name],
+          ['country', T.country, cu.country],
+          ['address', T.address, cu.address],
+          ['tax', PI_TAX[lang] || PI_TAX.EN, cu.taxNo || cu.vat || ''],
+          ['phone', T.phone, cu.phone],
+          ['email', T.mail, cu.email],
+        ]
+          .map(function (r) {
+            return '<tr><th>' + esc(r[1]) + '</th><td data-oie-buyer="' + r[0] + '">' + esc(r[2] || '') + '</td></tr>'
+          })
+          .join('') +
         '</table></div></div>' +
         '<table class="oie-pi-t"><thead><tr><th class="c">#</th><th>' + esc(T.product) + '</th><th class="c">' + esc(T.dims) + '</th><th class="r">' + esc(L[7]) + '</th><th class="r">' + esc(L[8]) + '</th><th class="r">' + esc(L[9]) + '</th></tr></thead><tbody>' + rows + '</tbody></table>' +
         '<table class="oie-pi-tot">' + tot + '</table>' +
@@ -17033,6 +17044,7 @@ new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
         '<div class="oie-pi-box"><b>' + esc(T.rules) + '</b><ol>' + ruleList.map(function (x) { return '<li>' + esc(x) + '</li>' }).join('') + '</ol></div>' +
         '<div class="oie-pi-sig"><div data-oie-repsig><i>' + esc(T.approved) + ' — ' + esc(L[4]) + '</i><div class="oie-sigbox"></div><b data-oie-repname>' + esc(userName()) + '</b></div>' +
         '<div data-oie-custsig><i>' + esc(T.approved) + ' — ' + esc(L[5]) + '</i><div class="oie-sigbox"></div><b data-oie-custname>' + esc(cu.name || cu.company || '') + '</b></div></div>' +
+        (ASSETS.antet_alt ? '<img class="oie-pi-antb" alt="" src="' + ASSETS.antet_alt + '">' : '') +
         '</section>' + PI_CLOSE
       )
     } catch (e) {
