@@ -801,6 +801,18 @@ def _ekle(m):
 sub(rf'({ID})\.jsxs\("button",\{{onClick:\(\)=>{re.escape(_ntn)}\("single"\),(title:("[^"]*"),)?className:"([^"]*)",children:\[({ID}\.jsx\({ID},\{{size:\d+\}}\))," Ekle"\]\}}\)',
     _ekle, 'Ekle düğmeleri (son profil + ⇄)', expected=2)
 print('  ✓ Ekle: son seçilen profille doğrudan poz, yanında ⇄ profil değiştir')
+# v13.172 Vinesso Saha (telefon / tablet ekranı, ozk-saha.js): çizim bileşeninin KENDİ işlevleri saha ekranına verilir —
+# poz oluştur (aynı şablonlar), poz güncelle, seri değiştir (aynı cam / kasa kuralları), renk (aynı aksesuar rengi kuralı),
+# ölçü. Saha ekranı fiyat hesaplamaz, düzenleme yolu masaüstüyle aynıdır (geri al dahil).
+_sb = find1(rf'value:({ID})\.series,onChange:({ID})=>({ID})\(\2\.target\.value\),className:"h-9 w-full rounded-lg border border-ink-700 bg-ink-900 px-2 text-xs text-white"', 'saha: seri değiştir')
+_sc = find1(rf'onPickBoth:({ID})=>({ID})\(\1,!0\),compact:!0', 'saha: renk değiştir')
+_sp = find1(rf'label:"Genişlik \(W\)",valueMm:({ID})\.width,unit:({ID})\.unitSystem,onChangeMm:({ID})=>({ID})\(\{{width:\3\}}\)', 'saha: ölçü')
+_sa = find1(rf'=\(\{{positions:({ID}),activeIdx:({ID}),setActiveIdx:({ID}),onUpdatePosition:({ID}),onAddPosition:({ID}),onDeletePosition:({ID}),onMovePosition:({ID}),onCopyPosition:{ID},onCutPosition:{ID},onPastePosition:{ID},onDuplicatePosition:({ID}),', 'saha: çizim bileşeni')
+_sr = find1(rf',{re.escape(_sp.group(4))}=({ID})=>\{{if\(({ID})===0\)', 'saha: birim')
+_sbind = (f'{OZ}&&OZKV.aeBind&&OZKV.aeBind({{idx:{_sa.group(2)},list:{_sa.group(1)},setIdx:{_sa.group(3)},upd:{_sa.group(4)},add:{_sa.group(5)},'
+          f'del:{_sa.group(6)},move:{_sa.group(7)},dup:{_sa.group(8)},create:{_wtn},pick:{_ntn},'
+          f'series:__k=>{_sb.group(3)}(__k),color:(__k,__b)=>{_sc.group(2)}(__k,__b),patch:__k=>{_sp.group(4)}(__k),unit:()=>{_sr.group(2)}}});')
+sub(rf'({re.escape(_nt.group(0)[1:])};)(if\(!{ID}\|\|!{ID}\)return {ID}\.current=\(\)=>\{{\}})', lambda m: m.group(1) + _sbind + m.group(2), 'saha: çizim işlevleri saha ekranına')
 # Sağ panel "Profil Serisi" değişikliği de son seçilen profil olur (kullanıcı 07.12: "bütün profillerde aynı olması lazım")
 sub(rf'value:({ID})\.series,onChange:({ID})=>({ID})\(\2\.target\.value\),className:"h-9 w-full rounded-lg border border-ink-700 bg-ink-900 px-2 text-xs text-white"',
     lambda m: (f'value:{m.group(1)}.series,onChange:{m.group(2)}=>{{{m.group(3)}({m.group(2)}.target.value);'
@@ -1065,13 +1077,15 @@ if uretim_js.count('var M = __OZK_EXCEL__') != 1:
     sys.exit('ozk-uretim.js: Excel modeli yeri bulunamadı')
 uretim_js = uretim_js.replace('var M = __OZK_EXCEL__', 'var M = ' + excel_model.replace('</', '<\\/'))
 sema_js = (GOR / 'ozk-sema.js').read_text(encoding='utf-8')
-for _nm, _t in (('ozk-xl.js', xl_js), ('ozk-uretim.js', uretim_js), ('ozk-sema.js', sema_js)):
+saha_js = (GOR / 'ozk-saha.js').read_text(encoding='utf-8')  # v13.172 Vinesso Saha (telefon / tablet)
+saha_css = (GOR / 'ozk-saha.css').read_text(encoding='utf-8')
+for _nm, _t in (('ozk-xl.js', xl_js), ('ozk-uretim.js', uretim_js), ('ozk-sema.js', sema_js), ('ozk-saha.js', saha_js), ('ozk-saha.css', saha_css)):
     if '</script' in _t.lower() or '<!--' in _t:
         sys.exit(f'{_nm} içinde </script veya <!-- var')
 ai_js = (GOR / 'vendor' / 'ozkai.min.js').read_text(encoding='utf-8')
 if '</script' in ai_js.lower() or '<!--' in ai_js:
     sys.exit('AI paketinde </script veya <!-- var')
-inject = f'<style id="ozk-theme">\n{theme_css}\n</style>\n<script type="text/plain" id="ozk3-src">{viewer_js}</script>\n<script type="text/plain" id="ozkai-src">{ai_js}</script>\n<script>\n{ozkv}\n</script>\n<script>\n{xl_js}\n{uretim_js}\n{sema_js}\n</script>\n'
+inject = f'<style id="ozk-theme">\n{theme_css}\n</style>\n<style id="ozk-saha-css">\n{saha_css}\n</style>\n<script type="text/plain" id="ozk3-src">{viewer_js}</script>\n<script type="text/plain" id="ozkai-src">{ai_js}</script>\n<script>\n{ozkv}\n</script>\n<script>\n{xl_js}\n{uretim_js}\n{sema_js}\n{saha_js}\n</script>\n'
 k = out.index(MOD_OPEN)
 out = out[:k] + inject + out[k:]
 OUT.parent.mkdir(parents=True, exist_ok=True)

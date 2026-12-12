@@ -6340,7 +6340,10 @@
        · "Satış oldu" → malzeme ihtiyacı depoya bildirilir, stok kontrolü, eksikler için satın alma talebi
      Tüm veritabanı işlemleri üst pencere (OIE) tarafından, kullanıcının kendi oturumu ve RLS ile yapılır. */
   var ERP = { on: false, pending: {}, seq: 0, lastSig: '', saveT: 0, savedAt: 0, status: '' }
+  // v13.172 Vinesso Saha uygulaması: Vinesso tam sayfa açılır (çerçeve yok — yazdır / PDF düzgün çalışsın), ERP köprüsü aynı
+  // sayfadaki window.OZK_HOST'tur (OIE saha/host.js: aynı ERP işleyicileri + internetsiz kuyruk). Mesajlar ERP'dekiyle birebir aynı.
   function inErp() {
+    if (window.OZK_HOST) return true
     try {
       return window.parent && window.parent !== window
     } catch (e) {
@@ -6356,7 +6359,20 @@
       if (!ERP.on) return rej(new Error('ERP bağlantısı yok'))
       var id = ++ERP.seq
       ERP.pending[id] = { res: res, rej: rej }
-      window.parent.postMessage(Object.assign({ type: type, reqId: id }, payload || {}), ERP_ORIGIN())
+      if (window.OZK_HOST)
+        Promise.resolve()
+          .then(function () {
+            return window.OZK_HOST.call(type, Object.assign({ type: type, reqId: id }, payload || {}))
+          })
+          .then(
+            function (r) {
+              erpMsg({ reqId: id, result: r })
+            },
+            function (e) {
+              erpMsg({ reqId: id, error: (e && (e.message || e.details)) || 'Hata' })
+            },
+          )
+      else window.parent.postMessage(Object.assign({ type: type, reqId: id }, payload || {}), ERP_ORIGIN())
       setTimeout(function () {
         if (ERP.pending[id]) {
           delete ERP.pending[id]
@@ -6408,9 +6424,13 @@
       })
   }
   window.addEventListener('message', function (ev) {
-    if (ev.origin !== ERP_ORIGIN() || ev.source !== window.parent) return
-    var d = ev.data || {}
+    if (ev.origin !== ERP_ORIGIN() || ev.source !== window.parent || window.OZK_HOST) return
+    erpMsg(ev.data || {})
+  })
+  function erpMsg(d) {
+    d = d || {}
     if (d.type === 'oie:init') {
+      ERP.saha = !!d.saha
       ERP.on = true
       var pre = users().map(function (u) {
         return u.name
@@ -6461,7 +6481,7 @@
       if (d.error) p.rej(new Error(d.error))
       else p.res(d.result)
     }
-  })
+  }
   function projectSummary(pr) {
     var c = pr.commercial || {}
     var total = 0
@@ -11804,7 +11824,11 @@
 
   applyTheme()
   applyAntet()
-  if (inErp())
+  if (window.OZK_HOST)
+    try {
+      window.OZK_HOST.ready(erpMsg)
+    } catch (e) {}
+  else if (inErp())
     try {
       window.parent.postMessage({ type: 'pcd:ready' }, ERP_ORIGIN())
     } catch (e) {}
@@ -14703,6 +14727,10 @@
     app: function () {
       return APP
     },
+    erpOpen: erpOpen,
+    erpCall: erpCall,
+    hostMsg: erpMsg,
+    saveNow: saveNow,
     docOpen: docOpen,
     fillCust: fillCust,
     matchCard: matchCard,

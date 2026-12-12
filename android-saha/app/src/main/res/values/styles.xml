@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Saha" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@drawable/splash</item>
+        <item name="android:statusBarColor">#0F1F4B</item>
+        <item name="android:navigationBarColor">#0F1F4B</item>
+        <item name="android:colorAccent">#2563EB</item>
+        <item name="android:colorPrimary">#1D4ED8</item>
+    </style>
+</resources>
