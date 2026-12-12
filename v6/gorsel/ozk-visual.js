@@ -12178,7 +12178,7 @@
       var ss = (g.sashes || []).filter(function (s) { return s && s.rect })
       ;ss.forEach(function (s) {
         // v13.138 basit sürmede "Sabit kanat" (ozFixed) hareketli sayılmaz → sineklik yalnız hareketli kanada
-        if ((s.opening === 'slide' || s.opening === 'liftslide') && !s.ozFixed) out.push({ w: r(s.rect.w), h: r(s.rect.h), k: 'slide', x: r(s.rect.x), y: r(s.rect.y) })
+        if ((s.opening === 'slide' || s.opening === 'liftslide') && !s.ozFixed) out.push({ w: r(s.rect.w), h: r(s.rect.h), k: 'slide', x: r(s.rect.x), y: r(s.rect.y), s: fsSlideSide(s, ss) })
       })
       // v13.124 (kullanıcı 09.12: "Perge'de iki kanat da sürgülü açıldığı için sineklik yükseltmesiyle iki kanadı kapatacak şekilde
       //   ayarlıyoruz; aynı şekilde plise ve duble"): bütün kanatlar hareketliyse sineklik bütün kasayı kapatır — tek parça ya da
@@ -12198,7 +12198,7 @@
       if (!l || !l.rect) return
       var w = r(l.rect.w), h = r(l.rect.h), x = r(l.rect.x), y = r(l.rect.y)
       var dr = l.fill === 'door' || l.fill === 'doorPair' ? 1 : 0
-      if (l.fill === 'sash' || l.fill === 'door') out.push({ w: w, h: h, k: 'sash', x: x, y: y, d: dr })
+      if (l.fill === 'sash' || l.fill === 'door') out.push({ w: w, h: h, k: 'sash', x: x, y: y, d: dr, s: fsHingeSide(l, g) })
       else if (l.fill === 'pair' || l.fill === 'doorPair') {
         var dbl = mode === 'double' || (mode !== 'single' && w > FS_HOK_MIN)
         if (dbl) {
@@ -12208,6 +12208,24 @@
       }
     })
     return out
+  }
+  // v13.162 plise sineklik hangi tarafa toplanır (kullanıcı 12.12: "sürmelerde sineklik sabit cama doğru açılır, normal kanatlarda
+  //   da menteşeye doğru açılır, plise orada toplanır"): 'L' / 'R' (çizim koordinatı). Açılır kanat: menteşe tarafı (sash.hinge);
+  //   sürme: kanadın kayma yönü (slideDir → komşu sabite doğru), yön yoksa en yakın öbür kanada doğru. Yalnız çizim; fiyat aynı.
+  function fsHingeSide(l, g) {
+    var sh = (g.sashes || []).filter(function (s) { return s && s.leafId === l.id })[0]
+    return sh && sh.hinge === 'right' ? 'R' : 'L'
+  }
+  function fsSlideSide(s, all) {
+    if (s.slideDir < 0) return 'L'
+    if (s.slideDir > 0) return 'R'
+    var cx = s.rect.x + s.rect.w / 2, best = null, bd = Infinity
+    ;(all || []).forEach(function (o) {
+      if (o === s || !o.rect) return
+      var d = Math.abs(o.rect.x + o.rect.w / 2 - cx)
+      if (d < bd) { bd = d; best = o }
+    })
+    return best && best.rect.x + best.rect.w / 2 > cx ? 'R' : 'L'
   }
   // v13.125 2D / 3D çizimde sineklik parça parça (kullanıcı 09.12: "2D ve 3D çizimde de sinekliği düzelt"):
   // çizim koordinatında (kasa sol üst = 0,0; mm) parça dikdörtgenleri. Bütün kasa (açılır kanat yok) eski çizimle aynı.
@@ -12219,7 +12237,7 @@
       var R = ps.map(function (q) {
         if (q.k === 'slideAll') return { x: 0, y: 0, w: W, h: H }
         if (q.k === 'slideAll2') { var a = Math.round(W / 2); return q.x ? { x: a, y: 0, w: W - a, h: H, k2: 1 } : { x: 0, y: 0, w: a, h: H, k2: 1 } }
-        return { x: q.x, y: q.y, w: q.w, h: q.h, k2: q.k === 'hok2' ? 1 : 0 }
+        return { x: q.x, y: q.y, w: q.w, h: q.h, k2: q.k === 'hok2' ? 1 : 0, mir: q.k !== 'hok2' && q.s === 'R' ? 1 : 0 }
       })
       // v13.130 duble sineklik (kullanıcı 09.12: "ortada dikmesi olmayan tek parça bir sineklik ve fotoselli kapı gibi açılan iki
       //   kanatlı sürmeli plise"): yan yana iki yarım = tek çerçeve; sol yarım sola, sağ yarım (aynalı) sağa toplanır, ortada buluşur.
@@ -12311,7 +12329,7 @@
       var ps = fsPieces(pos, g)
       var face = sp.frameFaceMm || 40
       if (!ps.length) ps = [{ w: sp.outerW, h: sp.outerH, k: 'all' }]
-      sp.parts = ps.map(function (q) { return { w: q.w, h: q.h, k: q.k, x: q.x, y: q.y, d: q.d || 0, mw: Math.max(0, q.w - 2 * face), mh: Math.max(0, q.h - 2 * face) } })
+      sp.parts = ps.map(function (q) { return { w: q.w, h: q.h, k: q.k, x: q.x, y: q.y, d: q.d || 0, s: q.s || 'L', mw: Math.max(0, q.w - 2 * face), mh: Math.max(0, q.h - 2 * face) } })
       sp.areaM2 = Math.round(sp.parts.reduce(function (a, q) { return a + q.w * q.h }, 0) / 1e4) / 100
       sp.hokDouble = ps.some(function (q) { return q.k === 'hok2' })
     } catch (e) {}
