@@ -1876,10 +1876,11 @@ html[data-ozk-tpl=closed] .ozk-tpl { padding-top: 8px; padding-bottom: 8px; }
 @media print { .ozk-int { display: none !important; } }
 
 /* v13.164 Pozlar başlığı: Ekle + ⇄ profil + kopyala/kes/sil dar sütuna sığsın (kullanıcı 12.12: "butonlar sığmamış").
-   Sığmazsa düğmeler başlığın altına iner (tam genişlik, sağa yaslı); başlık tek satır. */
+   Sığmazsa düğmeler başlığın altına iner (tam genişlik, ortalı); başlık tek satır. */
 div:has(> div > [data-ozk-addswitch]) { flex-wrap: wrap; row-gap: 6px; column-gap: 6px; }
 div:has(> div > [data-ozk-addswitch]) > :first-child { white-space: nowrap; }
-div:has(> [data-ozk-addswitch]) { flex: 1 0 auto; justify-content: flex-end; flex-wrap: nowrap; min-width: 0; }
+div:has(> [data-ozk-addswitch]) { flex: 1 0 auto; justify-content: center; flex-wrap: nowrap; min-width: 0; }
+/* v13.165 kullanıcı: "ortala, sola yığılmışlar" — düğmeler satırın ortasında */
 
 @media print{html body .sm\:inline{display:inline}html body .sm\:grid-cols-2{grid-template-columns:repeat(2,minmax(0,1fr))}html body .sm\:grid-cols-3{grid-template-columns:repeat(3,minmax(0,1fr))}html body .sm\:grid-cols-4{grid-template-columns:repeat(4,minmax(0,1fr))}html body .sm\:grid-cols-6{grid-template-columns:repeat(6,minmax(0,1fr))}html body .sm\:grid-cols-\[185px_1fr\]{grid-template-columns:185px 1fr}html body .sm\:grid-cols-\[1fr_auto\]{grid-template-columns:1fr auto}html body .sm\:p-6{padding:1.5rem}html body .sm\:p-8{padding:2rem}html body .md\:col-span-2{grid-column:span 2 / span 2}html body .md\:inline{display:inline}html body .md\:grid-cols-2{grid-template-columns:repeat(2,minmax(0,1fr))}html body .md\:grid-cols-3{grid-template-columns:repeat(3,minmax(0,1fr))}html body .md\:grid-cols-\[1fr_150px\]{grid-template-columns:1fr 150px}html body .md\:grid-cols-\[1fr_260px\]{grid-template-columns:1fr 260px}html body .md\:grid-cols-\[235px_1fr\]{grid-template-columns:235px 1fr}html body .md\:grid-cols-\[290px_1fr\]{grid-template-columns:290px 1fr}html body .md\:border-b-0{border-bottom-width:0px}html body .md\:border-e{border-inline-end-width:1px}html body .lg\:grid-cols-2{grid-template-columns:repeat(2,minmax(0,1fr))}html body .lg\:grid-cols-4{grid-template-columns:repeat(4,minmax(0,1fr))}html body .lg\:grid-cols-5{grid-template-columns:repeat(5,minmax(0,1fr))}html body .lg\:grid-cols-7{grid-template-columns:repeat(7,minmax(0,1fr))}html body .lg\:grid-cols-\[360px_1fr\]{grid-template-columns:360px 1fr}html body .lg\:grid-cols-\[440px_1fr\]{grid-template-columns:440px 1fr}html body .lg\:overflow-hidden{overflow:hidden}html body .lg\:overflow-y-auto{overflow-y:auto}html body .lg\:border-b-0{border-bottom-width:0px}html body .lg\:border-r{border-right-width:1px}}
 
