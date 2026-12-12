@@ -3308,9 +3308,9 @@
       )
     }
     // v13.95: önce müşteri kartı netleşsin (ad ERP'deki kartla birebir değilse benzer kartlar sorulur)
-    matchCard(pr).then(function (m) {
+    matchCard(pr, true).then(function (m) {
       if (!m.ask) return issueGo(ctx)
-      cardPick(pr, m.ask).then(function (id) {
+      cardPick(pr, m.ask, true).then(function (id) {
         if (id) issueGo(ctx)
       })
     })
@@ -3366,13 +3366,71 @@
       })()
     })
   }
+  /* v13.151 kart ↔ proje (kullanıcı 11.12: "hepsi full entegre çalışsın"): ERP müşteri kartındaki bilgiler projenin BOŞ müşteri
+     alanlarına yazılır (yetkili, ülke, adres, telefon, e-posta, vergi no, teslimat adresi); elle yazılan hiçbir şey değişmez.
+     Fiyata girmez — yalnız teklif / proforma başlığı. */
+  function fillCust(prId, card) {
+    if (!card) return Promise.resolve(null)
+    var cur = null
+    try {
+      cur = APP && APP.getProject()
+    } catch (e) {}
+    if (!cur || cur.id !== prId || isRO()) return Promise.resolve(cur)
+    // kullanıcı 11.12: "eski tekliflerdeki verilerle oynama yapma" → teklifi verilmiş / satılmış projede hiçbir alan değişmez
+    if (cur.status === 'sold' || issuedList().some(function (q) {
+      return q.project && q.project.id === prId
+    })) return Promise.resolve(cur)
+    var cu = cur.customer || {},
+      add = {}
+    function put(k, v) {
+      v = String(v == null ? '' : v).trim()
+      if (v && !String(cu[k] || '').trim()) add[k] = v.slice(0, 600)
+    }
+    if (String(cu.company || '').trim()) put('name', card.contact)
+    put('country', card.country)
+    put('address', card.address)
+    put('phone', card.phone)
+    put('email', card.email)
+    if (!String(cu.taxNo || '').trim()) put('vat', card.vat)
+    put('ship', card.ship)
+    var ks = Object.keys(add)
+    if (!ks.length) return Promise.resolve(cur)
+    editPJ(function (p) {
+      return Object.assign({}, p, { customer: Object.assign({}, p.customer || {}, add) })
+    })
+    var t0 = Date.now()
+    return new Promise(function (res) {
+      ;(function w() {
+        var p = null
+        try {
+          p = APP.getProject()
+        } catch (e) {}
+        if ((p && p.customer && p.customer[ks[0]] === add[ks[0]]) || Date.now() - t0 > 3000) return res(p)
+        setTimeout(w, 60)
+      })()
+    })
+  }
+  function cardSync(prId, id) {
+    if (!ERP.on || isDom() || !id) return Promise.resolve(null)
+    return erpCall('pcd:custcard', { id: id, localId: prId }, 6000).then(
+      function (r) {
+        return fillCust(prId, r && r.card)
+      },
+      function () {
+        return null
+      },
+    )
+  }
   // {} = devam (kart kesin ya da hiç benzeri yok → teklif işlenirken yeni kart) · {ask: r} = sor
-  function matchCard(pr) {
+  // fill: yalnız "Teklif Verildi" akışında (teklif kaydedilmeden önce) kart bilgisi projeye gelir; PDF / link anında proje değişmez
+  function matchCard(pr, fill) {
     if (!ERP.on || isDom() || !pr || !pr.id) return Promise.resolve({})
     return erpCall('pcd:custmatch', { localId: pr.id, revOf: pr.revOf || null, customer: pr.customer || {} }, 10000).then(
       function (r) {
         if (!r || r.skip || r.noName) return {}
         if (r.id) return setErpId(pr.id, r.id).then(function () {
+          return fill ? fillCust(pr.id, r.detail) : null
+        }).then(function () {
           return { id: r.id }
         })
         if (r.similar && r.similar.length) return { ask: r }
@@ -3384,7 +3442,7 @@
     )
   }
   // kart seçtirir; seçilen kartın id'si (yeni açılan dahil) ya da vazgeçilirse null
-  function cardPick(pr, r) {
+  function cardPick(pr, r, fill) {
     var cu = pr.customer || {}
     var nm0 = cu.company || cu.name || ''
     return new Promise(function (done) {
@@ -3415,9 +3473,13 @@
       var box = m.querySelector('.ozk-ai-box')
       function pick(id) {
         box.style.opacity = '.6'
-        setErpId(pr.id, id).then(function () {
-          end(id)
-        })
+        setErpId(pr.id, id)
+          .then(function () {
+            return fill ? cardSync(pr.id, id) : null
+          })
+          .then(function () {
+            end(id)
+          })
       }
       m.addEventListener('click', function (e) {
         if (e.target === m) end(null)
@@ -6511,6 +6573,7 @@
                   contact_name: cu.company ? cu.name || '' : '',
                   contact_email: cu.email || '',
                   contact_phone: cu.phone || '',
+                  tax_no: cu.taxNo || cu.vat || '',
                   project_name: ['Vinesso CAD', pr.quoteNo ? '#' + pr.quoteNo : '', pr.projectName || ''].filter(Boolean).join(' '),
                   notes: 'Vinesso CAD projesi · ' + sm.positions + ' poz',
                   seller_id: u.id,
@@ -10632,6 +10695,13 @@
       cat = APP.getCatalog(),
       st = APP.getSettings() || {}
     if (!(pr.positions || []).length) return toast('Projede poz yok')
+    // v13.151: proje bir ERP kartına bağlıysa kartın bilgileri boş alıcı alanlarına gelir
+    if (pr.customer && pr.customer.erpId) {
+      try {
+        await cardSync(pr.id, pr.customer.erpId)
+        pr = APP.getProject()
+      } catch (e) {}
+    }
     var c = pr.commercial || {},
       cur = c.currency || 'EUR',
       cu = pr.customer || {},
@@ -14370,6 +14440,8 @@
       return APP
     },
     docOpen: docOpen,
+    fillCust: fillCust,
+    matchCard: matchCard,
     extrasBulkOpen: extrasBulkOpen,
     goDraw: goDraw,
     colorBulkOpen: colorBulkOpen,
