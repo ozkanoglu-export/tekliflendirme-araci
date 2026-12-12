@@ -8543,7 +8543,98 @@ new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
       return btoa(out)
     })
   }
-  function shareOnline() {
+  /* v13.152 (kullanıcı 12.12: "Müşteri 3D Teklifi İndir özelliğini teklif linkinin içine gömsek" + "hatta bunu da" → ünite çizimi):
+     link oluşturulurken / güncellenirken 3D verisi (fiyatsız; indirilen 3D dosyasıyla aynı) ve ünite çizimi (fiyatsız, üretim notu yok)
+     linke bağlanır → müşteri sayfasında 🧊 3D / 📏 Ünite çizimi. Tik kapalıysa (ozk.share.x = '0') eklenmez. */
+  function shareXOn() {
+    return getPref('ozk.share.x', '1') !== '0'
+  }
+  function allCss() {
+    var css = []
+    for (var i = 0; i < document.styleSheets.length; i++) {
+      try {
+        var rs = document.styleSheets[i].cssRules
+        for (var j = 0; j < rs.length; j++) css.push(rs[j].cssText)
+      } catch (e) {}
+    }
+    return css.join('\n')
+  }
+  async function unitShareHTML() {
+    var U = { scale: 0, size: 'a', prod: false }
+    try {
+      var o = JSON.parse(localStorage.getItem('ozk.ud') || '{}')
+      if (UD_SIZES[o.size]) U.size = o.size
+      if (UD_SCALES.indexOf(+o.scale) >= 0) U.scale = +o.scale
+    } catch (e) {}
+    var R = await unitBuild(U)
+    if (!R || R.err || !R.html) return ''
+    var L = UD_L[R.lang] || UD_L.EN
+    return shareDedupe(
+      '<!doctype html><html class="ozk-docprint" lang="' + esc(String(R.lang || 'en').toLowerCase()) + '"><head><meta charset="utf-8"><meta name="viewport" content="width=900">' +
+        '<meta name="robots" content="noindex,nofollow"><title>' + esc(L[0]) + '</title><style>' + allCss() + '</style>' +
+        '<style>html,body{background:#dfe5ec!important;margin:0}#ozk-doc{position:static!important;inset:auto!important;overflow:visible!important;z-index:auto!important}' +
+        '@media print{html,body{background:#fff!important}}</style></head><body><div id="ozk-doc">' + R.html + '</div></body></html>',
+    )
+  }
+  // 3D verisi: tekrar eden görseller (renk dokuları, çizim desenleri) bir kez yazılır → {du:[…], d:{… "oie-du/N/" …}}
+  function d3Pack(D) {
+    var h = JSON.stringify(D),
+      K = 'data:image/',
+      du = [],
+      ids = Object.create(null),
+      out = [],
+      p = 0,
+      i = 0
+    while ((i = h.indexOf(K, i)) >= 0) {
+      var b = h.indexOf(';base64,', i)
+      if (b < 0 || b - i > 40) {
+        i += K.length
+        continue
+      }
+      var j = b + 8
+      for (var c; j < h.length; j++) {
+        c = h.charCodeAt(j)
+        if (!((c >= 65 && c <= 90) || (c >= 97 && c <= 122) || (c >= 48 && c <= 57) || c === 43 || c === 47 || c === 61)) break
+      }
+      if (j - i >= 1000) {
+        var u = h.slice(i, j),
+          n = ids[u]
+        if (n === undefined) {
+          n = ids[u] = du.length
+          du.push(u)
+        }
+        out.push(h.slice(p, i), 'oie-du/' + n + '/')
+        p = j
+      }
+      i = j
+    }
+    out.push(h.slice(p))
+    return '{"v":1,"du":' + JSON.stringify(du) + ',"d":' + out.join('') + '}'
+  }
+  async function shareExtras(ctx) {
+    var x = { d3_gz: null, unit_gz: null, miss: [] }
+    if (!ctx || !shareXOn()) return x
+    try {
+      var uh = await unitShareHTML()
+      if (uh) x.unit_gz = await gzip64(uh)
+    } catch (e) {}
+    try {
+      var D = await collect3D(ctx)
+      if (D) {
+        x.miss = D.positions
+          .filter(function (q) {
+            return !q.scene
+          })
+          .map(function (q) {
+            return q.label
+          })
+        x.d3_gz = await gzip64(d3Pack(D))
+      }
+    } catch (e) {}
+    return x
+  }
+  function shareOnline(ctx, opt) {
+    opt = opt || {}
     if (!ERP.on || isDom()) return toast('⚠ Online link yalnız ERP içinde, ihracat teklifinde')
     if (!quoteVisible()) return toast('⚠ Önce Müşteri Teklifi sekmesini aç')
     var pr
@@ -8568,11 +8659,27 @@ new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
           var nm0 = (snap.customer && (snap.customer.company || snap.customer.name)) || ''
           snap.customer = Object.assign({}, snap.customer || {}, { erpId: cardId, erpName: nm0 })
         }
-        return gzip64(html).then(function (gz) {
-          return saveNow().then(function () {
-            return erpCall('pcd:share', { localId: snap.id, project: snap, summary: projectSummary(snap), html_gz: gz, lang: quoteLang(), title: pdfName('quote'), pi: html.indexOf(PI_OPEN) >= 0, pos: SHARE_POS }, 60000)
+        var pos = SHARE_POS,
+          xt = null
+        return shareExtras(ctx)
+          .then(function (x) {
+            xt = x
+            if (x.d3_gz || x.unit_gz) toast('⏳ Online link hazırlanıyor… (3D + ünite çizimi eklendi)')
+            return gzip64(html)
           })
-        })
+          .then(function (gz) {
+            return saveNow().then(function () {
+              return erpCall(
+                'pcd:share',
+                { localId: snap.id, project: snap, summary: projectSummary(snap), html_gz: gz, lang: quoteLang(), title: pdfName('quote'), pi: html.indexOf(PI_OPEN) >= 0, pos: pos, d3_gz: xt.d3_gz, unit_gz: xt.unit_gz, replace: opt.replace || '' },
+                180000,
+              )
+            })
+          })
+          .then(function (r) {
+            if (r && xt && xt.miss.length) r.miss = xt.miss
+            return r
+          })
       })
       .then(
         function (r) {
@@ -8593,6 +8700,11 @@ new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
       '<div class="ozk-ai-h"><b>🔗 Online teklif linki</b><button data-x>✕</button></div>' +
         '<p class="ozk-ai-p">' + (nm ? '<b>' + esc(nm) + '</b> · ' : '') + 'Müşteri bu linki tarayıcıda açar, isterse yazdırır / PDF alır. Açtığında sana bildirim gelir.' +
         (exp ? ' Link ' + esc(exp) + ' tarihine kadar açık.' : '') + ' Teklifi değiştirirsen yeni link al — bu link bu hâlini gösterir.</p>' +
+        (r.extras && (r.extras.d3 || r.extras.unit)
+          ? '<p class="ozk-ai-p">✔ Linkte ' + [r.extras.d3 ? '🧊 3D görünüm' : '', r.extras.unit ? '📏 ünite çizimi' : ''].filter(Boolean).join(' + ') + ' de var (fiyatsız).' +
+            (r.miss && r.miss.length ? ' 3D alınamayan: ' + esc(r.miss.join(', ')) : '') + '</p>'
+          : '') +
+        (r.extras && r.extras.warn ? '<p class="ozk-ai-p" style="color:#f59e0b">' + esc(r.extras.msg) + '</p>' : '') +
         '<input class="ozk-cp-q" data-u readonly value="' + esc(url) + '">' +
         '<div class="ozk-ai-f" style="flex-wrap:wrap;gap:8px"><span></span>' +
         '<a class="ozk-ai-go ghost" data-open target="_blank" rel="noopener" href="' + esc(url + '?p=1') + '">Aç (önizleme)</a>' +
@@ -9180,10 +9292,28 @@ new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
                 type: 'button',
                 'data-share-online': '',
                 onClick: function () {
-                  shareOnline()
+                  shareOnline(Object.assign({ totals: e }, ctx))
                 },
                 className: 'mt-1 w-full rounded-lg border border-emerald-500/60 bg-ink-900 px-3 py-1.5 text-[11px] font-bold text-emerald-200 hover:bg-ink-800',
                 children: '🔗 Online teklif linki — müşteri tarayıcıda açar',
+              })
+            : null,
+          ctx && ERP.on && !isDom()
+            ? n.jsxs('label', {
+                className: 'mt-1 flex cursor-pointer items-center gap-1.5 text-[11px] font-semibold text-emerald-200/90',
+                title: 'Müşteri linkte teklifin yanında 3D görünümü ve ölçülü ünite çizimini de açar (ikisi de fiyatsız)',
+                children: [
+                  n.jsx('input', {
+                    type: 'checkbox',
+                    'data-share-x': '',
+                    defaultChecked: shareXOn(),
+                    onChange: function (ev) {
+                      setPref('ozk.share.x', ev.target.checked ? '1' : '0')
+                    },
+                    className: 'h-3.5 w-3.5 rounded accent-emerald-500',
+                  }),
+                  n.jsx('span', { children: '🧊 3D + 📏 ünite çizimi de linkte olsun' }),
+                ],
               })
             : null,
           ctx ? soldButton(n) : null,
@@ -9659,14 +9789,41 @@ new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
         '<p class="ozk-ai-p"><b>' + esc(nm0) + '</b></p>' +
         '<p class="ozk-ai-p"><b>↻ Teklifi revize et:</b> mevcut teklif kaydı güncellenir (aynı teklif, yeni Rev.).<br>' +
         '<b>⧉ Yeni revize teklif:</b> “' + esc((baseName(pr.projectName) || 'Proje') + ' — Revize …') + '” adıyla yeni teklif projesi açılır; eski teklif olduğu gibi kalır, ikisi de aynı müşteri kartında ayrı teklif olarak görünür.</p>' +
+        // v13.152 (kullanıcı 12.12: "teklifte yaptığım revizeler müşterinin linkinde de güncellensin ama ben istersem")
+        '<label class="ozk-ai-chk" data-lnk style="display:none;gap:8px;align-items:flex-start;margin:6px 0 2px">' +
+        '<input type="checkbox" data-lnkc style="width:auto;margin-top:3px"> <span><b>🔗 Müşterinin online linkini de güncelle</b>' +
+        '<br><small data-lnki style="opacity:.75">Müşteri aynı adresten revize teklifi görür (eski hâl arşivde kalır).</small></span></label>' +
         '<div class="ozk-ai-f" style="flex-wrap:wrap;gap:8px"><span></span>' +
         '<button class="ozk-ai-go ghost" data-upd>↻ Teklifi revize et</button>' +
         '<button class="ozk-ai-go" data-new>⧉ Yeni revize teklif</button></div>',
     )
     m.querySelector('[data-x]').onclick = aiClose
+    if (ERP.on && !isDom())
+      erpCall('pcd:links', { localId: pr.id }, 8000)
+        .then(function (r) {
+          var lb = m.querySelector('[data-lnk]')
+          if (!lb || !r || !(r.n > 0)) return
+          lb.style.display = 'flex'
+          lb.setAttribute('data-on', '1')
+          var inf = m.querySelector('[data-lnki]')
+          if (inf && r.views) inf.textContent = 'Müşteri linke ' + r.views + ' kez girdi. Tiklersen aynı adresten revize teklifi görür (eski hâl arşivde kalır).'
+        })
+        .catch(function () {})
     m.querySelector('[data-upd]').onclick = function () {
+      var c = m.querySelector('[data-lnkc]'),
+        lb = m.querySelector('[data-lnk]'),
+        upLink = !!(c && c.checked && lb && lb.getAttribute('data-on'))
       aiClose()
       doIssue(ctx)
+      if (upLink)
+        setTimeout(function () {
+          if (!quoteVisible()) return toast('⚠ Link güncellenmedi — Müşteri Teklifi sekmesini açıp "🔗 Online teklif linki" ile güncelle')
+          var cur = ctx.project
+          try {
+            cur = APP.getProject() || cur
+          } catch (e) {}
+          shareOnline(Object.assign({}, ctx, { project: cur }), { replace: 'auto' })
+        }, 900)
     }
     var b = m.querySelector('[data-new]')
     b.onclick = function () {
@@ -10205,13 +10362,47 @@ new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
     })[0]
   }
   async function exportCustomer3D(ctx) {
+    var D = await collect3D(ctx)
+    if (!D) return
+    var missing = D.positions.filter(function (x) {
+      return !x.scene
+    })
+    var html = customerHTML(D)
+    var a = document.createElement('a')
+    a.href = URL.createObjectURL(new Blob([html], { type: 'text/html' }))
+    a.download = 'Teklif-' + (D.quoteNo || 'VinessoCAD') + '-3D.html'
+    document.body.appendChild(a)
+    a.click()
+    setTimeout(function () {
+      URL.revokeObjectURL(a.href)
+      a.remove()
+    }, 1500)
+    toast(
+      'Müşteri 3D teklifi indirildi (fiyatsız) · ' +
+        (html.length / 1048576).toFixed(1) +
+        ' MB' +
+        (missing.length
+          ? ' · 3D alınamayan: ' +
+            missing
+              .map(function (x) {
+                return x.label
+              })
+              .join(', ')
+          : ''),
+    )
+  }
+  // v13.152: müşteri 3D verisi (fiyatsız) — indirilen dosya ve online link aynı veriyi kullanır
+  async function collect3D(ctx) {
     var pr = ctx.project,
       cat = ctx.catalog,
       st = ctx.settings || {},
       c = pr.commercial || {}
     var lang = String(c.language || 'TR').toUpperCase()
     var positions = pr.positions || []
-    if (!positions.length) return toast('Teklifte poz yok')
+    if (!positions.length) {
+      toast('Teklifte poz yok')
+      return null
+    }
     // 1) teklif sayfasından çizimler ve profil bölümü (fiyatsız parçalar)
     var sheet = document.querySelector('.print-sheet:not(.print-only)')
     var svgs = [],
@@ -10328,32 +10519,7 @@ new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
         }
       }),
     }
-    var missing = D.positions.filter(function (x) {
-      return !x.scene
-    })
-    var html = customerHTML(D)
-    var a = document.createElement('a')
-    a.href = URL.createObjectURL(new Blob([html], { type: 'text/html' }))
-    a.download = 'Teklif-' + (D.quoteNo || 'VinessoCAD') + '-3D.html'
-    document.body.appendChild(a)
-    a.click()
-    setTimeout(function () {
-      URL.revokeObjectURL(a.href)
-      a.remove()
-    }, 1500)
-    toast(
-      'Müşteri 3D teklifi indirildi (fiyatsız) · ' +
-        (html.length / 1048576).toFixed(1) +
-        ' MB' +
-        (missing.length
-          ? ' · 3D alınamayan: ' +
-            missing
-              .map(function (x) {
-                return x.label
-              })
-              .join(', ')
-          : ''),
-    )
+    return D
   }
   function customer3DButton(n, ctx) {
     return n.jsx('button', {
@@ -10366,6 +10532,75 @@ new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
     })
   }
 
+  /*<c3d>*/
+  // v13.152 müşteri 3D sayfası: dil, stil ve iskelet — indirilen dosya ve online link (/teklif/<anahtar>?g=3d) aynı parçalardan.
+  // Bu bölüm (customerApp dahil) derlemede ayrıca release/teklif3d.js olarak yazılır; dış değişken kullanmaz.
+  function c3dL(lang) {
+    var K = ['title', 'quote', 'date', 'customer', 'open', 'tilt', 'inside', 'outside', 'spin', 'size', 'qty', 'series', 'glass', 'cin', 'cout', 'shutter', 'fly', 'yes', 'contact', 'hint', 'drawing', 'noscene', 'shutDrop', 'flyOpen', 'all', 'allOff', 'positions']
+    var X = {
+      TR: ['Teklif', 'Teklif No', 'Tarih', 'Müşteri', 'Kanatlar', 'Vasistas', 'İçeriden', 'Dışarıdan', '360°', 'Ölçü', 'Adet', 'Profil sistemi', 'Cam', 'İç renk', 'Dış renk', 'Panjur', 'Sineklik', 'Var', 'Teklifi hazırlayan', 'Döndürmek için sürükleyin · Yakınlaştırmak için iki parmak / tekerlek', 'Teknik çizim (içeriden bakış)', '3D görünüm bu poz için hazır değil', 'Panjur', 'Sineklik', 'Hepsini aç', 'Hepsini kapat', 'Pozlar'],
+      EN: ['Offer', 'Offer No', 'Date', 'Customer', 'Sashes', 'Tilt', 'Inside', 'Outside', '360°', 'Size', 'Qty', 'Profile system', 'Glazing', 'Inside colour', 'Outside colour', 'Roller shutter', 'Insect screen', 'Yes', 'Prepared by', 'Drag to rotate · Pinch / wheel to zoom', 'Technical drawing (inside view)', '3D view not available for this item', 'Roller shutter', 'Insect screen', 'Open all', 'Close all', 'Items'],
+      DE: ['Angebot', 'Angebot Nr.', 'Datum', 'Kunde', 'Flügel', 'Kippen', 'Innen', 'Außen', '360°', 'Maß', 'Menge', 'Profilsystem', 'Verglasung', 'Farbe innen', 'Farbe außen', 'Rollladen', 'Insektenschutz', 'Ja', 'Ihr Ansprechpartner', 'Zum Drehen ziehen · Zoomen mit zwei Fingern / Mausrad', 'Technische Zeichnung (Innenansicht)', '3D-Ansicht für diese Position nicht verfügbar', 'Rollladen', 'Insektenschutz', 'Alle öffnen', 'Alle schließen', 'Positionen'],
+      FR: ['Devis', 'Devis n°', 'Date', 'Client', 'Ouvrants', 'Oscillo', 'Intérieur', 'Extérieur', '360°', 'Dimensions', 'Qté', 'Système de profilés', 'Vitrage', 'Couleur intérieure', 'Couleur extérieure', 'Volet roulant', 'Moustiquaire', 'Oui', 'Votre contact', 'Faites glisser pour tourner · Pincez / molette pour zoomer', 'Plan technique (vue intérieure)', 'Vue 3D non disponible pour cet élément', 'Volet roulant', 'Moustiquaire', 'Tout ouvrir', 'Tout fermer', 'Éléments'],
+      NL: ['Offerte', 'Offerte nr.', 'Datum', 'Klant', 'Vleugels', 'Kiepstand', 'Binnen', 'Buiten', '360°', 'Maat', 'Aantal', 'Profielsysteem', 'Beglazing', 'Kleur binnen', 'Kleur buiten', 'Rolluik', 'Horscherm', 'Ja', 'Uw contactpersoon', 'Sleep om te draaien · Knijp / scrollwiel om te zoomen', 'Technische tekening (binnenaanzicht)', '3D-weergave niet beschikbaar voor dit element', 'Rolluik', 'Horscherm', 'Alles openen', 'Alles sluiten', 'Elementen'],
+      IT: ['Offerta', 'Offerta n.', 'Data', 'Cliente', 'Ante', 'Ribalta', 'Interno', 'Esterno', '360°', 'Misure', 'Q.tà', 'Sistema di profili', 'Vetro', 'Colore interno', 'Colore esterno', 'Tapparella', 'Zanzariera', 'Sì', 'Il suo referente', 'Trascina per ruotare · Pizzica / rotella per lo zoom', 'Disegno tecnico (vista interna)', 'Vista 3D non disponibile per questo elemento', 'Tapparella', 'Zanzariera', 'Apri tutto', 'Chiudi tutto', 'Elementi'],
+      RU: ['Предложение', 'Предложение №', 'Дата', 'Заказчик', 'Створки', 'Откидное', 'Изнутри', 'Снаружи', '360°', 'Размер', 'Кол-во', 'Профильная система', 'Стеклопакет', 'Цвет внутри', 'Цвет снаружи', 'Рольставни', 'Москитная сетка', 'Да', 'Ваш менеджер', 'Перетащите для вращения · Два пальца / колесо — масштаб', 'Технический чертёж (вид изнутри)', '3D-вид для этой позиции недоступен', 'Рольставни', 'Москитная сетка', 'Открыть всё', 'Закрыть всё', 'Позиции'],
+      AR: ['عرض سعر', 'رقم العرض', 'التاريخ', 'العميل', 'الدرف', 'قلاب', 'من الداخل', 'من الخارج', '360°', 'المقاس', 'الكمية', 'نظام البروفيل', 'الزجاج', 'اللون الداخلي', 'اللون الخارجي', 'شتر', 'شبك حشرات', 'نعم', 'مسؤول العرض', 'اسحب للتدوير · إصبعان / العجلة للتكبير', 'رسم فني (منظر داخلي)', 'العرض ثلاثي الأبعاد غير متاح لهذا البند', 'شتر', 'شبك حشرات', 'فتح الكل', 'إغلاق الكل', 'البنود'],
+      ES: ['Oferta', 'Oferta n.º', 'Fecha', 'Cliente', 'Hojas', 'Abatible', 'Interior', 'Exterior', '360°', 'Medidas', 'Cant.', 'Sistema de perfiles', 'Acristalamiento', 'Color interior', 'Color exterior', 'Persiana', 'Mosquitera', 'Sí', 'Su contacto', 'Arrastre para girar · Pellizque / rueda para ampliar', 'Plano técnico (vista interior)', 'Vista 3D no disponible para este elemento', 'Persiana', 'Mosquitera', 'Abrir todo', 'Cerrar todo', 'Elementos'],
+      PT: ['Proposta', 'Proposta n.º', 'Data', 'Cliente', 'Folhas', 'Basculante', 'Interior', 'Exterior', '360°', 'Medidas', 'Qtd.', 'Sistema de perfis', 'Vidro', 'Cor interior', 'Cor exterior', 'Estore', 'Rede mosquiteira', 'Sim', 'O seu contacto', 'Arraste para rodar · Belisque / roda para ampliar', 'Desenho técnico (vista interior)', 'Vista 3D não disponível para este elemento', 'Estore', 'Rede mosquiteira', 'Abrir tudo', 'Fechar tudo', 'Elementos'],
+    }
+    var a = X[String(lang || '').toUpperCase()] || X.EN,
+      L = {}
+    for (var i = 0; i < K.length; i++) L[K[i]] = a[i]
+    return L
+  }
+  function c3dCSS() {
+    return (
+      ':root{--ink:#0f172a;--mut:#64748b;--line:#e5e7eb;--navy:#0b2a55;--gold:#b08d3c;--bg:#f3efe8;--card:#ffffffee}' +
+      '*{box-sizing:border-box}html,body{margin:0}body{min-height:100vh;background:radial-gradient(70vmax 50vmax at -10% -10%,#f7e3c6,transparent 65%),radial-gradient(60vmax 50vmax at 110% 110%,#d9e6f5,transparent 65%),var(--bg);color:var(--ink);font:14px/1.45 Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;-webkit-font-smoothing:antialiased}' +
+      '.wrap{max-width:1240px;margin:0 auto;padding:16px}' +
+      'header{display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between;padding:14px 20px;border-radius:22px;background:rgba(255,255,255,.66);backdrop-filter:blur(20px) saturate(1.3);box-shadow:0 10px 40px rgba(15,23,42,.08);border:1px solid rgba(255,255,255,.85)}' +
+      '.brand img{height:52px;width:auto;display:block}.vin{display:flex;align-items:baseline;gap:6px}.vin img{height:26px}.vin i{font-size:12px;color:var(--mut)}.vin b,.wm{letter-spacing:.14em;color:#2e3192;font-size:13px}' +
+      '.meta{text-align:end;font-size:12.5px;color:var(--mut)}.meta b{color:var(--ink)}.meta h1{margin:0 0 4px;font-size:15px;letter-spacing:.16em;color:var(--navy);text-transform:uppercase}.meta h1 span{color:var(--gold)}' +
+      '.rail{display:flex;gap:10px;overflow-x:auto;padding:16px 4px 10px;scroll-snap-type:x mandatory;scrollbar-width:none}.rail::-webkit-scrollbar{display:none}' +
+      '.chip{flex:none;scroll-snap-align:center;display:flex;align-items:center;gap:10px;border:1px solid rgba(15,23,42,.08);background:rgba(255,255,255,.72);backdrop-filter:blur(10px);border-radius:16px;padding:7px 14px 7px 7px;cursor:pointer;transition:transform .25s,box-shadow .25s,background .25s,border-color .25s;color:var(--ink)}' +
+      '.chip:hover{transform:translateY(-2px);box-shadow:0 10px 24px rgba(15,23,42,.10)}.chip.on{background:#fff;border-color:var(--gold);box-shadow:0 12px 28px rgba(176,141,60,.22)}' +
+      '.chip .th{width:46px;height:46px;border-radius:11px;background:#f8fafc;border:1px solid #eef2f7;display:grid;place-items:center;overflow:hidden}.chip .th svg{width:40px;height:40px}' +
+      '.chip .tx{display:flex;flex-direction:column;text-align:start}.chip .tx b{font-size:12.5px;letter-spacing:.06em}.chip .tx small{color:var(--mut);font-size:11.5px}' +
+      '.grid{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap:16px;margin-top:6px}@media(max-width:900px){.grid{grid-template-columns:1fr}}' +
+      '.card{background:var(--card);border-radius:22px;box-shadow:0 14px 44px rgba(15,23,42,.08);border:1px solid rgba(255,255,255,.9);overflow:hidden}' +
+      '#view{position:relative;height:min(70vh,640px);min-height:360px;background:radial-gradient(120% 90% at 50% 18%,#ffffff 0%,#eef1f5 55%,#e4e0d8 100%)}#view canvas{display:block;width:100%!important;height:100%!important;touch-action:none}' +
+      '.nav{position:absolute;top:50%;transform:translateY(-50%);width:44px;height:44px;border-radius:50%;border:1px solid rgba(15,23,42,.08);background:rgba(255,255,255,.8);backdrop-filter:blur(8px);font-size:20px;cursor:pointer;box-shadow:0 8px 20px rgba(15,23,42,.10);transition:transform .2s,background .2s;color:var(--navy)}.nav:hover{transform:translateY(-50%) scale(1.08);background:#fff}#prev{left:12px}#next{right:12px}' +
+      '#count{position:absolute;top:12px;left:50%;transform:translateX(-50%);font:700 11px/1 Inter,system-ui;letter-spacing:.18em;color:var(--navy);background:rgba(255,255,255,.8);padding:7px 12px;border-radius:999px}' +
+      '.seg{position:absolute;top:10px;right:10px;display:flex;gap:2px;padding:3px;border-radius:12px;background:rgba(255,255,255,.75);backdrop-filter:blur(8px);box-shadow:0 6px 16px rgba(15,23,42,.08)}.seg button{border:0;background:transparent;border-radius:9px;padding:7px 11px;font-weight:700;font-size:12px;cursor:pointer;color:var(--mut)}.seg button.on{background:var(--navy);color:#fff}' +
+      '.hint{position:absolute;left:12px;bottom:10px;font-size:11px;color:var(--mut);background:rgba(255,255,255,.75);padding:5px 9px;border-radius:9px}.nos{position:absolute;inset:0;display:grid;place-items:center;color:var(--mut)}' +
+      '.ctrl{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;padding:14px 16px;border-top:1px solid var(--line)}.ctrl label{display:flex;align-items:center;gap:8px;font-weight:700;font-size:12px;color:var(--mut);letter-spacing:.02em}.ctrl input[type=range]{width:120px;accent-color:var(--gold)}' +
+      '.allb{margin-inline-start:auto;border:0;background:linear-gradient(135deg,#c9a24c,#9c7a2c);color:#fff;border-radius:12px;padding:9px 16px;font-weight:800;font-size:12.5px;cursor:pointer;box-shadow:0 8px 18px rgba(176,141,60,.35)}' +
+      '.det{padding:18px 18px 8px;opacity:0;transform:translateY(8px)}.det.in{opacity:1;transform:none;transition:opacity .5s,transform .5s}.eyebrow{font-size:11px;font-weight:800;letter-spacing:.18em;color:var(--gold);text-transform:uppercase}.det h2{margin:4px 0 2px;font-size:18px;color:var(--navy)}.det .sub{color:var(--mut);font-size:12.5px;margin-bottom:10px}.row{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px dotted #dbe2ea}.row span{color:var(--mut)}.row b{text-align:end}' +
+      '.drw{padding:6px 18px 18px}.drw h3{margin:8px 0 8px;font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--navy)}.drw svg{width:100%;height:auto;max-height:360px;background:#fff;border-radius:14px;border:1px solid var(--line)}' +
+      '.spec{margin-top:16px;padding:18px}' +
+      '.ozk-spec{color:#0f172a}.ozk-spec-title{margin:0 0 10px;font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#002b5c}.ozk-spec-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}.ozk-spec-card{display:flex;gap:10px;border:1px solid #dbe3ef;border-radius:14px;background:linear-gradient(160deg,#fff,#f5f8fc);padding:8px 10px}.ozk-spec-img{width:104px;height:128px;object-fit:contain;mix-blend-mode:multiply}.ozk-spec-body{flex:1;min-width:0;font-size:12px}.ozk-spec-brand{font-size:10px;font-weight:800;letter-spacing:.14em;color:#b08d3c}.ozk-spec-name{font-size:13px;font-weight:800;color:#002b5c;margin-bottom:4px}.ozk-spec-row{display:flex;justify-content:space-between;gap:8px;border-bottom:1px dotted #d5dde8;padding:2px 0}.ozk-spec-row span{color:#64748b}.ozk-spec-glass{width:100%;margin-top:10px;border-collapse:collapse;font-size:12px}.ozk-spec-glass th{background:#002b5c;color:#fff;text-align:start;padding:5px 7px}.ozk-spec-glass td{border-bottom:1px solid #e2e8f0;padding:5px 7px}' +
+      '.tbl-wrap{overflow-x:auto}footer{margin:16px 0 8px;padding:14px 20px;border-radius:22px;background:rgba(255,255,255,.66);backdrop-filter:blur(20px);display:flex;flex-wrap:wrap;gap:8px 24px;justify-content:space-between;font-size:12.5px;color:var(--mut)}footer b{color:var(--ink)}' +
+      '#intro{position:fixed;inset:0;z-index:50;display:grid;place-items:center;background:radial-gradient(80vmax 60vmax at 50% 40%,#ffffff,#efe9df);transition:opacity .8s ease,visibility .8s}#intro.gone{opacity:0;visibility:hidden}#intro-b{animation:pulse 1.2s ease-in-out infinite alternate}#intro-b img{height:64px}@keyframes pulse{from{opacity:.55;transform:scale(.97)}to{opacity:1;transform:scale(1)}}' +
+      '@media(max-width:640px){.meta{text-align:start}.nav{width:38px;height:38px}.ctrl input[type=range]{width:96px}.allb{margin-inline-start:0}}' +
+      '@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}'
+    )
+  }
+  function c3dBody(L) {
+    return (
+      '<div id="intro"><div id="intro-b"></div></div>' +
+      '<div class="wrap"><header><div class="brand" id="brand"></div><div class="meta" id="meta"></div></header>' +
+      '<div class="rail" id="chips" aria-label="' + L.positions + '"></div>' +
+      '<div class="grid"><div class="card"><div id="view"><div class="nos" id="nos">' + L.noscene + '</div><div id="count"></div>' +
+      '<div class="seg"><button data-v="in" class="on">' + L.inside + '</button><button data-v="out">' + L.outside + '</button><button data-v="spin">' + L.spin + '</button></div>' +
+      '<button class="nav" id="prev" aria-label="‹">‹</button><button class="nav" id="next" aria-label="›">›</button><div class="hint">' + L.hint + '</div></div>' +
+      '<div class="ctrl"><label>' + L.open + ' <input id="open" type="range" min="0" max="100" value="0"></label><label id="tiltbox">' + L.tilt + ' <input id="tilt" type="range" min="0" max="100" value="0"></label>' +
+      '<label id="shutbox">' + L.shutDrop + ' <input id="shut" type="range" min="0" max="100" value="0"></label><label id="fsbox">' + L.flyOpen + ' <input id="fs" type="range" min="0" max="100" value="0"></label>' +
+      '<button type="button" id="allbtn" class="allb">' + L.all + '</button></div></div>' +
+      '<div class="card" id="detcard"><div class="det" id="det"></div><div class="drw" id="drw"></div></div></div>' +
+      '<div class="card spec tbl-wrap" id="spec"></div><footer id="foot"></footer></div>'
+    )
+  }
   // Müşteri 3D sayfasının uygulaması — bu fonksiyon metin olarak dosyaya gömülür (dış değişken kullanmaz)
   function customerApp(D, L, T) {
     function $(s) {
@@ -10815,63 +11050,22 @@ new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
     }, 650)
   }
 
+  /*</c3d>*/
   function customerHTML(D) {
     var three = (document.getElementById('ozk3-src') || {}).textContent || ''
     var data = JSON.stringify(D).replace(/<\//g, '<\\/').replace(new RegExp('<' + '!--', 'g'), '<\\u0021--')
-    var TR = D.lang === 'TR'
-    var L = TR
-      ? { title: 'Teklif', quote: 'Teklif No', date: 'Tarih', customer: 'Müşteri', open: 'Kanatlar', tilt: 'Vasistas', inside: 'İçeriden', outside: 'Dışarıdan', spin: '360°', size: 'Ölçü', qty: 'Adet', series: 'Profil sistemi', glass: 'Cam', cin: 'İç renk', cout: 'Dış renk', shutter: 'Panjur', fly: 'Sineklik', yes: 'Var', contact: 'Teklifi hazırlayan', hint: 'Döndürmek için sürükleyin · Yakınlaştırmak için iki parmak / tekerlek', drawing: 'Teknik çizim (içeriden bakış)', noscene: '3D görünüm bu poz için hazır değil', shutDrop: 'Panjur', flyOpen: 'Sineklik', all: 'Hepsini aç', allOff: 'Hepsini kapat', positions: 'Pozlar' }
-      : { title: 'Offer', quote: 'Offer No', date: 'Date', customer: 'Customer', open: 'Sashes', tilt: 'Tilt', inside: 'Inside', outside: 'Outside', spin: '360°', size: 'Size', qty: 'Qty', series: 'Profile system', glass: 'Glazing', cin: 'Inside colour', cout: 'Outside colour', shutter: 'Roller shutter', fly: 'Insect screen', yes: 'Yes', contact: 'Prepared by', hint: 'Drag to rotate · Pinch / wheel to zoom', drawing: 'Technical drawing (inside view)', noscene: '3D view not available for this item', shutDrop: 'Roller shutter', flyOpen: 'Insect screen', all: 'Open all', allOff: 'Close all', positions: 'Items' }
-    var css =
-      ':root{--ink:#0f172a;--mut:#64748b;--line:#e5e7eb;--navy:#0b2a55;--gold:#b08d3c;--bg:#f3efe8;--card:#ffffffee}' +
-      '*{box-sizing:border-box}html,body{margin:0}body{min-height:100vh;background:radial-gradient(70vmax 50vmax at -10% -10%,#f7e3c6,transparent 65%),radial-gradient(60vmax 50vmax at 110% 110%,#d9e6f5,transparent 65%),var(--bg);color:var(--ink);font:14px/1.45 Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;-webkit-font-smoothing:antialiased}' +
-      '.wrap{max-width:1240px;margin:0 auto;padding:16px}' +
-      'header{display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between;padding:14px 20px;border-radius:22px;background:rgba(255,255,255,.66);backdrop-filter:blur(20px) saturate(1.3);box-shadow:0 10px 40px rgba(15,23,42,.08);border:1px solid rgba(255,255,255,.85)}' +
-      '.brand img{height:52px;width:auto;display:block}.vin{display:flex;align-items:baseline;gap:6px}.vin img{height:26px}.vin i{font-size:12px;color:var(--mut)}.vin b,.wm{letter-spacing:.14em;color:#2e3192;font-size:13px}' +
-      '.meta{text-align:end;font-size:12.5px;color:var(--mut)}.meta b{color:var(--ink)}.meta h1{margin:0 0 4px;font-size:15px;letter-spacing:.16em;color:var(--navy);text-transform:uppercase}.meta h1 span{color:var(--gold)}' +
-      '.rail{display:flex;gap:10px;overflow-x:auto;padding:16px 4px 10px;scroll-snap-type:x mandatory;scrollbar-width:none}.rail::-webkit-scrollbar{display:none}' +
-      '.chip{flex:none;scroll-snap-align:center;display:flex;align-items:center;gap:10px;border:1px solid rgba(15,23,42,.08);background:rgba(255,255,255,.72);backdrop-filter:blur(10px);border-radius:16px;padding:7px 14px 7px 7px;cursor:pointer;transition:transform .25s,box-shadow .25s,background .25s,border-color .25s;color:var(--ink)}' +
-      '.chip:hover{transform:translateY(-2px);box-shadow:0 10px 24px rgba(15,23,42,.10)}.chip.on{background:#fff;border-color:var(--gold);box-shadow:0 12px 28px rgba(176,141,60,.22)}' +
-      '.chip .th{width:46px;height:46px;border-radius:11px;background:#f8fafc;border:1px solid #eef2f7;display:grid;place-items:center;overflow:hidden}.chip .th svg{width:40px;height:40px}' +
-      '.chip .tx{display:flex;flex-direction:column;text-align:start}.chip .tx b{font-size:12.5px;letter-spacing:.06em}.chip .tx small{color:var(--mut);font-size:11.5px}' +
-      '.grid{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap:16px;margin-top:6px}@media(max-width:900px){.grid{grid-template-columns:1fr}}' +
-      '.card{background:var(--card);border-radius:22px;box-shadow:0 14px 44px rgba(15,23,42,.08);border:1px solid rgba(255,255,255,.9);overflow:hidden}' +
-      '#view{position:relative;height:min(70vh,640px);min-height:360px;background:radial-gradient(120% 90% at 50% 18%,#ffffff 0%,#eef1f5 55%,#e4e0d8 100%)}#view canvas{display:block;width:100%!important;height:100%!important;touch-action:none}' +
-      '.nav{position:absolute;top:50%;transform:translateY(-50%);width:44px;height:44px;border-radius:50%;border:1px solid rgba(15,23,42,.08);background:rgba(255,255,255,.8);backdrop-filter:blur(8px);font-size:20px;cursor:pointer;box-shadow:0 8px 20px rgba(15,23,42,.10);transition:transform .2s,background .2s;color:var(--navy)}.nav:hover{transform:translateY(-50%) scale(1.08);background:#fff}#prev{left:12px}#next{right:12px}' +
-      '#count{position:absolute;top:12px;left:50%;transform:translateX(-50%);font:700 11px/1 Inter,system-ui;letter-spacing:.18em;color:var(--navy);background:rgba(255,255,255,.8);padding:7px 12px;border-radius:999px}' +
-      '.seg{position:absolute;top:10px;right:10px;display:flex;gap:2px;padding:3px;border-radius:12px;background:rgba(255,255,255,.75);backdrop-filter:blur(8px);box-shadow:0 6px 16px rgba(15,23,42,.08)}.seg button{border:0;background:transparent;border-radius:9px;padding:7px 11px;font-weight:700;font-size:12px;cursor:pointer;color:var(--mut)}.seg button.on{background:var(--navy);color:#fff}' +
-      '.hint{position:absolute;left:12px;bottom:10px;font-size:11px;color:var(--mut);background:rgba(255,255,255,.75);padding:5px 9px;border-radius:9px}.nos{position:absolute;inset:0;display:grid;place-items:center;color:var(--mut)}' +
-      '.ctrl{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;padding:14px 16px;border-top:1px solid var(--line)}.ctrl label{display:flex;align-items:center;gap:8px;font-weight:700;font-size:12px;color:var(--mut);letter-spacing:.02em}.ctrl input[type=range]{width:120px;accent-color:var(--gold)}' +
-      '.allb{margin-inline-start:auto;border:0;background:linear-gradient(135deg,#c9a24c,#9c7a2c);color:#fff;border-radius:12px;padding:9px 16px;font-weight:800;font-size:12.5px;cursor:pointer;box-shadow:0 8px 18px rgba(176,141,60,.35)}' +
-      '.det{padding:18px 18px 8px;opacity:0;transform:translateY(8px)}.det.in{opacity:1;transform:none;transition:opacity .5s,transform .5s}.eyebrow{font-size:11px;font-weight:800;letter-spacing:.18em;color:var(--gold);text-transform:uppercase}.det h2{margin:4px 0 2px;font-size:18px;color:var(--navy)}.det .sub{color:var(--mut);font-size:12.5px;margin-bottom:10px}.row{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px dotted #dbe2ea}.row span{color:var(--mut)}.row b{text-align:end}' +
-      '.drw{padding:6px 18px 18px}.drw h3{margin:8px 0 8px;font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--navy)}.drw svg{width:100%;height:auto;max-height:360px;background:#fff;border-radius:14px;border:1px solid var(--line)}' +
-      '.spec{margin-top:16px;padding:18px}' +
-      '.ozk-spec{color:#0f172a}.ozk-spec-title{margin:0 0 10px;font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#002b5c}.ozk-spec-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}.ozk-spec-card{display:flex;gap:10px;border:1px solid #dbe3ef;border-radius:14px;background:linear-gradient(160deg,#fff,#f5f8fc);padding:8px 10px}.ozk-spec-img{width:104px;height:128px;object-fit:contain;mix-blend-mode:multiply}.ozk-spec-body{flex:1;min-width:0;font-size:12px}.ozk-spec-brand{font-size:10px;font-weight:800;letter-spacing:.14em;color:#b08d3c}.ozk-spec-name{font-size:13px;font-weight:800;color:#002b5c;margin-bottom:4px}.ozk-spec-row{display:flex;justify-content:space-between;gap:8px;border-bottom:1px dotted #d5dde8;padding:2px 0}.ozk-spec-row span{color:#64748b}.ozk-spec-glass{width:100%;margin-top:10px;border-collapse:collapse;font-size:12px}.ozk-spec-glass th{background:#002b5c;color:#fff;text-align:start;padding:5px 7px}.ozk-spec-glass td{border-bottom:1px solid #e2e8f0;padding:5px 7px}' +
-      '.tbl-wrap{overflow-x:auto}footer{margin:16px 0 8px;padding:14px 20px;border-radius:22px;background:rgba(255,255,255,.66);backdrop-filter:blur(20px);display:flex;flex-wrap:wrap;gap:8px 24px;justify-content:space-between;font-size:12.5px;color:var(--mut)}footer b{color:var(--ink)}' +
-      '#intro{position:fixed;inset:0;z-index:50;display:grid;place-items:center;background:radial-gradient(80vmax 60vmax at 50% 40%,#ffffff,#efe9df);transition:opacity .8s ease,visibility .8s}#intro.gone{opacity:0;visibility:hidden}#intro-b{animation:pulse 1.2s ease-in-out infinite alternate}#intro-b img{height:64px}@keyframes pulse{from{opacity:.55;transform:scale(.97)}to{opacity:1;transform:scale(1)}}' +
-      '@media(max-width:640px){.meta{text-align:start}.nav{width:38px;height:38px}.ctrl input[type=range]{width:96px}.allb{margin-inline-start:0}}' +
-      '@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}'
+    var lg = String(D.lang || 'EN').toUpperCase()
+    var L = c3dL(lg)
+    var css = c3dCSS()
     var app = '(' + customerApp.toString() + ')(JSON.parse(document.getElementById("ozk-data").textContent),' + JSON.stringify(L) + ',window.OZK3);'
-    var body =
-      '<div id="intro"><div id="intro-b"></div></div>' +
-      '<div class="wrap"><header><div class="brand" id="brand"></div><div class="meta" id="meta"></div></header>' +
-      '<div class="rail" id="chips" aria-label="' + L.positions + '"></div>' +
-      '<div class="grid"><div class="card"><div id="view"><div class="nos" id="nos">' + L.noscene + '</div><div id="count"></div>' +
-      '<div class="seg"><button data-v="in" class="on">' + L.inside + '</button><button data-v="out">' + L.outside + '</button><button data-v="spin">' + L.spin + '</button></div>' +
-      '<button class="nav" id="prev" aria-label="‹">‹</button><button class="nav" id="next" aria-label="›">›</button><div class="hint">' + L.hint + '</div></div>' +
-      '<div class="ctrl"><label>' + L.open + ' <input id="open" type="range" min="0" max="100" value="0"></label><label id="tiltbox">' + L.tilt + ' <input id="tilt" type="range" min="0" max="100" value="0"></label>' +
-      '<label id="shutbox">' + L.shutDrop + ' <input id="shut" type="range" min="0" max="100" value="0"></label><label id="fsbox">' + L.flyOpen + ' <input id="fs" type="range" min="0" max="100" value="0"></label>' +
-      '<button type="button" id="allbtn" class="allb">' + L.all + '</button></div></div>' +
-      '<div class="card" id="detcard"><div class="det" id="det"></div><div class="drw" id="drw"></div></div></div>' +
-      '<div class="card spec tbl-wrap" id="spec"></div><footer id="foot"></footer></div>'
+    var body = c3dBody(L)
     return (
-      '<!doctype html><html lang="' + (TR ? 'tr' : 'en') + '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' +
-      esc((TR ? 'Teklif ' : 'Offer ') + '#' + D.quoteNo + ' — ' + (D.vinesso ? 'VINESSO by Özkanoğlu' : 'Özkanoğlu')) +
+      '<!doctype html><html lang="' + lg.toLowerCase() + '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' +
+      esc(L.title + ' #' + D.quoteNo + ' — ' + (D.vinesso ? 'VINESSO by Özkanoğlu' : 'Özkanoğlu')) +
       '</title><style>' + css + '</style></head><body>' + body +
       '<script type="application/json" id="ozk-data">' + data + '<\/script><script>' + three + '<\/script><script>' + app + '<\/script></body></html>'
     )
   }
-
 
   /* ============================================= AI ÖLÇÜ OKUMA (Claude) — 6.2 */
   // Müşteri talebi (PDF / görsel / e-posta metni) → pozlar. Ölçüler iki bağımsız okumayla karşılaştırılır;
@@ -16264,15 +16458,14 @@ new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
     } catch (e) {}
     return d
   }
-  async function unitOpen(o) {
-    var U = udOpts(o && typeof o === 'object' && !o.type ? o : null)
-    if (!APP) return toast('Önce bir proje açın')
+  // v13.152: ünite çizimi sayfaları (unitOpen ve online link aynı yoldan)
+  async function unitBuild(U) {
     var K = window.__ozkKit
-    if (!K || !K.Draw) return toast('Ünite çizimi bu sürümde açılamadı')
+    if (!K || !K.Draw) return { err: 'Ünite çizimi bu sürümde açılamadı' }
     var pr = APP.getProject(),
       cat = APP.getCatalog(),
       st = APP.getSettings() || {}
-    if (!(pr.positions || []).length) return toast('Projede poz yok')
+    if (!(pr.positions || []).length) return { err: 'Projede poz yok' }
     var c = pr.commercial || {},
       lang = docLang(),
       L = UD_L[lang] || UD_L.EN,
@@ -16317,7 +16510,7 @@ new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
       )
     } catch (e) {
       host.remove()
-      return toast('Çizim hazırlanamadı: ' + e.message)
+      return { err: 'Çizim hazırlanamadı: ' + e.message }
     }
     for (var w = 0; w < 30 && host.querySelectorAll('svg.ozk-paper').length < lines.length; w++) await sleep(100)
     await sleep(150)
@@ -16481,6 +16674,18 @@ new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
         )
       })
       .join('')
+    return { html: html, S: S, Sfit: Sfit, bumped: bumped, lang: lang }
+  }
+  async function unitOpen(o) {
+    var U = udOpts(o && typeof o === 'object' && !o.type ? o : null)
+    if (!APP) return toast('Önce bir proje açın')
+    var R = await unitBuild(U)
+    if (R.err) return toast(R.err)
+    var S = R.S,
+      Sfit = R.Sfit,
+      lang = R.lang,
+      html = R.html,
+      bumped = R.bumped
     var bar =
       '<label class="ozk-ud-ctl">Ölçek <select data-uds><option value="0">Otomatik' + (U.scale ? '' : ' (1/' + S + ')') + '</option>' +
       UD_SCALES.map(function (x) {

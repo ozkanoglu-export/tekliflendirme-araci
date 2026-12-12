@@ -1054,3 +1054,55 @@ out = out[:k] + inject + out[k:]
 OUT.parent.mkdir(parents=True, exist_ok=True)
 OUT.write_text(out, encoding='utf-8')
 print(f'\n→ {OUT.relative_to(ROOT)}  ({len(out) / 1024 / 1024:.2f} MB)')
+
+# v13.152 online teklif linki 3D sayfası: müşteri 3D uygulaması (ozk-visual.js /*<c3d>*/ … /*</c3d>*/) + açılış betiği → release/teklif3d.js
+# (OIE'de assets/teklif3d/ altına kopyalanır; sayfa CSP 'self' ile yalnız bu dosyayı ve ozk3.min.js'yi çalıştırır)
+_c3d_a, _c3d_b = ozkv.find('/*<c3d>*/'), ozkv.find('/*</c3d>*/')
+if _c3d_a < 0 or _c3d_b < _c3d_a:
+    sys.exit('ozk-visual.js: c3d bölümü bulunamadı')
+C3D_BOOT = r'''
+;(function () {
+  var W = document.getElementById('oie3dWait')
+  function fail() { if (W) W.textContent = W.getAttribute('data-err') || '3D' }
+  function okImg(u) {
+    u = String(u || '')
+    var b = u.indexOf(';base64,')
+    return b > 0 && /^data:image\/(png|jpeg|webp|gif|svg\+xml)$/.test(u.slice(0, b)) && !/[^A-Za-z0-9+\/=]/.test(u.slice(b + 8)) ? u : ''
+  }
+  function cl(h) {
+    return String(h || '')
+      .replace(/<script\b[\s\S]*?<\/script\s*>/gi, '')
+      .replace(/<(script|iframe|object|embed|base|meta|link|foreignObject)\b[^>]*>/gi, '')
+      .replace(/\son[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+      .replace(/javascript:/gi, '')
+  }
+  function run(txt) {
+    var E = JSON.parse(txt), du = E.du || []
+    var D = JSON.parse(JSON.stringify(E.d).replace(/oie-du\/(\d{1,5})\//g, function (m, n) { return okImg(du[+n]) }))
+    D.spec = cl(D.spec)
+    ;(D.positions || []).forEach(function (p) { p.svg = cl(p.svg) })
+    D.logo = okImg(D.logo)
+    D.vinLogo = okImg(D.vinLogo)
+    D.customer = D.customer || {}
+    D.company = D.company || {}
+    var L = c3dL(D.lang)
+    var st = document.createElement('style')
+    st.textContent = c3dCSS()
+    document.head.appendChild(st)
+    if (W) W.remove()
+    document.body.insertAdjacentHTML('beforeend', c3dBody(L))
+    customerApp(D, L, window.OZK3)
+  }
+  var el = document.getElementById('ozk-data')
+  if (el) { try { run(el.textContent) } catch (e) { fail() } return }
+  if (!window.OZK3 || !window.DecompressionStream) return fail()
+  var q = location.search.indexOf('p=1') >= 0 ? '&p=1' : ''
+  fetch(location.pathname + '?g=3dd' + q, { credentials: 'omit' })
+    .then(function (r) { if (!r.ok || !r.body) throw 0; return new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).text() })
+    .then(run)
+    .catch(fail)
+})();
+'''
+c3d_js = '/* Vinesso CAD · müşteri 3D (online teklif linki) — otomatik üretilir: v6/build.py */\n' + ozkv[_c3d_a:_c3d_b] + C3D_BOOT
+(OUT.parent / 'teklif3d.js').write_text(c3d_js, encoding='utf-8')
+print(f'→ release/teklif3d.js  ({len(c3d_js) / 1024:.0f} KB)')
