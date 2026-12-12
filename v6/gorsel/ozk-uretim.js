@@ -80,6 +80,7 @@
     if (!cfg) return null
     if (pos.coupledUnits && pos.coupledUnits.length) return null
     if (geo.shapeCategory && geo.shapeCategory !== 'rect') return null
+    if (Number(pos.slideSashW) > 0) return null // v13.162: elle sürme bölmesi → fabrika Excel'i eşit böler, Vinesso standardı
     var scheme = pos.slideScheme || '2_panel'
     var sc = cfg.sch[scheme]
     if (!sc || !M[cfg.x] || !M[cfg.x].layout[sc.s]) return null

@@ -1572,6 +1572,9 @@ html.ozk-np .print-sheet [data-ozk-npt]::after { content: attr(data-ozk-npt); fo
 .ozk-sch-note { font-size: 10px; line-height: 1.35; color: #8a97a8; padding: 0 2px; }
 .ozk-sch-inp { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 10.5px; color: #c9d1db; }
 .ozk-sch-inp input { width: 90px; height: 28px; border-radius: 6px; border: 1px solid #2a313b; background: #0f141a; color: #fff; padding: 0 8px; font: 12px ui-monospace, monospace; }
+.ozk-sch-inp.ozk-sw2 { flex-wrap: wrap; }
+.ozk-sch-inp.ozk-sw2 > span { flex: 1 1 120px; }
+.ozk-sch-inp.ozk-sw2 > .grid { flex: 1 1 100%; }
 .ozk-sch-card { display: grid; gap: 4px; }
 .ozk-sch-chips { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 2px; }
 .ozk-sch-chip { border: 1px solid #2a313b; background: #10151c; color: #b8c2cf; border-radius: 999px; padding: 3px 9px; font: 600 10px Inter, system-ui, sans-serif; cursor: pointer; white-space: nowrap; }

@@ -1635,6 +1635,9 @@ html.ozk-np .print-sheet [data-ozk-npt]::after { content: attr(data-ozk-npt); fo
 .ozk-sch-note { font-size: 10px; line-height: 1.35; color: #8a97a8; padding: 0 2px; }
 .ozk-sch-inp { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 10.5px; color: #c9d1db; }
 .ozk-sch-inp input { width: 90px; height: 28px; border-radius: 6px; border: 1px solid #2a313b; background: #0f141a; color: #fff; padding: 0 8px; font: 12px ui-monospace, monospace; }
+.ozk-sch-inp.ozk-sw2 { flex-wrap: wrap; }
+.ozk-sch-inp.ozk-sw2 > span { flex: 1 1 120px; }
+.ozk-sch-inp.ozk-sw2 > .grid { flex: 1 1 100%; }
 .ozk-sch-card { display: grid; gap: 4px; }
 .ozk-sch-chips { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 2px; }
 .ozk-sch-chip { border: 1px solid #2a313b; background: #10151c; color: #b8c2cf; border-radius: 999px; padding: 3px 9px; font: 600 10px Inter, system-ui, sans-serif; cursor: pointer; white-space: nowrap; }
@@ -21244,6 +21247,7 @@ new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
     if (!cfg) return null
     if (pos.coupledUnits && pos.coupledUnits.length) return null
     if (geo.shapeCategory && geo.shapeCategory !== 'rect') return null
+    if (Number(pos.slideSashW) > 0) return null // v13.162: elle sürme bölmesi → fabrika Excel'i eşit böler, Vinesso standardı
     var scheme = pos.slideScheme || '2_panel'
     var sc = cfg.sch[scheme]
     if (!sc || !M[cfg.x] || !M[cfg.x].layout[sc.s]) return null
@@ -21857,6 +21861,7 @@ new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
   // ---------------------------------------------------------------- geometri (Zv / qv başında çağrılır)
   // i: geo, e: poz, t: seri, kind: 'ts' (yalıtımlı sürme) | 'hs' (kaldır-sür), k0: orijinal kol konumu yardımcısı
   function slideX(i, e, t, kind, k0) {
+    if (slideW2(i, e, t, kind, k0)) return true
     if (!isNew(e, t.key)) return false
     var lay = LAY[e.slideScheme]
     if (lay.same) return false // ör. Kaleido Cover: çizim Şema A ile aynı → orijinal kod çizer
@@ -21966,6 +21971,66 @@ new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
     return true
   }
 
+  // ---------------------------------------------------------------- Şema A (1 sabit + 1 sürme): sürme bölmesi elle (v13.162)
+  // Kullanıcı 12.12: "ortalı bölmüyor; sürme kanadını istediğim genişlikte yapabileyim". pos.slideSashW = sürme bölmesinin
+  // ölçüsü (mm, çizimdeki ölçü: sürme tarafındaki kasa dış kenarından orta kayıt eksenine). Boşsa orijinal Zv / qv çizer
+  // (fiyat birebir aynı). Formüller orijinal Zv / qv'nin aynısı; yalnız r/2 yerine sürme (S) ve sabit (F) yarıları.
+  var SW_MIN = 400
+  function slideW2(i, e, t, kind, k0) {
+    var sc = e.slideScheme || '2_panel'
+    if (sc !== '2_panel' && sc !== 'a_kc') return false
+    var V = Number(e.slideSashW)
+    if (!(V > 0)) return false
+    var r = i.W, o = i.H, l = e.root.id, h = e.activeSide !== 'left'
+    var hm = k0(e, 1050), m = hm.handleMode, f = hm.handleHeightMm
+    var REH = (t.brand || '').toUpperCase().indexOf('REHAU') >= 0
+    var hs = kind === 'hs', x = !hs && t.key === 'REHAU_INOVA', p = !hs && t.key === 'REHAU_SYNEGO_SLIDE'
+    var S = x ? V - 14.5 : V
+    if (S < SW_MIN || S > r - SW_MIN) {
+      i.warnings.push('Sürme bölmesi ' + Math.round(V) + ' mm sığmıyor (en az ' + SW_MIN + ' mm sabit + ' + SW_MIN + ' mm sürme); en yakın ölçü alındı')
+      S = Math.max(SW_MIN, Math.min(r - SW_MIN, S))
+    }
+    var F = r - S, tr = Math.min(S, F)
+    var hw = e.root.kind === 'leaf' && e.root.hardware ? e.root.hardware : null
+    var edges = { l: 'frame', t: 'frame', r: 'frame', b: 'frame' }
+    if (hs) {
+      var v = t.faces.sash != null ? t.faces.sash : 119
+      i.leaves.push({ id: l, fill: 'sash', rect: { x: 0, y: 0, w: r, h: o }, edges: edges, hwQty: 1, hardwareKey: hw || (REH ? 'ROTO_HST_160KG' : 'HEBESCHIEBE_160KG'), handleMode: m, handleHeightMm: f })
+      i.mullions.push({ id: l + '-m', dir: 'v', axis: h ? F : S, from: 0, to: o, cutLength: Math.round(o - 115), depth: 0 })
+      var b = S - 40, T = o - 115, k = h ? { x: F + 20, y: 57, w: b, h: T } : { x: 20, y: 57, w: b, h: T }
+      var g = Math.max(80, Math.round(tr - 48)), R = Math.round(F - 94), C = Math.round(o - 130), w = h ? (F - R) / 2 : S + (F - R) / 2
+      i.panes.push({ leafId: l, rect: { x: w, y: (o - C) / 2, w: R, h: C }, w: R, h: C, glassKey: e.glass, inSash: false })
+      var E = i.sashes.length
+      i.sashes.push({ leafId: l, rect: k, door: true, role: 'doorSash', opening: 'liftslide', hinge: h ? 'right' : 'left', active: true, weld: false, face: v, handleMode: m, handleHeightMm: f, handleSide: h ? 'right' : 'left', handleStyle: 'lever', insideHandleType: 'lever', outsideHandleType: 'flush_pull', exteriorHandleStyle: 'flush_pull', slideDir: h ? -1 : 1, slideTrack: 1, slideTravelMm: g })
+      var L = Math.round(REH ? b - v * 2 + 24 : S - 238), _ = Math.round(REH ? T - v * 2 + 24 : o - 274)
+      i.panes.push({ leafId: l, rect: { x: k.x + (k.w - L) / 2, y: k.y + (k.h - _) / 2, w: L, h: _ }, w: L, h: _, glassKey: e.glass, inSash: true, sashIndex: E })
+      return true
+    }
+    var y = e.slideLeftHandle && e.slideLeftHandle !== 'fixed' ? e.slideLeftHandle : 'flush_pull'
+    var bf = t.faces.sash != null ? t.faces.sash : 78
+    var Tm = (t.limits && t.limits.sashMaxHeight) || 2500, Wm = x ? 3000 : p ? 4500 : 6000
+    if (r > Wm) i.warnings.push(t.brand + ' ' + t.shortName + ' maksimum genişlik ' + Wm + ' mm (Girilen: ' + r + ' mm)')
+    if (o > Tm) i.warnings.push(t.brand + ' ' + t.shortName + ' maksimum yükseklik ' + Tm + ' mm (Girilen: ' + o + ' mm)')
+    var HK = hw || (x ? 'REHAU_INOVA_PISTONLU' : REH ? 'REHAU_SYNEGO_SLIDE_SET' : 'THERMO_SLIDE_SET')
+    i.leaves.push({ id: l, fill: 'sash', rect: { x: 0, y: 0, w: r, h: o }, edges: edges, hwQty: 1, hardwareKey: HK, handleMode: m, handleHeightMm: f })
+    var Cx = x ? (h ? F - 14.5 : S + 14.5) : (h ? F : S), wc = Math.round(x ? o - 74 : o - 96)
+    i.mullions.push({ id: l + '-tm1', dir: 'v', axis: Cx, from: 0, to: o, cutLength: wc, depth: 0 })
+    var Ew = x ? S + 6 : S - 22, Lh = x ? o - 75 : o - 94, yy = x ? 37.5 : 47
+    var A = x ? (h ? { x: r - 37.5 - Ew, y: yy, w: Ew, h: Lh } : { x: 37.5, y: yy, w: Ew, h: Lh }) : (h ? { x: F + 11, y: yy, w: Ew, h: Lh } : { x: 11, y: yy, w: Ew, h: Lh })
+    var jt = Math.max(80, Math.round(tr - 36)), O = Math.round(x ? F - 85.5 : F - 96), I = Math.round(x ? o - 90 : o - 126), U = h ? (Cx - O) / 2 : Cx + (r - Cx - O) / 2
+    i.panes.push({ leafId: l, rect: { x: U, y: (o - I) / 2, w: O, h: I }, w: O, h: I, glassKey: e.glass, inSash: false })
+    var se = i.sashes.length
+    i.sashes.push({ leafId: l, rect: A, door: false, role: 'winSash', opening: 'slide', hinge: h ? 'right' : 'left', active: h ? true : y !== 'none', weld: true, face: bf, handleMode: m, handleHeightMm: f, handleSide: h ? 'right' : 'left', handleStyle: h ? 'lever' : y, slideDir: h ? -1 : 1, slideTrack: 1, slideTravelMm: jt })
+    var J = Math.round(x ? S - 166 : p ? Ew - bf * 2 + 20 : Ew - 156), he = Math.round(x ? o - 247 : p ? Lh - bf * 2 + 20 : Lh - 156)
+    i.panes.push({ leafId: l, rect: { x: A.x + (A.w - J) / 2, y: A.y + (A.h - he) / 2, w: J, h: he }, w: J, h: he, glassKey: e.glass, inSash: true, sashIndex: se })
+    return true
+  }
+  // orijinal Şema A'da sürme bölmesinin çizimdeki ölçüsü (INOVA orta kayıt 14,5 mm kayık)
+  function slideW2Def(pos, seriesKey) {
+    var r = Math.max(200, Math.round(pos.width || 1000))
+    return seriesKey === 'REHAU_INOVA' ? r / 2 + 14.5 : r / 2
+  }
+
   // ---------------------------------------------------------------- poz açıklaması (teklif metni) — yalnız yeni şemalar
   function slideTitle(pos, geo, brandName) {
     if (!isNew(pos, pos.series)) return ''
@@ -22030,6 +22095,32 @@ new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
       }, 'more'))
     }
     var lay = LAY[cur]
+    if (cur === '2_panel' || cur === 'a_kc') {
+      // v13.162: sürme bölmesi elle (boş = fabrika ölçüsü)
+      var sw = Number(ke.slideSashW) > 0 ? Math.round(Number(ke.slideSashW) * 10) / 10 : ''
+      var def = slideW2Def(ke, Qe.key)
+      var commit = function (ev) {
+        var v = Number(String(ev.target.value).replace(',', '.'))
+        var cur2 = Number(ke.slideSashW) > 0 ? Number(ke.slideSashW) : 0
+        if (!(v > 0)) { if (cur2) It({ slideSashW: null }); return }
+        if (Math.abs(v - cur2) > 0.01) It({ slideSashW: v })
+      }
+      kids.push(n.jsxs('div', {
+        className: 'ozk-sch-inp ozk-sw2', children: [
+          n.jsx('span', { children: 'Sürme bölmesi (mm) · boş = standart' }),
+          n.jsx('input', {
+            type: 'number', min: SW_MIN, step: 1, defaultValue: sw, placeholder: String(Math.round(def)),
+            onBlur: commit, onKeyDown: function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); commit(ev) } },
+          }, 'sw-' + sw + '-' + ke.width),
+          n.jsxs('div', {
+            className: 'grid grid-cols-2 gap-1.5', children: [
+              n.jsx('button', { type: 'button', onClick: function () { It({ slideSashW: Math.max(200, Math.round(ke.width || 1000)) / 2 }) }, className: 'rounded-lg border py-1 text-[11px] border-ink-800 bg-ink-900 text-ink-300', title: 'Orta kayıt tam ortada: iki bölme eşit', children: 'Ortadan böl' }),
+              n.jsx('button', { type: 'button', onClick: function () { It({ slideSashW: null }) }, className: 'rounded-lg border py-1 text-[11px] border-ink-800 bg-ink-900 text-ink-300', title: 'Fabrika ölçüsü', children: 'Standart' }),
+            ],
+          }),
+        ],
+      }, 'sw2'))
+    }
     if (lay && lay.mir) {
       kids.push(n.jsxs('div', {
         className: 'grid grid-cols-2 gap-1.5', children: [
