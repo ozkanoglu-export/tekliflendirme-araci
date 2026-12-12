@@ -1002,6 +1002,20 @@
     PT: { igu: 'Vidro duplo isolante', triple: 'Vidro triplo', lowe: 'baixo emissivo', doubleLowe: 'duplo baixo emissivo', solar: 'controlo solar baixo emissivo (Konfor)', inLoweOutSolar: 'int. baixo emissivo / ext. controlo solar', satin: 'acetinado a ácido', frosted: 'impresso, fosco', laminated: 'laminado de segurança', acoustic: 'laminado acústico', tempered: 'temperado', bothTempered: 'ambos os vidros temperados', reflective: 'refletor', tinted: 'vidro exterior colorido', blinds: 'com estore integrado', float: 'Vidro float', lamGlass: 'Vidro laminado de segurança', satinGlass: 'Vidro acetinado', frostedGlass: 'Vidro impresso', sandwich: 'Painel sanduíche', deco: 'Painel de porta decorativo' },
   }
 
+  // v13.156 camsız teklif (kullanıcı 12.12: "camsız teklif vermek gibi bir durumumuz da var öyle olduğunda camı her yerden çıkarsın teklifteki
+  // cam yerine de none yazsın"): pos.noGlass → cam fiyata, ağırlığa, cam / camcı listesine girmez; teklifte cam yerine "None" (10 dil).
+  // Cam kalınlığı (pos.glass) çıta seçimi için yerinde kalır; panel / lambri dolgular aynen. noGlass yoksa her şey birebir aynı.
+  var NG_T = { TR: 'Camsız', EN: 'None', DE: 'Keine', NL: 'Geen', FR: 'Aucun', IT: 'Nessuno', RU: 'Нет', AR: 'لا يوجد', ES: 'Ninguno', PT: 'Nenhum' }
+  function ngTxt(lang) {
+    return NG_T[String(lang || 'TR').toUpperCase()] || NG_T.EN
+  }
+  function ngRow(pos, geo, lang) {
+    var pv = []
+    ;((geo && geo.panes) || []).forEach(function (pn) {
+      if (pn.panelKind === 'pvc' && pn.panelModel && pv.indexOf(pn.panelModel) < 0) pv.push(pn.panelModel)
+    })
+    return ngTxt(lang) + (pv.length ? ' · PVC Panel: ' + pv.join(', ') : '')
+  }
   function gName(g, lang) {
     try {
       if (!g) return ''
@@ -3296,10 +3310,10 @@
       }
       ;(project.positions || []).forEach(function (p) {
         add(sKeys, p.series)
-        add(gKeys, p.glass)
+        if (!p.noGlass) add(gKeys, p.glass)
         ;(p.coupledUnits || []).forEach(function (u) {
           add(sKeys, u.series || (u.unitPos && u.unitPos.series))
-          add(gKeys, u.glass || (u.unitPos && u.unitPos.glass))
+          if (!p.noGlass) add(gKeys, u.glass || (u.unitPos && u.unitPos.glass))
         })
       })
       ;((totals && totals.lines) || []).forEach(function (l) {
@@ -3770,7 +3784,7 @@
           w: p.totalW || (l.geo && l.geo.W_total) || '',
           h: p.totalH || (l.geo && l.geo.H_total) || '',
           series: nm(cat.series && cat.series[p.series]),
-          glass: nm(cat.glasses && cat.glasses[p.glass]),
+          glass: p.noGlass ? ngTxt(c.language) : nm(cat.glasses && cat.glasses[p.glass]),
           color: nm(cat.colors && cat.colors[p.color]),
           unit: l.priceUnit,
           unitText: ctx.fmt ? ctx.fmt(l.priceUnit) : '',
@@ -4375,7 +4389,7 @@
           w: geoOf(i).W_total || p.width || '',
           h: geoOf(i).H_total || p.height || '',
           series: nm(cat.series && cat.series[p.series]),
-          glass: g ? gName(g, lang) : '',
+          glass: p.noGlass ? ngTxt(lang) : g ? gName(g, lang) : '',
           colorIn: nm(cat.colors && cat.colors[p.color]),
           colorOut: nm(cat.colors && cat.colors[p.colorOutside || p.color]),
           shutter: !!(p.shutter && (p.shutter.enabled || (p.shutter.type && p.shutter.type !== 'NONE'))),
@@ -6194,6 +6208,7 @@
           '<div class="ozk-bk-go"><button data-o="glass">🪟 Cam…</button><button data-o="color">🎨 Renk…</button><button data-o="series">🧱 Profil sistemi…</button></div>' +
           '<p class="ozk-ai-p">Seçtiğiniz özellikler işaretli pozların hepsine birden uygulanır; “Değiştirme” kalanlara dokunulmaz.</p>' +
           '<div class="ozk-bk-g">' +
+          sel('ng', 'Cam (camsız teklif)', [['off', 'Camsız — cam yok (teklifte None)'], ['on', 'Camlı (cam geri gelsin)']]) +
           sel('sh', 'Panjur', [['off', 'Panjur yok (kaldır)'], ['monoblock', 'Monoblok 195×230'], ['external', 'Dıştan Alu 165×165'], ['hidden_lento', 'Gizli Lento 300×300']]) +
           sel('sc', 'Panjur rengi (kutu · lamel · dikme)', [['win', 'Doğramanın dış rengiyle aynı']].concat(Object.keys((PJ.catalog || {}).colors || {}).map(function (k) {
             return [k, ((PJ.catalog.colors[k] || {}).name || k)]
@@ -6233,7 +6248,7 @@
       })
       m.querySelector('[data-apply]').onclick = async function () {
         if (roBlock()) return
-        var V = { sh: v('sh'), sc: v('sc'), fs: v('fs'), fb: v('fb'), th: v('th'), mu: v('mu'), fx: v('fx'), hw: v('hw'), hb: v('hb') }
+        var V = { ng: v('ng'), sh: v('sh'), sc: v('sc'), fs: v('fs'), fb: v('fb'), th: v('th'), mu: v('mu'), fx: v('fx'), hw: v('hw'), hb: v('hb') }
         if (!Object.keys(V).some(function (k) {
           return V[k]
         }))
@@ -6286,6 +6301,10 @@
             y.techSpecs = ts
           }
           if (V.hb && (!own || x.root)) y = hwRebrand(y, V.hb, PJ.catalog || {})
+          if (V.ng && !own) {
+            if (V.ng === 'off') y.noGlass = true
+            else delete y.noGlass
+          }
           return y
         }
         var changed = 0
@@ -10180,7 +10199,7 @@
       '<div class="ozk-tools">' +
         '<button data-t="unit">📏 Ünite çizimi (fiyatsız, ölçülü)</button>' +
         '<button data-t="pd">🔎 Poz detay kesiti (A-A / B-B)</button>' +
-        '<button data-t="bulk">🧰 Toplu düzenle: panjur · panjur rengi · sineklik · denizlik · eşik · karolaj (poz seçerek)</button>' +
+        '<button data-t="bulk">🧰 Toplu düzenle: camsız · panjur · panjur rengi · sineklik · denizlik · eşik · karolaj (poz seçerek)</button>' +
         '<button data-t="series">🧱 Profil sistemi değiştir / varyant ekle</button>' +
         '<button data-t="glass">🪟 Tüm camları değiştir</button>' +
         '<button data-t="pcolor">🎨 Tüm projenin rengini değiştir</button>' +
@@ -12448,6 +12467,21 @@
       sp.parts.map(function (p) { return 2 * q + ' adet × ' + p.h + ' mm' }).join(' + ')]
   }
   // Sineklik panelinde: parça özeti + HOK seçeneği (yalnız HOK'lu pozda)
+  // camsız tiki (pozun cam seçiminin altında; ana poz + bitişik birimler birlikte)
+  function ngUi(n, pos, set) {
+    try {
+      var on = !!(pos && pos.noGlass)
+      return n.jsxs('label', {
+        className: 'mt-1.5 flex cursor-pointer items-start gap-2 rounded-lg border px-2 py-1.5 text-[11px] ' + (on ? 'border-amber-500/60 bg-amber-500/10 text-amber-100' : 'border-ink-800 bg-ink-950/60 text-ink-300'),
+        children: [
+          n.jsx('input', { type: 'checkbox', checked: on, className: 'mt-0.5', onChange: function (e) { set(!!e.target.checked) } }),
+          n.jsxs('span', { children: [n.jsx('b', { children: 'Camsız (cam yok)' }), on ? ' — cam fiyata, ağırlığa ve cam listelerine girmez; teklifte cam yerine “None” yazar. Seçili cam yalnız çıta kalınlığı için.' : ' — camsız teklif için işaretleyin'] }),
+        ],
+      }, 'ozk-ng')
+    } catch (e) {
+      return null
+    }
+  }
   function fsUi(n, pos, geo, set) {
     try {
       var fs = (pos && pos.flyscreen) || {}
@@ -13128,7 +13162,8 @@
         p = E.pos,
         geo = E.geo,
         q = Math.max(1, +p.qty || 1)
-      var g0 = (cat.glasses && cat.glasses[p.glass]) || {}
+      var ng = !!p.noGlass
+      var g0 = ng ? {} : (cat.glasses && cat.glasses[p.glass]) || {}
       var acc = qdAcc(E, us, lang)
       var ub = E.uwBreakdown || {}
       var rows = [
@@ -13143,8 +13178,9 @@
       if (hng) rows.push(qdCell(n, hng[0], hng[1]))
       var smt = qdStatic(geo, lang)
       if (smt) rows.push(qdCell(n, smt[0], smt[1]))
+      if (ng) rows.push(qdCell(n, T.comp, ngRow(p, geo, lang)))
       var perf = [
-        [T.uw, qdU(E.uw != null ? E.uw : ub.uwRounded, us, lang)],
+        [T.uw, ng ? '–' : qdU(E.uw != null ? E.uw : ub.uwRounded, us, lang)],
         [T.ug, g0.ug != null ? qdU(g0.ug, us, lang) : '–'],
         [T.g, qdPct(g0.solarFactor, us, lang)],
         [T.tv, qdPct(g0.lightTransmittance, us, lang)],
@@ -13158,6 +13194,7 @@
       var idx = 0
       ;(geo.panes || []).forEach(function (pn) {
         idx++
+        if (ng && !pn.panelKind && !((cat.glasses && cat.glasses[pn.glassKey]) || {}).panel) return
         var gg = (cat.glasses && cat.glasses[pn.glassKey]) || g0
         var a = Math.max(0, (pn.w * pn.h) / 1e6)
         if (a > 3 && !pn.panelKind) big = true
@@ -13275,6 +13312,7 @@
         us = qdUS(),
         T = qdL(lang, us)
       var sA = 0,
+        sAu = 0,
         sUA = 0,
         sW = 0,
         sP = 0,
@@ -13283,8 +13321,10 @@
         var q = Math.max(1, +l.pos.qty || 1),
           a = +l.grossArea || 0,
           u = +(l.uw != null ? l.uw : (l.uwBreakdown || {}).uwRounded) || 0
+        var ngl = !!l.pos.noGlass
         sA += a * q
-        sUA += a * q * u
+        if (!ngl) sAu += a * q
+        if (!ngl) sUA += a * q * u
         sW += (+l.unitWeightKg || 0) * q
         sP += (+l.perimeterM || 0) * q
         sQ += q
@@ -13296,16 +13336,16 @@
             children: [
               n.jsx('td', { children: posLabel ? posLabel(l.pos, i) : 'POZ ' + (i + 1) }),
               n.jsx('td', { className: 'ozk-qd-r', children: String(q) }),
-              n.jsx('td', { className: 'ozk-qd-r', children: qdN(uu, 2, lang) }),
+              n.jsx('td', { className: 'ozk-qd-r', children: ngl ? '–' : qdN(uu, 2, lang) }),
               n.jsx('td', { className: 'ozk-qd-r', children: qdN(aa, 2, lang) }),
               n.jsx('td', { className: 'ozk-qd-r', children: qdN(aa * q, 2, lang) }),
-              n.jsx('td', { className: 'ozk-qd-r', children: qdN(q * uu * aa, 2, lang) }),
+              n.jsx('td', { className: 'ozk-qd-r', children: ngl ? '–' : qdN(q * uu * aa, 2, lang) }),
             ],
           },
           'r' + i,
         )
       })
-      var avg = sA > 0 ? sUA / sA : 0
+      var avg = sAu > 0 ? sUA / sAu : 0
       var uU = us ? 'Btu/h·ft²·°F' : 'W/m²K',
         aU = us ? 'ft²' : 'm²'
       return n.jsxs('div', {
@@ -13328,7 +13368,7 @@
                   children: [
                     n.jsx('td', { children: 'Σ' }),
                     n.jsx('td', { className: 'ozk-qd-r', children: String(sQ) }),
-                    n.jsx('td', { className: 'ozk-qd-r', children: T.avg + ': ' + qdU(avg, us, lang) }),
+                    n.jsx('td', { className: 'ozk-qd-r', children: T.avg + ': ' + (sAu > 0 ? qdU(avg, us, lang) : '–') }),
                     n.jsx('td', {}),
                     n.jsx('td', { className: 'ozk-qd-r', children: qdN(us ? sA * 10.7639 : sA, 2, lang) }),
                     n.jsx('td', { className: 'ozk-qd-r', children: qdN(us ? sUA * 0.1761 * 10.7639 : sUA, 2, lang) }),
@@ -13343,7 +13383,7 @@
               n.jsxs('div', { children: [n.jsx('span', { children: T.totW }), n.jsx('b', { children: qdKg(sW, us, lang) })] }),
               n.jsxs('div', { children: [n.jsx('span', { children: T.totP }), n.jsx('b', { children: qdM(sP, us, lang) })] }),
               n.jsxs('div', { children: [n.jsx('span', { children: T.totA }), n.jsx('b', { children: qdA(sA, us, lang) })] }),
-              n.jsxs('div', { children: [n.jsx('span', { children: T.avg }), n.jsx('b', { children: qdU(avg, us, lang) })] }),
+              n.jsxs('div', { children: [n.jsx('span', { children: T.avg }), n.jsx('b', { children: sAu > 0 ? qdU(avg, us, lang) : '–' })] }),
             ],
           }),
         ],
@@ -13523,9 +13563,9 @@
                 className: 'ozk-qalt-i',
                 children: [
                   n.jsx('div', { children: seriesName(pp.series) }),
-                  n.jsx('div', { children: gName(g, lang) || '' }),
+                  n.jsx('div', { children: pp.noGlass ? ngTxt(lang) : gName(g, lang) || '' }),
                   n.jsx('div', { children: qdColor(cat, pp.color) + ((pp.colorOutside || pp.color) !== pp.color ? ' / ' + qdColor(cat, pp.colorOutside) : '') }),
-                  n.jsx('div', { children: qdWH(line.geo.W_total, line.geo.H_total, us) + ' · ' + T.uw.replace(/\s*\(.*\)/, '') + ' ' + qdU(line.uw, us, lang) }),
+                  n.jsx('div', { children: qdWH(line.geo.W_total, line.geo.H_total, us) + (pp.noGlass ? '' : ' · ' + T.uw.replace(/\s*\(.*\)/, '') + ' ' + qdU(line.uw, us, lang)) }),
                   pp.note ? n.jsx('div', { className: 'ozk-qalt-note', children: pp.note }) : null,
                 ],
               }),
@@ -14488,6 +14528,7 @@
       var gl = {}
       ;(l.geo.panes || []).forEach(function (pn) {
         if (pn.panelKind) return
+        if (p.noGlass && !((cat.glasses && cat.glasses[pn.glassKey]) || {}).panel) return
         var gk = pn.glassKey || p.glass,
           gg = (cat.glasses && cat.glasses[gk]) || {}
         var key = gk + '|' + Math.round(pn.w) + 'x' + Math.round(pn.h)
@@ -14693,6 +14734,7 @@
     muUi: muUi,
     fsRects: fsRects,
     fsPcs: fsPcs,
+    ngUi: ngUi,
     fsRowParts: fsRowParts,
     fsDim: fsDim,
     fsMesh: fsMesh,
@@ -14723,6 +14765,8 @@
     ring: ring,
     bar: bar,
     gName: gName,
+    noGlassTxt: ngTxt,
+    noGlassRow: ngRow,
     classify: classify,
     mat3D: mat3D,
     glass3D: glass3D,

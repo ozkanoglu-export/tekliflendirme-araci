@@ -1007,6 +1007,29 @@ subL(f'{_c}.packagingOverride!==null&&n.jsx("button",{{onClick:()=>{_b}({{packag
 # ---- v13.149 Projeler (yerel kayıtlı) "Aç" → doğrudan Çizim sekmesi (kullanıcı 11.12: "üstte tekrar çizime gir diyor, gerek yok")
 sub(rf'(onClick:\(\)=>\{{({ID})\(({ID})\),({ID})\(`#\$\{{\3\.quoteNo\}} açıldı`,"ok"\))\}}', lambda m: m.group(1) + ',window.OZKV&&OZKV.goDraw&&OZKV.goDraw()}', 'Projeler: Aç → çizim')
 
+# ---- v13.156 camsız teklif (kullanıcı 12.12: "camsız teklif vermek gibi bir durumumuz da var öyle olduğunda camı her yerden çıkarsın
+# teklifteki cam yerine de none yazsın yeter"): pos.noGlass → cam fiyata / ağırlığa / cam listesine / camcı siparişine girmez, teklifte
+# cam yerine "None" (10 dil, OZKV.noGlassTxt), Uw "—". Cam kalınlığı çıta için yerinde kalır; panel / lambri / PVC panel dolgular aynen.
+# noGlass yoksa her şey birebir aynı (verify2).
+subL('prodNote:typeof i.prodNote=="string"&&i.prodNote?i.prodNote:void 0,', 'prodNote:typeof i.prodNote=="string"&&i.prodNote?i.prodNote:void 0,...(i.noGlass?{noGlass:!0}:{}),', 'camsız: kayıtta korunur')
+subL('const tt=e.glasses[fe.glassKey]??e.glasses[i.glass]??Object.values(e.glasses)[0],Te=`${tt.key}|${fe.w}|${fe.h}`;Se+=',
+     'const tt=e.glasses[fe.glassKey]??e.glasses[i.glass]??Object.values(e.glasses)[0],Te=`${tt.key}|${fe.w}|${fe.h}`;if(i.noGlass&&!tt.panel)continue;Se+=', 'camsız: cam fiyat / ağırlık / liste yok')
+subL('if(E){const W="ALU_FIXED_42MM"', 'if(E){if(i.noGlass)continue;const W="ALU_FIXED_42MM"', 'camsız: alu kapı yan sabit cam listesi yok')
+subL('Re=l.panes.filter(tt=>tt.panelKind!=="alu")', 'Re=i.noGlass?[]:l.panes.filter(tt=>tt.panelKind!=="alu")', 'camsız: alu kapı yan sabit cam fiyatı yok')
+subL('const _=e.glasses[L.glassKey]??e.glasses[T.glass]??Object.values(e.glasses)[0],A=_.thicknessMm??24,j=ca(A,g)',
+     'const _=e.glasses[L.glassKey]??e.glasses[T.glass]??Object.values(e.glasses)[0];if((m.noGlass||T.noGlass)&&!_.panel)continue;const A=_.thicknessMm??24,j=ca(A,g)', 'camsız: camcı sipariş listesi yok')
+subL('" · Yan Sabit: 42 mm Üçlü Cam [Ug=0,60]"]}):n.jsxs(n.Fragment,{children:(window.OZKV&&OZKV.qBr',
+     '" · Yan Sabit: 42 mm Üçlü Cam [Ug=0,60]"]}):_.noGlass&&!se.panel?(window.OZKV&&OZKV.noGlassRow?OZKV.noGlassRow(_,A,c.language):"None"):n.jsxs(n.Fragment,{children:(window.OZKV&&OZKV.qBr', 'camsız: teklif cam satırı None')
+subL('children:["Uw = ",pt(E.uwBreakdown.uwRounded,2)," W/m²K",n.jsxs("span",{className:"ms-2 text-[8.5px] font-normal text-slate-600",children:["(Ag=",pt(E.uwBreakdown.Ag),"m², Af=",pt(E.uwBreakdown.Af),"m², Lg=",pt(E.uwBreakdown.Lg),"m, Ψg=",E.uwBreakdown.psiG.toFixed(3),")"]})]',
+     'children:_.noGlass?"Uw = —":["Uw = ",pt(E.uwBreakdown.uwRounded,2)," W/m²K",n.jsxs("span",{className:"ms-2 text-[8.5px] font-normal text-slate-600",children:["(Ag=",pt(E.uwBreakdown.Ag),"m², Af=",pt(E.uwBreakdown.Af),"m², Lg=",pt(E.uwBreakdown.Lg),"m, Ψg=",E.uwBreakdown.psiG.toFixed(3),")"]})]', 'camsız: teklif Uw —')
+subL('j.isAluPanelDoor?"Yan Sabit Cam — 42 mm Üçlü Isıcam [Ug=0,60]":`${(window.OZKV?OZKV.gName(G,c.language):G.name)} [Ug=${pt(G.ug,2)}]`',
+     '_.noGlass&&!G.panel?(window.OZKV&&OZKV.noGlassTxt?OZKV.noGlassTxt(c.language):"None"):j.isAluPanelDoor?"Yan Sabit Cam — 42 mm Üçlü Isıcam [Ug=0,60]":`${(window.OZKV?OZKV.gName(G,c.language):G.name)} [Ug=${pt(G.ug,2)}]`', 'camsız: teklif dolgu tablosu None')
+subL('j.isAluPanelDoor?"82 mm 4-Cam Alu Panel (RC2)":(window.OZKV?OZKV.gName(se,c.language):se.name)',
+     'j.isAluPanelDoor?"82 mm 4-Cam Alu Panel (RC2)":_.noGlass&&!se.panel?(window.OZKV&&OZKV.noGlassTxt?OZKV.noGlassTxt(c.language):"None"):(window.OZKV?OZKV.gName(se,c.language):se.name)', 'camsız: kompakt kart cam None')
+subL('n.jsxs("strong",{className:"font-mono",children:["Uw = ",pt(E.uw,2)," W/m²K"]})', 'n.jsxs("strong",{className:"font-mono",children:_.noGlass?["Uw = —"]:["Uw = ",pt(E.uw,2)," W/m²K"]})', 'camsız: kompakt kart Uw —')
+subL('(()=>{const P=x.glasses[ke.glass],Q=Qe.isAluPanelDoor?null:ca(P?.thicknessMm??24,Qe)',
+     'window.OZKV&&OZKV.ngUi?OZKV.ngUi(n,w,v=>r(e,Q=>{const z={...Q};v?z.noGlass=!0:delete z.noGlass;return z})):null,(()=>{const P=x.glasses[ke.glass],Q=Qe.isAluPanelDoor?null:ca(P?.thicknessMm??24,Qe)', 'camsız: panelde tik')
+
 # ------------------------------------------------------------ dokular + kartela
 rehau = json.loads((GOR / 'rehau_kartela.json').read_text(encoding='utf-8'))
 
