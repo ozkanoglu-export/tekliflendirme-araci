@@ -962,6 +962,13 @@ sub(E('O.pozMap.set(v,(O.pozMap.get(v)??0)+y*(E.hwQty||1))}const w=e.colors[k.co
 sub(E('},xe)})]})]})})()]})]}),Ee==="addons"'),
     '},xe)})]}),window.OZKV&&OZKV.brUi?OZKV.brUi(n,Tt,Q,we,x):null]})})()]})]}),Ee==="addons"', 'barel: aksesuar altında "Barel ekle"')
 
+# Kanat içi orta kayıt (kullanıcı 13.12): kanat düğümünde sashBars → cam bölünür + kayıt programın orta kayıt listesine (OZKV.sbAttach);
+# fiyat / kesim / optimizasyon / 2D / 3D programın orta kayıt yolundan. Panel: aksesuarın altında Dikey / Yatay adet.
+sub(E('let __g=lo0(i,e);if(window.OZKV&&OZKV.muAttach)__g=OZKV.muAttach(i,__g);'),
+    'let __g=lo0(i,e);if(window.OZKV&&OZKV.sbAttach)__g=OZKV.sbAttach(i,__g,e);if(window.OZKV&&OZKV.muAttach)__g=OZKV.muAttach(i,__g);', 'kanat içi orta kayıt: geometri')
+sub(E('window.OZKV&&OZKV.brUi?OZKV.brUi(n,Tt,Q,we,x):null]'),
+    'window.OZKV&&OZKV.brUi?OZKV.brUi(n,Tt,Q,we,x):null,window.OZKV&&OZKV.sbUi?OZKV.sbUi(n,Tt,we):null]', 'kanat içi orta kayıt: panel')
+
 # ---- v13.140 teklif düzeltmeleri (kullanıcı 10.12, görsel 28): Dış Kasa / Kanat Profili'nde profil kodu, kasa kalınlığı ("75 mm") ve
 # görüş/derinlik notu ("117 mm (72+Z59) …") yok — bütün seriler; sürme kanatta "İçe Açılır" yazmaz; Cam / Donanım / Kol Rengi satırlarında
 # " · " ile başlayan parçalar alt satıra (OZKV.qBr); notlar başlığı yalnız kullanılan malzeme (panjur yok, sineklik varsa). Yalnız yazı.

@@ -591,6 +591,58 @@
     ;(document.head || document.documentElement).appendChild(st)
   }
 
+  // Poz değişince (Ekle, Kaydet · Sonraki poz, soldan poz seçimi, seçiciden yeni poz) imleç Genişlik kutusuna gelir;
+  // Genişlik'te Enter → Yükseklik (kullanıcı 13.12: "direkt ölçü girme kutusuna atsın, tıkır tıkır girmeye devam edeyim").
+  function dimInput(lbl) {
+    var els = document.querySelectorAll('#root label')
+    for (var i = 0; i < els.length; i++) {
+      var e = els[i]
+      if (String(e.textContent || '').trim() !== lbl) continue
+      var box = e.parentElement
+      for (var k = 0; k < 3 && box; k++, box = box.parentElement) {
+        var inp = box.querySelector('input:not([type=checkbox]):not([type=radio])')
+        if (inp && inp.offsetParent) return inp
+      }
+    }
+    return null
+  }
+  var aeLast = null, focusT = 0
+  function focusW(n) {
+    clearTimeout(focusT)
+    focusT = setTimeout(function () {
+      if (document.documentElement.hasAttribute('data-ozk-saha') || document.querySelector('[role=dialog], .fixed.inset-0')) {
+        if ((n || 0) < 20) focusW((n || 0) + 1) // profil seçici açıksa kapanınca
+        return
+      }
+      var a = document.activeElement
+      if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.closest('#root')) return
+      var w = dimInput('Genişlik (W)')
+      if (!w) return
+      try {
+        w.focus({ preventScroll: false })
+        w.select()
+      } catch (e) {}
+    }, 250)
+  }
+  OZ.onAe = function (o) {
+    var k = (o && o.list && o.list[o.idx] && o.list[o.idx].id) || ''
+    if (aeLast !== null && k && k !== aeLast) focusW()
+    aeLast = k
+  }
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Enter' || !e.target || e.target.tagName !== 'INPUT') return
+    var w = dimInput('Genişlik (W)')
+    if (e.target !== w) return
+    var h = dimInput('Yükseklik (H)')
+    if (!h) return
+    setTimeout(function () {
+      try {
+        h.focus()
+        h.select()
+      } catch (er) {}
+    }, 30)
+  }, true)
+
   OZ.nextPose = nextPose
   OZ.nextBtn = nextBtn
   OZ.noteAdd = noteAdd

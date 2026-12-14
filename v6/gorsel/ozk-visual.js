@@ -12373,6 +12373,95 @@
       return null
     }
   }
+  // ---- Kanat içi orta kayıt (kullanıcı 13.12: "kanat içi orta kayıt atma"): kanat düğümünde sashBars {v, h} (eşit aralık).
+  // Kanadın camı bölünür (cam ölçüleri programın sabit orta kayıt düşümüyle: eksen ± mullionAxisToFixedGlass), kayıt
+  // programın orta kayıt listesine (geo.mullions, depth 9, ozSash) girer → fiyat / kesim / optimizasyon / 2D / 3D aynı yoldan.
+  // sashBars olmayan pozda geometri birebir aynı.
+  function sbIds(pos) {
+    var ids = {}, n = 0
+    ;(function walk(x) {
+      if (!x) return
+      if (x.kind === 'split' && x.children)
+        x.children.forEach(function (c) { walk(c && c.field ? c.field : c) })
+      else if (x.sashBars && ((+x.sashBars.v || 0) > 0 || (+x.sashBars.h || 0) > 0)) {
+        ids[x.id] = { v: Math.max(0, Math.min(3, +x.sashBars.v || 0)), h: Math.max(0, Math.min(3, +x.sashBars.h || 0)) }
+        n++
+      }
+    })(pos && pos.root)
+    return n ? ids : null
+  }
+  function sbAttach(pos, g, cat) {
+    try {
+      if (!g || !g.panes || !g.sashes || !g.mullions) return g
+      var ids = sbIds(pos)
+      if (!ids) return g
+      var se = cat && cat.series && cat.series[pos.series]
+      var ax = +((se && se.deductions && se.deductions.mullionAxisToFixedGlass) || 47)
+      var mf = +((se && se.faces && se.faces.mullion) || 80)
+      var out = []
+      g.panes.forEach(function (p) {
+        var b = ids[p.leafId], S = b && p.sashIndex !== void 0 && g.sashes[p.sashIndex]
+        if (!S || p.panelModel || p.panelKind || !p.rect) return out.push(p)
+        var R = p.rect, xs = [], ys = [], i
+        for (i = 1; i <= b.v; i++) xs.push(R.x + (R.w * i) / (b.v + 1))
+        for (i = 1; i <= b.h; i++) ys.push(R.y + (R.h * i) / (b.h + 1))
+        var cx = [R.x].concat(xs, [R.x + R.w]), cy = [R.y].concat(ys, [R.y + R.h])
+        var sub = []
+        for (var r = 0; r < cy.length - 1; r++)
+          for (var c = 0; c < cx.length - 1; c++) {
+            var x0 = c === 0 ? cx[c] : cx[c] + ax, x1 = c === cx.length - 2 ? cx[c + 1] : cx[c + 1] - ax
+            var y0 = r === 0 ? cy[r] : cy[r] + ax, y1 = r === cy.length - 2 ? cy[r + 1] : cy[r + 1] - ax
+            sub.push(Object.assign({}, p, { rect: { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }, w: Math.round(x1 - x0), h: Math.round(y1 - y0), ozSub: r + '.' + c }))
+          }
+        if (sub.some(function (q) { return q.w < 100 || q.h < 100 })) {
+          ;(g.warnings || (g.warnings = [])).push('Kanat içi orta kayıt: kanat bu bölme sayısı için çok küçük (cam < 100 mm) — bölünmedi.')
+          return out.push(p)
+        }
+        var face = +S.face || 60, SR = S.rect, k = p.leafId + '-' + p.sashIndex
+        xs.forEach(function (x, j) {
+          var f = SR.y + face, t = SR.y + SR.h - face
+          g.mullions.push({ id: 'sb-' + k + '-v' + j, dir: 'v', axis: x, from: f, to: t, cutLength: Math.round(t - f), depth: 9, ozSash: 1 })
+        })
+        ys.forEach(function (y, j) {
+          var f = SR.x + face, t = SR.x + SR.w - face
+          g.mullions.push({ id: 'sb-' + k + '-h' + j, dir: 'h', axis: y, from: f, to: t, cutLength: Math.round(t - f - xs.length * mf), depth: 9, ozSash: 1 })
+        })
+        out.push.apply(out, sub)
+      })
+      g.panes = out
+    } catch (e) {}
+    return g
+  }
+  // kanat panelinde (aksesuarın altında): Kanat içi orta kayıt — dikey / yatay adet (0–3, eşit aralık)
+  function sbUi(n, node, set) {
+    try {
+      if (!node || node.kind === 'split' || node.fill === 'fixed') return null
+      var b = node.sashBars || {}
+      function sel(k, lbl) {
+        return n.jsxs('label', {
+          className: 'flex items-center gap-1',
+          children: [lbl, n.jsx('select', {
+            'data-ozk-sb': k, value: String(+b[k] || 0),
+            className: 'h-6 rounded border border-ink-700 bg-ink-900 px-1 text-[10.5px] text-white',
+            onChange: function (e) {
+              var nb = { v: +b.v || 0, h: +b.h || 0 }
+              nb[k] = +e.target.value || 0
+              set({ sashBars: nb.v || nb.h ? nb : void 0 })
+            },
+            children: [0, 1, 2, 3].map(function (v) { return n.jsx('option', { value: String(v), children: v ? String(v) : '—' }, v) }),
+          })],
+        })
+      }
+      return n.jsxs('div', {
+        className: 'flex flex-wrap items-center gap-2 rounded border border-ink-800 bg-ink-900 px-2 py-1 text-[10.5px] text-ink-200',
+        title: 'Kanadın camını bölen orta kayıt (programın orta kayıt profiliyle fiyatlanır; cam ölçüleri bölünür). Eşit aralıklı.',
+        'data-ozk-sbui': '1',
+        children: [n.jsx('span', { className: 'font-semibold', children: 'Kanat içi orta kayıt' }), sel('v', 'Dikey'), sel('h', 'Yatay')],
+      }, 'ozk-sbui')
+    } catch (e) {
+      return null
+    }
+  }
   function fsAttach(pos, g) {
     try {
       var sp = g && g.flyscreenSpec
@@ -14797,6 +14886,8 @@
     notesHdr: notesHdr,
     pbVer: PB_VER,
     brAttach: brAttach,
+    sbAttach: sbAttach,
+    sbUi: sbUi,
     brN: brN,
     brUi: brUi,
     hwRebrand: hwRebrand,

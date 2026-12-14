@@ -244,6 +244,9 @@
   OZ.aeBind = function (o) {
     AE = o
     OZ.ae = o
+    try {
+      OZ.onAe && OZ.onAe(o)
+    } catch (e) {}
     if (!S.on || bindRaf) return
     bindRaf = requestAnimationFrame(function () {
       bindRaf = 0
