@@ -904,6 +904,12 @@ print('  ✓ bağsız (ayrı) birim')
 # alttaki "Birleşik Poz (W × H mm)" yazısı gerçek ölçü.
 _subL0('E=je.useMemo(()=>ls(i,e),[i,e])', 'E=je.useMemo(()=>{const __l=ls(i,e);return window.OZKV&&OZKV.detLay?OZKV.detLay(__l,i):__l},[i,e])', 'bağsız birim: 3D yerleşim')
 _subL0('Birimli Birleşik Poz (${E.totalW} × ${E.totalH} mm)`', 'Birimli Birleşik Poz (${E.realW??E.totalW} × ${E.realH??E.totalH} mm)`', 'bağsız birim: 3D ölçü yazısı gerçek')
+# v13.181 üst / alt / yan birim 100 mm'ye kadar (kullanıcı 14.12: "neden istediğim yükseklik olan 130'u giremiyorum" — kemer B2 430×130):
+# ölçü kutusu ve geometri her birimi en az 200 mm sayıyordu. Birleşik birim (E1 çıktısı __cu) için alt sınır 100; ana poz aynen 200.
+_subL0('return{...i,id:e.id,title:e.label,width:e.width,height:e.height,', 'return{...i,__cu:1,id:e.id,title:e.label,width:e.width,height:e.height,', 'birleşik birim işareti')
+_subL0('n.jsx(e1,{label:"Genişlik (W)",valueMm:ke.width,', 'n.jsx(e1,{label:"Genişlik (W)",minMm:ft?100:200,valueMm:ke.width,', 'birleşik birim: genişlik kutusu 100')
+_subL0('n.jsx(e1,{label:"Yükseklik (H)",valueMm:ke.height,', 'n.jsx(e1,{label:"Yükseklik (H)",minMm:ft?100:200,valueMm:ke.height,', 'birleşik birim: yükseklik kutusu 100')
+print('  ✓ birleşik birim 100 mm')
 
 # Alüminyum eşik her teklif modunda (Sade/Tam/Detaylı) poz özelliklerinde yazsın (kullanıcı 07.12: "alüminyum eşik varsa mutlaka yazmalı")
 # Koşul fiyattakiyle aynı geometri bayrağı (A.threshold) → yalnız eşik fiyatlanan pozlarda yazar; fiyat değişmez.
@@ -1183,6 +1189,16 @@ for p in sorted((GOR / 'varliklar').glob('*')) if (GOR / 'varliklar').exists() e
 
 ozkv = (GOR / 'ozk-visual.js').read_text(encoding='utf-8')
 ozkv = ozkv.replace('__OZK_TEX__', json.dumps(tex)).replace('__OZK_REHAU__', json.dumps(rehau, ensure_ascii=False)).replace('__OZK_ASSETS__', json.dumps(assets))
+
+# v13.181 birleşik birim geometrisi 100 mm'ye kadar (lo; kasa yükseltme yamasından SONRA, son hâline uygulanır)
+for _o, _n, _c in (
+    ('o=Math.max(200,Math.round(i.width||1e3));let l=Math.max(200,Math.round(i.height||1400));', 'o=Math.max(i.__cu?100:200,Math.round(i.width||1e3));let l=Math.max(i.__cu?100:200,Math.round(i.height||1400));', 1),
+    ('j=Math.max(200,__ozFx?o:o-w-E),O=Math.max(200,p-R-C-L-A);', 'j=Math.max(i.__cu?100:200,__ozFx?o:o-w-E),O=Math.max(i.__cu?100:200,p-R-C-L-A);', 1),
+    ('((__ozFx?o:o-w-E)<250||p-R-C-L-A<250)', '((__ozFx?o:o-w-E)<(i.__cu?Math.min(250,o):250)||p-R-C-L-A<(i.__cu?Math.min(250,p):250))', 1)):
+    if js.count(_o) != _c:
+        sys.exit(f'birleşik birim 100 mm: {_o[:40]} bulunamadı ({js.count(_o)})')
+    js = js.replace(_o, _n)
+print('  ✓ birleşik birim geometrisi 100 mm')
 
 # ------------------------------------------------------------ birleştir
 out = html[:i0] + js + html[j0:]
