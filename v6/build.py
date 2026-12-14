@@ -61,6 +61,7 @@ def lang_var_before(pos):
 # ------------------------------------------------------------ çizim bileşeni
 m = find1(rf'const ({ID})=je\.useId\(\)\.replace\(/:/g,""\),({ID})=({ID})==="paper",({ID})=\(({ID})\.coupledUnits\?\.length\?\?0\)>0,({ID})=\4\?{ID}\(\5,({ID})\):null,({ID})=\6\?\6\.units:\[', 'çizim bileşeni başlığı')
 R, P, POS, CAT, UNITS = m.group(1), m.group(2), m.group(5), m.group(7), m.group(8)
+LAYV, HASCU = m.group(6), m.group(4)  # çizim: birleşik yerleşim değişkeni (E) / birleşik mi (w)
 JSX = find1(rf'({ID})\.jsxs\("defs",\{{children:\[{ID}\.jsxs\("linearGradient",\{{id:`glass-\$\{{{re.escape(R)}\}}`', 'jsx').group(1)
 mp = find1(rf'fill:({ID}),stroke:({ID})\.stroke,strokeWidth:({ID})\*\.7\}}\),!({ID})\?\.panel&&({ID})\.rect\.w>80&&', 'cam dikdörtgeni')
 MT, BE, O, PT, GE = mp.group(1), mp.group(2), mp.group(3), mp.group(4), mp.group(5)
@@ -827,7 +828,8 @@ sub(rf'(({ID})\.jsxs\("button",\{{onClick:\(\)=>({ID})\(({ID}),"bottom"\),title:
 _gr = find1(rf'=\(\{{pos:({ID}),geo:{ID},catalog:{ID},unit:{ID},variant:{ID}="canvas"', 'çizim bileşeni (pos)')
 _grp = _gr.group(1)
 def _dim(k, tot):
-    return (f'...(!__C?{{"data-ozk-dim":({_grp}.coupledUnits?.length?"c":"")+"{k}:"+Math.round({tot}),"data-ozk-pid":{_grp}.id,'
+    _rt = f'({LAYV}&&{LAYV}.real{k.upper()}!=null?{LAYV}.real{k.upper()}:{tot})'  # bağsız birimde çizim kutusu ≠ gerçek ölçü
+    return (f'...(!__C?{{"data-ozk-dim":({_grp}.coupledUnits?.length?"c":"")+"{k}:"+Math.round({_rt}),"data-ozk-pid":{_grp}.id,'
             f'title:"Ölçüyü değiştirmek için tıkla"}}:{{}}),')
 def _dw(m):
     return m.group(0).replace('{x:', '{' + _dim('w', m.group(3)).replace('__C', m.group(6)) + 'x:')
@@ -866,6 +868,38 @@ sub(rf'(,\(\(\)=>\{{const ({ID})=({ID})\+({ID})\+\(({ID})\?128:65\);return)',
                f'flip:{_gp.group(5)}?{m.group(3)}*2+{m.group(4)}:0}}):null') + m.group(1),
     'yatay kayıt ölçü zinciri (çizimin solunda, tıklanır)')
 print('  ✓ orta kayıt araç çubuğu + bölme ölçüsüne tıkla')
+# Üst / alt birim satırdan darsa "Ortala" sorusu (kullanıcı 14.12: "üsttekini ortalasın … bana sorsun ben tıkladığımda ortalasın"):
+# "Birimler:" satırında chip; tıklanınca birimin alignX'i "center" (sağ paneldeki Soldan / Ortala / Sağdan ile aynı alan).
+_qt = find1(rf',({ID})=\(({ID}),({ID})\)=>\{{({ID})\(({ID}),({ID})=>\{{const ({ID})=\[\.\.\.\6\.coupledUnits\?\?\[\]\];return \7\[\2\]\?\(\7\[\2\]=\{{\.\.\.\7\[\2\],\.\.\.\3\}}', 'birleşik birim güncelle (qt)')
+_b1 = find1(rf'children:\["B1: ",({ID})\.series\[({ID})\.series\]\?\.brand', 'Birimler: B1 (poz / katalog)')
+sub(rf'(({ID})\.jsxs\("button",\{{onClick:{ID},title:"Seçili Birimi Yanına Çoğalt",className:"[^"]*",children:\[\2\.jsx\({ID},\{{size:10\}}\)," Çoğalt"\]\}}\))',
+    lambda m: m.group(1) + (f',{OZ}&&OZKV.alignAsk?OZKV.alignAsk({m.group(2)},{{pos:{_b1.group(2)},lay:()=>ls({_b1.group(2)},{_b1.group(1)}),'
+                            f'cu:{_qt.group(1)},toast:{_mlt.group(1)}}}):null'), 'üst / alt birim: Ortala sorusu')
+print('  ✓ üst / alt birim Ortala sorusu')
+def _subL0(old, new, name):
+    sub(re.escape(old), lambda m: new, name)
+# ---- v13.179 bağsız (ayrı) birim (kullanıcı 14.12: "bağ profilini istediğim zaman kaldırabileyim … üstünde bağlantısız … poz 1+1B diye
+# fiyatlasın … ne kadar topal poz varsa o kadar artsın"): birleşik birimde detached:1 → bağ profili yok (fiyat + kesim), ölçüler gerçek
+# (aradaki bağ payı 0), çizimde yalnız görsel boşluk (OZKV.detLay; toplam ölçü yazısı gerçek değer), poz kodu "POZ 1+nB" (OZKV.detSfx).
+_subL0('couplerBeforeMm:Math.max(0,Math.round(w.couplerWidthMm??10))', 'couplerBeforeMm:w.detached?0:Math.max(0,Math.round(w.couplerWidthMm??10))', 'bağsız birim: bağ profili yok')
+_subL0('function Hn(i,e){const t=i.pozCode?.trim();return t||`POZ ${e+1}`}',
+     'function Hn(i,e){const t=i.pozCode?.trim();return(t||`POZ ${e+1}`)+(window.OZKV&&OZKV.detSfx?OZKV.detSfx(i):"")}', 'bağsız birim: poz kodu +nB')
+_E6 = LAYV
+sub(rf'({_E6})=({HASCU})\?ls\(({POS}),({CAT})\):null', lambda q: f'{q.group(1)}={q.group(2)}?({OZ}&&OZKV.detLay?OZKV.detLay(ls({q.group(3)},{q.group(4)}),{q.group(3)}):ls({q.group(3)},{q.group(4)})):null', 'bağsız birim: çizimde boşluk')
+sub(rf'children:({ID})\(({ID}),({ID})\)\}}\)\]\}}\)\}}\)\(\),({ID})&&n\.jsx\("g",\{{children:\(\(\)=>\{{const ({ID})=({ID})\+\2\+({ID})\+52',
+    lambda q: q.group(0).replace(f'children:{q.group(1)}({q.group(2)},', f'children:{q.group(1)}({_E6}&&{_E6}.realW!=null?{_E6}.realW:{q.group(2)},', 1), 'bağsız birim: toplam genişlik yazısı gerçek')
+sub(rf'children:({ID})\(({ID}),({ID})\)\}}\)\]\}}\)\]\}}\)\}}\)\(\)\]\}}\)\}};',
+    lambda q: q.group(0).replace(f'children:{q.group(1)}({q.group(2)},', f'children:{q.group(1)}({_E6}&&{_E6}.realH!=null?{_E6}.realH:{q.group(2)},', 1), 'bağsız birim: toplam yükseklik yazısı gerçek')
+sub(rf'({ID})\.coupledUnits\?\.length\?\?0\)>0&&n\.jsxs\("span",\{{className:"ml-1 text-amber-300",children:\["· ",\1\.coupledUnits\.length\+1,"B"\]\}}\)',
+    lambda q: (f'{q.group(1)}.coupledUnits||[]).filter(z=>!z.detached).length>0&&n.jsxs("span",{{className:"ml-1 text-amber-300",'
+               f'children:["· ",{q.group(1)}.coupledUnits.filter(z=>!z.detached).length+1,"B"]}})'), 'bağsız birim: poz listesi rozeti')
+sub(rf'n\.jsx\("button",\{{onClick:\(\)=>({ID})\(({ID})-1,\{{couplerWidthMm:0\}}\),title:"Bağ profilsiz bitişik \(0 mm\)",className:`rounded px-1\.5 py-0\.5 font-mono text-\[9\.5px\] font-bold \$\{{\(({ID})\.couplerWidthMm',
+    lambda q: (f'n.jsx("button",{{type:"button","data-ozk-detach":"1",onClick:()=>{q.group(1)}({q.group(2)}-1,{{detached:{q.group(3)}.detached?0:1}}),'
+               f'title:"Bağ profilini kaldır: birim ayrı poz olur (POZ 1+1B), bağ profili fiyata ve kesime girmez, çizimde ayrı görünür. Tekrar tıkla: bağla",'
+               f'className:"rounded px-1.5 py-0.5 text-[9.5px] font-bold "+({q.group(3)}.detached?"bg-rose-500 text-white":"bg-ink-900 text-rose-300 hover:bg-ink-800"),'
+               f'children:{q.group(3)}.detached?"🔗 Bağla":"✂ Bağsız (ayrı poz)"}}),') + q.group(0),
+    'bağsız birim: sağ panel düğmesi')
+print('  ✓ bağsız (ayrı) birim')
 
 # Alüminyum eşik her teklif modunda (Sade/Tam/Detaylı) poz özelliklerinde yazsın (kullanıcı 07.12: "alüminyum eşik varsa mutlaka yazmalı")
 # Koşul fiyattakiyle aynı geometri bayrağı (A.threshold) → yalnız eşik fiyatlanan pozlarda yazar; fiyat değişmez.

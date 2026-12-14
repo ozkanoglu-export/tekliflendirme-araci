@@ -824,6 +824,104 @@
       return null
     }
   }
+  // ---------------------------------------------------------------- Üst / alt birim dar → "Ortala" sorusu (kullanıcı 14.12)
+  // Satırdan dar olan ve soldan hizalı (varsayılan) üst / alt birim için "Birimler:" satırında chip; tıklanınca alignX = center
+  // (sağ paneldeki "Soldan · Ortala · Sağdan" ile aynı alan). Kendiliğinden hiçbir şey değişmez; "✕" o birim için sorulmaz.
+  var AA_NO = {}
+  try { AA_NO = JSON.parse(sessionStorage.getItem('ozk.alignNo') || '{}') || {} } catch (e) {}
+  function alignAsk(n, b) {
+    try {
+      if (!b || !b.pos || !(b.pos.coupledUnits || []).length || !b.lay) return null
+      var L = b.lay()
+      if (!L || !L.units) return null
+      var asks = []
+      L.units.forEach(function (u) {
+        if (u.placement !== 'top' && u.placement !== 'bottom') return
+        var cu = b.pos.coupledUnits[u.unitIndex - 1]
+        if (!cu || (cu.alignX || 'left') !== 'left') return
+        var gap = L.totalW - u.geo.W_total
+        if (!(gap >= 10)) return
+        if (AA_NO[b.pos.id + ':' + cu.id]) return
+        asks.push({ i: u.unitIndex - 1, id: cu.id, k: 'B' + (u.unitIndex + 1), w: Math.round(u.geo.W_total), tw: Math.round(L.totalW), top: u.placement === 'top' })
+      })
+      if (!asks.length) return null
+      return n.jsx('span', {
+        'data-ozk-alignask': '1',
+        className: 'ml-1 flex flex-wrap items-center gap-1',
+        children: asks.map(function (a) {
+          return n.jsxs('span', {
+            className: 'flex items-center gap-0.5 rounded border border-sky-400/50 bg-sky-500/15 px-1 py-0.5 font-semibold text-sky-100',
+            children: [
+              n.jsx('button', {
+                type: 'button', 'data-ozk-align': a.k,
+                className: 'rounded px-1 hover:bg-sky-500/30',
+                title: a.k + ' (' + (a.top ? 'üst' : 'alt') + ' birim, ' + a.w + ' mm) ' + a.tw + ' mm genişlikte soldan duruyor. Tıkla: ortaya al (her iki yanda ' + Math.round((a.tw - a.w) / 2) + ' mm).',
+                onClick: function () {
+                  if (OZ.isRO && OZ.isRO()) return OZ.roBlock && OZ.roBlock()
+                  b.cu(a.i, { alignX: 'center', offsetXCustomMm: 0 })
+                  b.toast && b.toast(a.k + ' ortalandı', 'success')
+                },
+                children: '⇔ ' + a.k + ' ortala?',
+              }),
+              n.jsx('button', {
+                type: 'button', 'data-ozk-alignno': a.k,
+                className: 'rounded px-1 text-sky-300/80 hover:bg-sky-500/30 hover:text-white',
+                title: 'Soldan kalsın (bu birim için bir daha sorma)',
+                onClick: function (ev) {
+                  AA_NO[b.pos.id + ':' + a.id] = 1
+                  var chip = ev && ev.currentTarget && ev.currentTarget.parentElement
+                  if (chip) chip.style.display = 'none'
+                  try { sessionStorage.setItem('ozk.alignNo', JSON.stringify(AA_NO)) } catch (e) {}
+                  b.toast && b.toast(a.k + ' soldan kalıyor', 'info')
+                },
+                children: '✕',
+              }),
+            ],
+          }, a.k)
+        }),
+      }, 'ozk-alignask')
+    } catch (e) {
+      return null
+    }
+  }
+  OZ.alignAsk = alignAsk
+
+  // ---------------------------------------------------------------- Bağsız (ayrı) birim (kullanıcı 14.12)
+  // Birleşik birimde detached → bağ profili yok (ls'de bağ payı 0: fiyat / kesim / ölçü gerçek). Poz kodu "POZ 1+nB" (n = bağsız
+  // birim sayısı). Çizimde yalnız görsel boşluk: bağsız birimin bağlandığı kenara boşluk açılır, toplam ölçü yazısı gerçek değer (real*).
+  OZ.detSfx = function (p) {
+    var k = 0
+    ;(p && p.coupledUnits || []).forEach(function (u) { if (u && u.detached) k++ })
+    return k ? '+' + k + 'B' : ''
+  }
+  OZ.detLay = function (L, p) {
+    try {
+      if (!L || !L.units || !(p && p.coupledUnits || []).some(function (u) { return u && u.detached })) return L
+      var G = Math.max(60, Math.round(Math.max(L.totalW, L.totalH) * 0.05))
+      var us = L.units.map(function (u) { return Object.assign({}, u) })
+      var det = function (u) { var c = u.unitIndex > 0 && p.coupledUnits[u.unitIndex - 1]; return !!(c && c.detached) }
+      var addW = 0, addH = 0
+      L.units.forEach(function (d) {
+        if (!det(d)) return
+        if (d.placement === 'top' || d.placement === 'bottom') {
+          var cut = d.placement === 'top' ? d.offsetY + d.geo.H_total - 0.5 : d.offsetY - 0.5
+          us.forEach(function (u, i) {
+            if (L.units[i].offsetY >= cut) { u.offsetY += G; u.couplerOffsetY = (u.couplerOffsetY || 0) + G }
+          })
+          addH += G
+        } else if (d.placement === 'right') {
+          us.forEach(function (u, i) {
+            var o = L.units[i]
+            if ((o.placement === 'main' || o.placement === 'right') && o.offsetX >= d.offsetX - 0.5) { u.offsetX += G; u.couplerOffsetX = (u.couplerOffsetX || 0) + G }
+          })
+          addW += G
+        }
+      })
+      return Object.assign({}, L, { units: us, totalW: L.totalW + addW, totalH: L.totalH + addH, realW: L.totalW, realH: L.totalH })
+    } catch (e) {
+      return L
+    }
+  }
   OZ.segAttr = segAttr
   OZ.hChain = hChain
   OZ.mlBar = mlBar
