@@ -14034,7 +14034,7 @@ new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
                         className: 'rounded-lg border border-ink-700 bg-ink-900 px-2.5 py-1 font-semibold text-ink-200 hover:bg-ink-800',
                         children: '⧉ Kopyala',
                       }),
-                      x.mine && x.status !== 'sold'
+                      x.mine && (x.status !== 'sold' || x.saleGone)
                         ? n.jsx('button', {
                             type: 'button',
                             'data-del': x.id,
@@ -14079,7 +14079,8 @@ new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
       ],
     })
   }
-  /* ---- Proje silme (OIE v13.68 / v13_48): herkes YALNIZ kendi çizdiğini siler; satılmış proje silinmez.
+  /* ---- Proje silme (OIE v13.68 / v13_48): herkes YALNIZ kendi çizdiğini siler; satılmış proje silinmez
+     (v13.178 / v13_93: ERP'deki satışı silinmiş 'Satış' projesi silinir — x.saleGone, sunucuda pcd_sale_gone).
      "Sil" = çöp kutusu: veri, sürümler ve hareketler kalır; "🗑 Silinenler"den geri alınır. Yetki sunucuda (pcd_delete_project). */
   function projName(x) {
     return (x.quote_no ? '#' + x.quote_no + ' — ' : '') + (x.title || 'Adsız proje')
@@ -14088,6 +14089,7 @@ new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
     var m = aiModal(
       '<div class="ozk-ai-h"><b>🗑 Proje silinsin mi?</b><button data-x>✕</button></div>' +
         '<p class="ozk-ai-p"><b>' + esc(projName(x)) + '</b>' + (x.customer ? ' · ' + esc(x.customer) : '') + ' · ' + (x.positions || 0) + ' poz</p>' +
+        (x.saleGone ? '<p class="ozk-ai-p">Bu projenin ERP’deki satışı silinmiş; proje “Satış” olarak kalmıştı.</p>' : '') +
         '<p class="ozk-ai-p">Proje listeden kalkar ve <b>çöp kutusuna</b> gider. Hiçbir veri kaybolmaz: çizim, sürümler ve hareketler saklanır; “🗑 Silinenler”den istediğin zaman geri alırsın.</p>' +
         '<div class="ozk-ai-f"><span></span><button class="ozk-ai-go ghost" data-no>Vazgeç</button><button class="ozk-ai-go" data-yes style="background:#dc2626">Sil</button></div>',
     )
