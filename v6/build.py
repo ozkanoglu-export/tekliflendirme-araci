@@ -838,6 +838,35 @@ def _dh(m):
 sub(rf'({ID})\.jsx\("rect",\{{x:({ID})-({ID})\*3\.3,y:({ID})-\3\*\.75,width:\3\*6\.6,height:\3\*1\.4,rx:6,fill:({ID})\?"#ffffff":"#0a0d12",stroke:{ID},strokeWidth:{ID}\*\.7\}}\),\1\.jsx\("text",\{{x:\2,y:\4\+\3\*\.32,textAnchor:"middle",fill:{ID},fontSize:\3,fontWeight:"800",fontFamily:"JetBrains Mono, monospace",children:{ID}\(({ID}),{ID}\)\}}\)',
     lambda m: _dh(m), 'toplam yükseklik yazısı (rect + text)')
 print('  ✓ çizim: Kaydet · Sonraki poz + toplam ölçü yazısına tıkla → ölçü kutusu')
+# Orta kayıt araç çubuğu (kullanıcı 14.12, ABT örneği): "Birimler: … ⧉ Çoğalt" satırında Dikey / Yatay kayıt +, Eşitle (Ctrl+Q),
+# Kaydı kaldır (ozk-sema.js mlBar → ozk-visual.js mlAdd / mlEqual / mlDel). Bağlam: seçili bölme, birim (poz ya da birleşik
+# birim), programın ağaç güncelleme işlevi (geri al dahil), bildirim; yalnız açılır (casement) serilerde.
+_ml = find1(rf'({ID})=({ID})\?\.kind==="leaf"\?\2:null,({ID})=\1\?({ID})\(({ID})\.root,\1\.id\):null,({ID})=({ID})\.series\[\5\.series\]\?\?Object\.values\(\7\.series\)\[0\],({ID})=\6\.kind==="casement"', 'orta kayıt: seçili bölme / birim / seri')
+_mlu = find1(rf',({ID})=({ID})=>\{{if\(({ID})===0\)({ID})\(({ID}),({ID})=>\(\{{\.\.\.\6,root:\2\(\6\.root\)\}}\)\);', 'orta kayıt: ağaç güncelle')
+_mlt = find1(rf'(?<![\w$.])({ID})\("Orta kayıt ölçüsünü yazın \(en az 150 mm\)","info"\)', 'orta kayıt: bildirim')
+sub(rf'(({ID})\.jsxs\("button",\{{onClick:{ID},title:"Seçili Birimi Yanına Çoğalt",className:"[^"]*",children:\[\2\.jsx\({ID},\{{size:10\}}\)," Çoğalt"\]\}}\))',
+    lambda m: m.group(1) + (f',{OZ}&&OZKV.mlBar?OZKV.mlBar({m.group(2)},{{pos:{_ml.group(5)},sel:{_ml.group(1)},upd:{_mlu.group(1)},'
+                            f'toast:{_mlt.group(1)},casement:{_ml.group(8)}}}):null'), 'orta kayıt araç çubuğu (Çoğalt yanında)')
+# Bölme ölçü zinciri tıklanır (yalnız çizim ekranı; teklif / ünite çizimi (paper) aynen): alt zincirde (dikey kayıtlar) her
+# parçaya data-ozk-seg = "v:başlangıç:bitiş" (kasa dış kenarından mm); yatay kayıtlar için çizimin soluna aynı biçimde zincir.
+_gp = find1(rf'=\(\{{pos:({ID}),geo:({ID}),catalog:{ID},unit:{ID},variant:({ID})="canvas",convention:{ID}="din",outsideView:({ID})=!1,flipV:({ID})=!1,.{{0,400}}?const ({ID})=je\.useId\(\)\.replace\(/:/g,""\),({ID})=\3==="paper"', 'çizim bileşeni (paper bayrağı)')
+_gpC = _gp.group(7)
+sub(rf'(({ID})\.slice\(0,-1\)\.map\(\(({ID}),({ID})\)=>\{{const ({ID})=\2\[\4\+1\],({ID})=Math\.round\(\5-\3\),.{{0,900}}?)(n\.jsx\("text",\{{)(x:\({ID}\+{ID}\)/2,y:{ID}\+{ID}\*1\.1,textAnchor:"middle",fill:{ID},fontSize:{ID},fontWeight:"700",fontFamily:"JetBrains Mono, monospace",children:\6\}}\)\]\}},`hseg-\$\{{\4\}}`\))',
+    lambda m: m.group(1) + m.group(7) + (f'...(!{_gpC}&&{OZ}&&OZKV.segAttr?OZKV.segAttr("v",{m.group(3)},{m.group(5)},{_grp},{m.group(2)}.length):{{}}),') + m.group(8),
+    'bölme ölçü zinciri tıklanır (dikey kayıtlar)')
+_gz = find1(rf'({ID})=({ID})\+({ID})\.extLeft,({ID})=\3\.shutterBoxOverlapFrame\?0:\3\.shutterH,({ID})=({ID})\+\4\+\3\.extTop;', 'çizim: kasa sol / üst')
+_gq = find1(rf',({ID})=Math\.max\(150,Math\.round\(({ID})\*\.1\)\)\+({ID})\+({ID})\+({ID}),({ID})=Math\.max\(({ID})\?310:185', 'çizim: sol pay')
+_gt = find1(rf',({ID})=({ID})\?"#0f172a":"#e2e8f0",({ID})=Math\.max\(2,Math\.round\(Math\.max\(({ID}),({ID})\)/550\)\),({ID})=Math\.max\(28,Math\.round\(Math\.max\(\4,\5\)/36\)\),({ID})=Math\.max\(21,Math\.round\(\6\*\.74\)\)', 'çizim: kalem / yazı')
+_gte = find1(rf',({ID})=({ID})\?"#0055a5":"#60a5fa",', 'çizim: ölçü rengi')
+_gw = find1(rf'({ID})=\(({ID})\.coupledUnits\?\.length\?\?0\)>0,({ID})=\1\?ls\(', 'çizim: birleşik mi')
+_gU = find1(rf'({ID})=({ID})\[0\]\.geo,({ID})=Math\.max\(0,\.\.\.\2\.map', 'çizim: birim geometrisi')
+sub(rf'(,\(\(\)=>\{{const ({ID})=({ID})\+({ID})\+\(({ID})\?128:65\);return)',
+    lambda m: (f',!{_gpC}&&!{_gw.group(1)}&&{OZ}&&OZKV.hChain?OZKV.hChain(n,{{geo:{_gU.group(1)},pos:{_grp},x:{_gq.group(1)}-{_gq.group(3)}-{_gq.group(4)}-{_gq.group(5)},'
+               f'fx:{_gz.group(1)},y:{_gz.group(5)},col:{_gte.group(1)},sw:{_gt.group(3)},fs:{_gt.group(7)},mk:`url(#arrSub-${{{_gp.group(6)}}})`,'
+               f'flip:{_gp.group(5)}?{m.group(3)}*2+{m.group(4)}:0}}):null') + m.group(1),
+    'yatay kayıt ölçü zinciri (çizimin solunda, tıklanır)')
+print('  ✓ orta kayıt araç çubuğu + bölme ölçüsüne tıkla')
+
 # Alüminyum eşik her teklif modunda (Sade/Tam/Detaylı) poz özelliklerinde yazsın (kullanıcı 07.12: "alüminyum eşik varsa mutlaka yazmalı")
 # Koşul fiyattakiyle aynı geometri bayrağı (A.threshold) → yalnız eşik fiyatlanan pozlarda yazar; fiyat değişmez.
 sub(rf'(({ID})\.thresholdExtH>0&&({ID})\.push\(`Eşik Altı Özel Yükseltme \(-\$\{{\2\.thresholdExtH\}}mm\)`\))',

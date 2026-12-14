@@ -643,6 +643,190 @@
     }, 30)
   }, true)
 
+  // ---------------------------------------------------------------- Orta kayıt araç çubuğu (kullanıcı 14.12, ABT örneği)
+  // "Birimler: … ⧉ Çoğalt" satırında: ｜ Dikey kayıt + · — Yatay kayıt + · ⇔ Eşitle (Ctrl+Q) · ✕ Kaydı kaldır.
+  // Hesap ozk-visual.js mlAdd / mlEqual / mlSeg / mlDel (programın bölme ağacı); değişiklik programın kendi güncelleme
+  // işleviyle (geri al dahil) yazılır. b = { pos, sel (seçili bölme), upd (ağaç güncelle), toast, casement }.
+  var ML = null
+  function mlRun(fn) {
+    var b = ML
+    if (!b || !b.pos) return
+    if (OZ.isRO && OZ.isRO()) return OZ.roBlock && OZ.roBlock()
+    if (!b.casement) return b.toast && b.toast('Sürme sistemlerde orta kayıt şemadan gelir', 'info')
+    var r = fn(b)
+    if (!r) return
+    if (r.err) return b.toast && b.toast(r.err, 'info')
+    b.upd(function () {
+      return r.root
+    })
+    r.msg && b.toast && b.toast(r.msg, 'success')
+  }
+  function mlAddK(dir) {
+    return function (e) {
+      var whole = !!(e && e.shiftKey)
+      mlRun(function (b) {
+        var mt = OZ.mtSel ? OZ.mtSel() : 'fixed'
+        return OZ.mlAdd(b.pos, b.sel && b.sel.id, dir, whole, mt === 'hok' ? 'fixed' : mt)
+      })
+    }
+  }
+  function mlEq() {
+    mlRun(function (b) {
+      return OZ.mlEqual(b.pos)
+    })
+  }
+  function mlDelK() {
+    mlRun(function (b) {
+      return OZ.mlDel(b.pos, b.sel && b.sel.id)
+    })
+  }
+  function mlBar(n, b) {
+    ML = b
+    if (!b || !b.casement || !OZ.mlAdd) return null
+    var cls = 'ozk-mlb flex items-center gap-0.5 rounded border px-1.5 py-0.5 font-semibold '
+    var gold = cls + 'border-amber-400/50 bg-amber-500/15 text-amber-100 hover:bg-amber-500/30'
+    var hasP = !!(b.sel && b.pos && OZ.mlParent && OZ.mlParent(b.pos.root, b.sel.id))
+    var cnt = 0
+    ;(function walk(x) {
+      if (x && x.kind === 'split' && x.children) {
+        cnt += x.children.length - 1
+        x.children.forEach(function (c) { walk(c.field) })
+      }
+    })(b.pos && b.pos.root)
+    return n.jsxs('span', {
+      'data-ozk-mlbar': '1',
+      className: 'ozk-mlbar ml-1 flex flex-wrap items-center gap-1',
+      children: [
+        n.jsx('button', { type: 'button', onClick: mlAddK('v'), 'data-ozk-ml': 'v', className: gold,
+          title: 'Dikey orta kayıt at: seçili bölme eşit ikiye bölünür; bölme zaten dikey kayıtlarla bölünmüşse kayıt sayısı bir artar ve hepsi eşit aralıklı olur. Shift + tık: bütün kasaya.',
+          children: '｜ Dikey kayıt +' }, 'v'),
+        n.jsx('button', { type: 'button', onClick: mlAddK('h'), 'data-ozk-ml': 'h', className: gold,
+          title: 'Yatay orta kayıt at: seçili bölme eşit ikiye bölünür; bölme zaten yatay kayıtlarla bölünmüşse kayıt sayısı bir artar ve hepsi eşit aralıklı olur. Shift + tık: bütün kasaya.',
+          children: '— Yatay kayıt +' }, 'h'),
+        n.jsx('button', { type: 'button', onClick: mlEq, 'data-ozk-ml': 'eq', disabled: !cnt,
+          className: cls + 'border-ink-800 bg-ink-900 text-ink-200 hover:bg-ink-800 hover:text-white disabled:opacity-30',
+          title: 'Bütün orta kayıtları kasa içinde eşit aralıklı yap (Ctrl+Q). Bölme ölçüsünü değiştirmek için çizimin altındaki / solundaki ölçüye tıkla.',
+          children: '⇔ Eşitle · Ctrl+Q' }, 'eq'),
+        n.jsx('button', { type: 'button', onClick: mlDelK, 'data-ozk-ml': 'del', disabled: !hasP,
+          className: cls + 'border-rose-800/60 bg-rose-950/40 text-rose-200 hover:bg-rose-900/50 disabled:opacity-30',
+          title: 'Seçili bölmenin sağındaki / altındaki orta kaydı kaldır (son bölmede solundaki / üstündeki); iki bölme birleşir',
+          children: '✕ Kaydı kaldır' }, 'del'),
+      ],
+    }, 'ozk-mlbar')
+  }
+  document.addEventListener('keydown', function (e) {
+    if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || String(e.key || '').toLowerCase() !== 'q') return
+    var t = e.target
+    if (t && (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable)) return
+    var bar = document.querySelector('[data-ozk-mlbar]')
+    if (!bar || !bar.offsetParent || !ML) return // yalnız çizim ekranında
+    e.preventDefault()
+    e.stopPropagation()
+    mlEq()
+  }, true)
+  // Çizimdeki bölme ölçüsüne (data-ozk-seg = yön:başlangıç:bitiş mm, kasa dış kenarından) tıkla → yerinde kutu
+  function segEdit(el) {
+    var b = ML
+    if (!b || !b.pos) return OZ.toast && OZ.toast('Çizim hazırlanıyor…')
+    if (OZ.isRO && OZ.isRO()) return OZ.roBlock && OZ.roBlock()
+    var d = String(el.getAttribute('data-ozk-seg') || '').match(/^([vh]):([\d.]+):([\d.]+)$/)
+    if (!d) return
+    if (b.pos.id !== el.getAttribute('data-ozk-pid')) return OZ.toast && OZ.toast('Önce bu pozu seç')
+    var dir = d[1], a = +d[2], z = +d[3]
+    var u = 'mm' // programın bölme ölçü zinciri her birimde mm yazar
+    dimClose()
+    var r = el.getBoundingClientRect()
+    var box = (dimBox = document.createElement('div'))
+    box.className = 'ozk-dimedit'
+    box.style.cssText = 'position:fixed;z-index:2147483000;left:' + Math.max(4, r.left + r.width / 2 - 78) + 'px;top:' + Math.max(4, r.top + r.height / 2 - 20) + 'px'
+    box.innerHTML = '<input inputmode="decimal" autocomplete="off" aria-label="Bölme ölçüsü"><span>mm</span>'
+    document.body.appendChild(box)
+    var inp = box.querySelector('input')
+    inp.value = String(Math.round(z - a))
+    var done = false
+    function apply() {
+      if (done) return
+      done = true
+      var mm = parseLen(inp.value, u)
+      dimClose()
+      if (!isFinite(mm) || mm <= 0 || Math.abs(mm - (z - a)) < 0.05) return
+      mlRun(function (bb) {
+        return OZ.mlSeg(bb.pos, dir, a, z, mm)
+      })
+    }
+    inp.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); apply() }
+      else if (e.key === 'Escape') { done = true; dimClose() }
+      e.stopPropagation()
+    })
+    inp.addEventListener('blur', apply)
+    setTimeout(function () {
+      inp.focus()
+      inp.select()
+    }, 0)
+  }
+  document.addEventListener('click', function (ev) {
+    var t = ev.target && ev.target.closest && ev.target.closest('[data-ozk-seg]')
+    if (!t) return
+    ev.stopPropagation()
+    ev.preventDefault()
+    segEdit(t)
+  }, true)
+  if (!document.getElementById('ozk-mlbar-css')) {
+    var st2 = document.createElement('style')
+    st2.id = 'ozk-mlbar-css'
+    st2.textContent = '[data-ozk-seg]{cursor:text}[data-ozk-seg]:hover{filter:brightness(1.35)}rect[data-ozk-seg]{fill:transparent}' +
+      '@media print{[data-ozk-seg]{cursor:auto;filter:none}}'
+    ;(document.head || document.documentElement).appendChild(st2)
+  }
+
+  // alt zincirdeki (dikey kayıtlar) parça yazısına tıklama işareti; yalnız en az bir kayıt varken
+  function segAttr(dir, a, b, pos, n) {
+    if (!pos || !(n > 2)) return {}
+    return { 'data-ozk-seg': dir + ':' + Math.round(a * 10) / 10 + ':' + Math.round(b * 10) / 10, 'data-ozk-pid': pos.id, title: 'Bölme ölçüsünü değiştirmek için tıkla (komşu bölme farkı alır, toplam aynı kalır)' }
+  }
+  // yatay kayıtların ölçü zinciri: çizimin solunda, alt zincirle aynı biçimde (programın çizimi yatay kayıt ölçüsü yazmıyor)
+  function hChain(n, o) {
+    try {
+      var g = o && o.geo
+      if (!g || !(g.H > 0)) return null
+      var ax = [0]
+      ;(g.mullions || [])
+        .filter(function (m) { return m.dir === 'h' })
+        .map(function (m) { return m.axis })
+        .sort(function (a, b) { return a - b })
+        .forEach(function (x) {
+          if (Math.abs(x - ax[ax.length - 1]) > 0.6) ax.push(x)
+        })
+      if (Math.abs(g.H - ax[ax.length - 1]) > 0.6) ax.push(g.H)
+      if (ax.length < 3) return null
+      var X = o.x - 46, sw = o.sw || 2, fs = o.fs || 21
+      var Y = function (v) {
+        var y = o.y + v
+        return o.flip ? o.flip - y : y
+      }
+      var out = []
+      for (var i = 0; i < ax.length - 1; i++) {
+        var a = ax[i], b = ax[i + 1], y1 = Y(a), y2 = Y(b), mid = (y1 + y2) / 2
+        out.push(
+          n.jsxs('g', {
+            children: [
+              n.jsx('line', { x1: X - 12, y1: y1, x2: o.fx - 6, y2: y1, stroke: o.col, strokeWidth: sw * 0.6 }),
+              n.jsx('line', { x1: X - 12, y1: y2, x2: o.fx - 6, y2: y2, stroke: o.col, strokeWidth: sw * 0.6 }),
+              n.jsx('line', { x1: X, y1: y1, x2: X, y2: y2, stroke: o.col, strokeWidth: sw, markerStart: o.mk, markerEnd: o.mk }),
+              n.jsx('text', Object.assign({ x: X - fs * 0.45, y: mid, textAnchor: 'middle', fill: o.col, fontSize: fs, fontWeight: '700', fontFamily: 'JetBrains Mono, monospace', transform: 'rotate(-90 ' + (X - fs * 0.45) + ' ' + mid + ')', children: Math.round(b - a) }, segAttr('h', a, b, o.pos, ax.length))),
+            ],
+          }, 'ozk-hseg-' + i)
+        )
+      }
+      return n.jsx('g', { 'data-ozk-hchain': '1', children: out }, 'ozk-hchain')
+    } catch (e) {
+      return null
+    }
+  }
+  OZ.segAttr = segAttr
+  OZ.hChain = hChain
+  OZ.mlBar = mlBar
   OZ.nextPose = nextPose
   OZ.nextBtn = nextBtn
   OZ.noteAdd = noteAdd

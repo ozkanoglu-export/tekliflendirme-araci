@@ -1901,6 +1901,239 @@
     }
     return walk(root)
   }
+  /* Orta kayıt araç çubuğu (kullanıcı 14.12, ABT örneği: "kasayı atıp orta kayıtları atıp kanatları atıp devam etme …
+     ctrl-q attığın bütün orta kayıtları kasa içerisinde ortalıyor … her bir parçası 500 oldu, bu 500'leri de üzerinde
+     tıklayıp değiştirebileyim"). Programın kendi bölme ağacı ({kind:'split', dir, children:[{size, field}]}) kullanılır;
+     ölçü anlamı programın geometrisiyle aynı (k1 / Yv): bölme ölçüsü = bölmenin başından orta kayıt eksenine (ilk bölmede
+     kasanın dış kenarından), boş (null) ölçüler kalanı eşit paylaşır. Fiyat / geometri programın hesabından çıkar. */
+  var ML_MIN = 150
+  function mlYv(total, arr) {
+    var t = 0, r = 0
+    arr.forEach(function (h) {
+      if (h === null || h === undefined) r++
+      else t += h
+    })
+    var o = total - t
+    if (r === 0) {
+      var c = arr.map(function (h) { return h == null ? 0 : h })
+      c[c.length - 1] += o
+      return c
+    }
+    if (o <= r * 50) {
+      var k = total / Math.max(1, t + r * 200)
+      return arr.map(function (h) { return (h == null ? 200 : h) * k })
+    }
+    var l = o / r
+    return arr.map(function (h) { return h == null ? l : h })
+  }
+  // geometri: kasa ölçüsü (W × H) programın hesabından; düzen programın k1 fonksiyonunun aynısı
+  function mlGeo(pos) {
+    try {
+      var cat = APP && APP.getCatalog ? APP.getCatalog() : PJ.catalog
+      var pr = APP && APP.getProject ? APP.getProject() : PJ.project
+      var st = APP && APP.getSettings ? APP.getSettings() : {}
+      var line = OZKV.calcTotals([Object.assign({}, pos, { qty: 1 })], cat, (pr && pr.commercial) || {}, st, (pr && pr.priceOverrides) || {}).lines[0]
+      return (line && line.geo) || null
+    } catch (e) {
+      return null
+    }
+  }
+  function mlLayout(root, W, H) {
+    var out = { mullions: [], leaves: {}, splits: {} }
+    ;(function walk(node, rc) {
+      if (!node) return
+      if (node.kind !== 'split' || !node.children || !node.children.length) {
+        out.leaves[node.id] = rc
+        return
+      }
+      var v = node.dir === 'v'
+      var sizes = mlYv(v ? rc.w : rc.h, node.children.map(function (c) { return c.size == null ? null : c.size }))
+      out.splits[node.id] = { node: node, sizes: sizes, rect: rc }
+      var re = v ? rc.x : rc.y
+      node.children.forEach(function (c, g) {
+        var z = sizes[g]
+        walk(c.field, v ? { x: re, y: rc.y, w: z, h: rc.h } : { x: rc.x, y: re, w: rc.w, h: z })
+        re += z
+        if (g < node.children.length - 1) out.mullions.push({ id: node.id + '-' + g, sp: node.id, g: g, dir: node.dir, axis: re })
+      })
+    })(root, { x: 0, y: 0, w: W, h: H })
+    return out
+  }
+  // kasa ölçüsü + kendi düzenimiz programın geometrisiyle birebir mi (değilse hiçbir şey yapılmaz)
+  function mlCtx(pos) {
+    if (!pos || !pos.root) return { err: 'Poz bulunamadı' }
+    var geo = mlGeo(pos)
+    if (!geo || !(geo.W > 0) || !(geo.H > 0)) return { err: 'Çizim okunamadı' }
+    if (geo.kind && geo.kind !== 'casement') return { err: 'Bu seride (sürme sistem) orta kayıt bu yoldan atılmaz' }
+    var L = mlLayout(pos.root, geo.W, geo.H)
+    var gm = (geo.mullions || []).filter(function (m) { return !m.ozSash }) // kanat içi kayıtlar (v13.174) bu ağaçta değil
+    var bad = gm.some(function (m) {
+      var mine = L.mullions.filter(function (x) { return x.id === m.id })[0]
+      return !mine || Math.abs(mine.axis - m.axis) > 0.6
+    })
+    if (bad || gm.length !== L.mullions.length) return { err: 'Bölme düzeni okunamadı' }
+    return { geo: geo, W: geo.W, H: geo.H, L: L }
+  }
+  function mlRep(root, id, fn) {
+    if (!root) return root
+    if (root.id === id) return fn(root)
+    if (root.kind !== 'split' || !root.children) return root
+    var ch = false
+    var kids = root.children.map(function (c) {
+      var f = mlRep(c.field, id, fn)
+      if (f !== c.field) ch = true
+      return f !== c.field ? Object.assign({}, c, { field: f }) : c
+    })
+    return ch ? Object.assign({}, root, { children: kids }) : root
+  }
+  function mlParent(root, id) {
+    if (!root || root.kind !== 'split' || !root.children) return null
+    for (var i = 0; i < root.children.length; i++) {
+      if (root.children[i].field && root.children[i].field.id === id) return { split: root, k: i }
+      var r = mlParent(root.children[i].field, id)
+      if (r) return r
+    }
+    return null
+  }
+  function mlLeaf() {
+    return { kind: 'leaf', id: mkId('lf'), fill: 'fixed', opening: 'tiltturn', hinge: 'right', handleMode: 'center', handleHeightMm: 1050 }
+  }
+  // ölçüleri yaz: sonuncu boş (kalanı alır; toplam ölçü değişince son bölme uyar), diğerleri 0,1 mm
+  function mlSizes(node, sizes) {
+    var n = node.children.length
+    return Object.assign({}, node, {
+      children: node.children.map(function (c, i) {
+        return Object.assign({}, c, { size: i === n - 1 ? null : Math.round(sizes[i] * 10) / 10 })
+      }),
+    })
+  }
+  // değişiklik sonrası denetim: hiçbir bölme 150 mm'nin (ya da zaten daha darsa eski ölçüsünün) altına inmez
+  function mlCheck(ctx, root) {
+    var L = mlLayout(root, ctx.W, ctx.H)
+    var bad = null
+    Object.keys(L.leaves).forEach(function (id) {
+      var r = L.leaves[id], o = ctx.L.leaves[id]
+      var mw = Math.min(ML_MIN, o ? o.w : ML_MIN), mh = Math.min(ML_MIN, o ? o.h : ML_MIN)
+      if (r.w < mw - 0.5 || r.h < mh - 0.5) bad = r
+    })
+    return bad ? { err: 'Bölme çok dar kalır (' + Math.round(bad.w) + ' × ' + Math.round(bad.h) + ' mm). En az ' + ML_MIN + ' mm olmalı.' } : { root: root, L: L }
+  }
+  function mlTxt(L, spId) {
+    var s = L.splits[spId]
+    return s ? s.sizes.map(function (x) { return Math.round(x) }).join(' · ') : ''
+  }
+  // Dikey / yatay kayıt ekle: seçili bölmenin bağlı olduğu kayıt grubu aynı yöndeyse gruba bir bölme eklenir ve grup eşit
+  // bölünür; değilse seçili bölme ikiye (eşit) bölünür. whole = bütün kasa (Shift ile).
+  function mlAdd(pos, leafId, dir, whole, mt) {
+    var ctx = mlCtx(pos)
+    if (ctx.err) return ctx
+    var root = pos.root, spId = null, out
+    var mtOn = MT_EXTRA[mt] && mtOk(pos, mt) ? mt : null
+    var wrap = function (node) {
+      var sp = { kind: 'split', id: mkId('sp'), dir: dir, children: [{ size: null, field: node }, { size: null, field: mlLeaf() }] }
+      if (mtOn) sp.mt = mtOn
+      spId = sp.id
+      return sp
+    }
+    var grow = function (node, at) {
+      var kids = node.children.slice()
+      kids.splice(at, 0, { size: null, field: mlLeaf() })
+      spId = node.id
+      return Object.assign({}, node, {
+        children: kids.map(function (c) { return Object.assign({}, c, { size: null }) }),
+      })
+    }
+    if (whole || !leafId) {
+      out = root.kind === 'split' && root.dir === dir ? grow(root, root.children.length) : wrap(root)
+    } else {
+      if (!ctx.L.leaves[leafId]) return { err: 'Önce çizimde bir bölme seçin' }
+      var p = mlParent(root, leafId)
+      out =
+        p && p.split.dir === dir
+          ? mlRep(root, p.split.id, function (n) { return grow(n, p.k + 1) })
+          : mlRep(root, leafId, function (n) { return wrap(n) })
+    }
+    var ck = mlCheck(ctx, out)
+    if (ck.err) return { err: 'Kayıt atılamadı: ' + ck.err }
+    return { root: out, msg: (dir === 'v' ? 'Dikey' : 'Yatay') + ' orta kayıt atıldı · ' + mlTxt(ck.L, spId) + ' mm' }
+  }
+  // Ctrl+Q: bütün orta kayıtlar kendi grubunda eşit aralıklı (ölçüler "Oto")
+  function mlEqual(pos) {
+    var ctx = mlCtx(pos)
+    if (ctx.err) return ctx
+    if (!ctx.L.mullions.length) return { err: 'Bu pozda orta kayıt yok' }
+    var out = (function walk(node) {
+      if (!node || node.kind !== 'split' || !node.children) return node
+      return Object.assign({}, node, {
+        children: node.children.map(function (c) { return Object.assign({}, c, { size: null, field: walk(c.field) }) }),
+      })
+    })(pos.root)
+    var ck = mlCheck(ctx, out)
+    if (ck.err) return { err: 'Eşitlenemedi: ' + ck.err }
+    return { root: out, msg: 'Kayıtlar eşitlendi · ' + mlTxt(ck.L, out.id) + ' mm' }
+  }
+  // Ölçü zincirindeki bir parçayı (a → b, kasa dış kenarından mm) val yap: sağdaki / alttaki kayıt kayar, komşu bölme farkı
+  // alır; son parçaysa soldaki / üstteki kayıt kayar. Toplam ölçü değişmez.
+  function mlSeg(pos, dir, a, b, val) {
+    var ctx = mlCtx(pos)
+    if (ctx.err) return ctx
+    val = Math.round(Number(val) * 10) / 10
+    if (!(val > 0)) return { err: 'Ölçü yazın' }
+    var at = function (x) {
+      return ctx.L.mullions.filter(function (m) { return m.dir === dir && Math.abs(m.axis - x) < 0.6 })
+    }
+    var sash = function (x) {
+      return (ctx.geo.mullions || []).some(function (m) { return m.ozSash && m.dir === dir && Math.abs(m.axis - x) < 0.6 })
+    }
+    var ms = at(b), to = a + val
+    if (!ms.length && sash(b)) return { err: 'Bu ölçü kanat içi orta kayda kadar; kanat içi kayıtlar eşit aralıklıdır (kanat panelinden)' }
+    if (!ms.length) {
+      ms = at(a)
+      to = b - val
+    }
+    if (!ms.length) return { err: sash(a) ? 'Bu ölçü kanat içi orta kayıttan başlıyor; kanat içi kayıtlar eşit aralıklıdır (kanat panelinden)' : 'Bu ölçünün yanında orta kayıt yok (kasa ölçüsü sağdaki kutudan değişir)' }
+    var root = pos.root, lo = -Infinity, hi = Infinity
+    ms.forEach(function (m) {
+      var s = ctx.L.splits[m.sp].sizes.slice(), d = to - m.axis
+      lo = Math.max(lo, m.axis - s[m.g] + ML_MIN)
+      hi = Math.min(hi, m.axis + s[m.g + 1] - ML_MIN)
+      s[m.g] += d
+      s[m.g + 1] -= d
+      root = mlRep(root, m.sp, function (n) { return mlSizes(n, s) })
+    })
+    if (to < lo - 0.01 || to > hi + 0.01) {
+      var vmin = ms[0] && Math.abs(ms[0].axis - b) < 0.6 ? lo - a : b - hi, vmax = ms[0] && Math.abs(ms[0].axis - b) < 0.6 ? hi - a : b - lo
+      return { err: 'Bu bölme ' + Math.ceil(Math.max(ML_MIN, vmin)) + '–' + Math.floor(vmax) + ' mm arasında olabilir (komşu bölme en az ' + ML_MIN + ' mm)' }
+    }
+    var ck = mlCheck(ctx, root)
+    if (ck.err) return ck
+    return { root: root, msg: 'Bölme ' + Math.round(val) + ' mm' }
+  }
+  // Seçili bölmenin sağındaki / altındaki kayıt kalkar (son bölmeyse solundaki / üstündeki); iki bölme birleşir, seçili
+  // bölmenin dolgusu kalır, diğer bölmelerin ölçüsü değişmez.
+  function mlDel(pos, leafId) {
+    var ctx = mlCtx(pos)
+    if (ctx.err) return ctx
+    var p = leafId && mlParent(pos.root, leafId)
+    if (!p) return { err: 'Seçili bölmenin bağlı olduğu bir orta kayıt yok' }
+    var sp = p.split, k = p.k, n = sp.children.length, j = k < n - 1 ? k + 1 : k - 1
+    var s = ctx.L.splits[sp.id].sizes.slice()
+    var nb = sp.children[j] && sp.children[j].field
+    if (nb && nb.kind === 'split')
+      return { err: 'Yanındaki bölme kendi içinde orta kayıtla bölünmüş; önce o bölmedeki kayıtları kaldırın (ya da o bölmeyi seçip kaldırın)' }
+    var side = sp.dir === 'v' ? (j > k ? 'sağındaki' : 'solundaki') : j > k ? 'altındaki' : 'üstündeki'
+    var root = mlRep(pos.root, sp.id, function (node) {
+      if (n === 2) return node.children[k].field
+      var kids = node.children.slice(), ns = s.slice()
+      ns[k] = s[k] + s[j]
+      kids.splice(j, 1)
+      ns.splice(j, 1)
+      return mlSizes(Object.assign({}, node, { children: kids }), ns)
+    })
+    var ck = mlCheck(ctx, root)
+    if (ck.err) return ck
+    return { root: root, msg: 'Seçili bölmenin ' + side + ' orta kayıt kaldırıldı' }
+  }
   // Kapı kanatlarının 3D ayarlı menteşeleri: kasa çizildikten sonra, en üstte (iç ve dış görünüşte)
   function doorHinges(n, W, hw, O) {
     try {
@@ -14953,6 +15186,12 @@
     hingeFeat: hingeFeat,
     sashDoorHw: sashDoorHw,
     splitAt: splitAt,
+    mlAdd: mlAdd,
+    mlEqual: mlEqual,
+    mlSeg: mlSeg,
+    mlDel: mlDel,
+    mlCtx: mlCtx,
+    mlParent: mlParent,
     mlPlan: mlPlan,
     setMt: setMt,
     markNew: markNew,
