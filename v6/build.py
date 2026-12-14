@@ -900,6 +900,10 @@ sub(rf'n\.jsx\("button",\{{onClick:\(\)=>({ID})\(({ID})-1,\{{couplerWidthMm:0\}}
                f'children:{q.group(3)}.detached?"🔗 Bağla":"✂ Bağsız (ayrı poz)"}}),') + q.group(0),
     'bağsız birim: sağ panel düğmesi')
 print('  ✓ bağsız (ayrı) birim')
+# 3D'de de bağsız birim ayrı (kullanıcı 14.12): 3D bileşeni de aynı görsel boşluklu yerleşimi kullanır (müşteri 3D'si bu sahneden alınır);
+# alttaki "Birleşik Poz (W × H mm)" yazısı gerçek ölçü.
+_subL0('E=je.useMemo(()=>ls(i,e),[i,e])', 'E=je.useMemo(()=>{const __l=ls(i,e);return window.OZKV&&OZKV.detLay?OZKV.detLay(__l,i):__l},[i,e])', 'bağsız birim: 3D yerleşim')
+_subL0('Birimli Birleşik Poz (${E.totalW} × ${E.totalH} mm)`', 'Birimli Birleşik Poz (${E.realW??E.totalW} × ${E.realH??E.totalH} mm)`', 'bağsız birim: 3D ölçü yazısı gerçek')
 
 # Alüminyum eşik her teklif modunda (Sade/Tam/Detaylı) poz özelliklerinde yazsın (kullanıcı 07.12: "alüminyum eşik varsa mutlaka yazmalı")
 # Koşul fiyattakiyle aynı geometri bayrağı (A.threshold) → yalnız eşik fiyatlanan pozlarda yazar; fiyat değişmez.
