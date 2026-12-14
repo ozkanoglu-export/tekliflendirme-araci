@@ -645,7 +645,7 @@ sub(rf'(fsFace:{ID}\}};)({ID})\(({ID}),({ID})\.current\),({ID})\.current\.push\(
 _mlb = find1(rf'({ID})\.jsx\("button",\{{type:"button",onClick:\(\)=>({ID})\(\{{panelModel:void 0\}}\),className:`rounded px-2 py-0\.5 text-\[10px\] font-bold \$\{{({ID})\?"bg-ink-900 text-ink-400 hover:text-white":"bg-brand-600 text-white"\}}`,children:"Cam"\}}\),\1\.jsx\("button",\{{type:"button",onClick:\(\)=>\2\(\{{panelModel:({ID})\.panelModel\|\|"T-1355"\}}\),className:`([^`]*)`,children:"PVC Panel \(450€/m²\)"\}}\)', 'dolgu seçimi')
 _n, _we, _P, _T, _cls = _mlb.group(1), _mlb.group(2), _mlb.group(3), _mlb.group(4), _mlb.group(5)
 sub(E(_mlb.group(0)),
-    (f'{_n}.jsx("button",{{type:"button",onClick:()=>{_we}({OZ}?OZKV.camPatch({_T}):{{panelModel:void 0}}),className:`rounded px-2 py-0.5 text-[10px] font-bold ${{{_P}||{OZ}&&OZKV.isLambri({_T})?"bg-ink-900 text-ink-400 hover:text-white":"bg-brand-600 text-white"}}`,children:"Cam"}}),'
+    (f'{_n}.jsx("button",{{type:"button",onClick:()=>{_we}({OZ}?OZKV.camPatch({_T}):{{panelModel:void 0}}),className:`rounded px-2 py-0.5 text-[10px] font-bold ${{{_P}||{OZ}&&(OZKV.isFill?OZKV.isFill({_T}):OZKV.isLambri({_T}))?"bg-ink-900 text-ink-400 hover:text-white":"bg-brand-600 text-white"}}`,children:"Cam"}}),'
      f'{_n}.jsx("button",{{type:"button",onClick:()=>{_we}({{panelModel:{_T}.panelModel||"T-1355"}}),className:`{_cls}`,children:"PVC Panel (450€/m²)"}}),'
      f'{OZ}?OZKV.lambriBtn({_n},{_T},{_we},{_P}):null').replace('\\', '\\\\'), 'dolgu: Lambri seçeneği')
 
@@ -819,6 +819,25 @@ sub(rf'value:({ID})\.series,onChange:({ID})=>({ID})\(\2\.target\.value\),classNa
                f'{OZ}&&OZKV.noteSeries&&OZKV.noteSeries({m.group(1)},{m.group(2)}.target.value)}},'
                'className:"h-9 w-full rounded-lg border border-ink-700 bg-ink-900 px-2 text-xs text-white"'),
     'Profil Serisi seçimi → son profil')
+# "Kaydet · Sonraki poz" (kullanıcı 13.12): çizim üst satırında "+ Alta"nın sağında; soldaki Ekle ile aynı yol (ozk-sema.js nextPose)
+sub(rf'(({ID})\.jsxs\("button",\{{onClick:\(\)=>({ID})\(({ID}),"bottom"\),title:"Seçilen üniteyi alta yatay birleştirme ile ekle \(Tüm sistemler\)",className:"[^"]*",children:\[\2\.jsx\({ID},\{{size:10\}}\)," \+ Alta"\]\}}\))',
+    lambda m: m.group(1) + f',{OZ}&&OZKV.nextBtn?OZKV.nextBtn({m.group(2)}):null', 'Kaydet · Sonraki poz düğmesi')
+# Çizimdeki toplam genişlik / yükseklik yazısı tıklanınca ölçü kutusu (ozk-sema.js dimEdit). Yalnız çizim ekranında
+# (variant canvas), teklif / ünite çizimi (paper) aynen; data-ozk-dim = (birleşik ise c) + w/h + gösterilen toplam mm.
+_gr = find1(rf'=\(\{{pos:({ID}),geo:{ID},catalog:{ID},unit:{ID},variant:{ID}="canvas"', 'çizim bileşeni (pos)')
+_grp = _gr.group(1)
+def _dim(k, tot):
+    return (f'...(!__C?{{"data-ozk-dim":({_grp}.coupledUnits?.length?"c":"")+"{k}:"+Math.round({tot}),"data-ozk-pid":{_grp}.id,'
+            f'title:"Ölçüyü değiştirmek için tıkla"}}:{{}}),')
+def _dw(m):
+    return m.group(0).replace('{x:', '{' + _dim('w', m.group(3)).replace('__C', m.group(6)) + 'x:')
+sub(rf'({ID})\.jsx\("rect",\{{x:({ID})\+({ID})/2-({ID})\*3\.3,y:({ID})-\4\*\.75,width:\4\*6\.6,height:\4\*1\.4,rx:6,fill:({ID})\?"#ffffff":"#0a0d12",stroke:({ID}),strokeWidth:({ID})\*\.7\}}\),\1\.jsx\("text",\{{x:\2\+\3/2,',
+    lambda m: _dw(m), 'toplam genişlik yazısı (rect + text)')
+def _dh(m):
+    return m.group(0).replace('{x:', '{' + _dim('h', m.group(6)).replace('__C', m.group(5)) + 'x:')
+sub(rf'({ID})\.jsx\("rect",\{{x:({ID})-({ID})\*3\.3,y:({ID})-\3\*\.75,width:\3\*6\.6,height:\3\*1\.4,rx:6,fill:({ID})\?"#ffffff":"#0a0d12",stroke:{ID},strokeWidth:{ID}\*\.7\}}\),\1\.jsx\("text",\{{x:\2,y:\4\+\3\*\.32,textAnchor:"middle",fill:{ID},fontSize:\3,fontWeight:"800",fontFamily:"JetBrains Mono, monospace",children:{ID}\(({ID}),{ID}\)\}}\)',
+    lambda m: _dh(m), 'toplam yükseklik yazısı (rect + text)')
+print('  ✓ çizim: Kaydet · Sonraki poz + toplam ölçü yazısına tıkla → ölçü kutusu')
 # Alüminyum eşik her teklif modunda (Sade/Tam/Detaylı) poz özelliklerinde yazsın (kullanıcı 07.12: "alüminyum eşik varsa mutlaka yazmalı")
 # Koşul fiyattakiyle aynı geometri bayrağı (A.threshold) → yalnız eşik fiyatlanan pozlarda yazar; fiyat değişmez.
 sub(rf'(({ID})\.thresholdExtH>0&&({ID})\.push\(`Eşik Altı Özel Yükseltme \(-\$\{{\2\.thresholdExtH\}}mm\)`\))',
@@ -854,6 +873,35 @@ sub(rf'(guideColor:({ID})\.guideColor\|\|{ID})(\}},frameExt:\{{enabled:!!{ID}\.f
 sub(rf'(({ID})=\{{)(W_total:({ID}),H_total:{ID},W:{ID},H:{ID},shutterH:)',
     lambda m: m.group(1) + '...(i.shutter?.enabled&&i.shutter.split?{shutterSplit:!0}:{}),' + m.group(3),
     'panjur: geometri bayrağı (shutterSplit)')
+
+# ---- Kasa yükseltme: Ölçüden düş / Ölçüye ekle (kullanıcı 14.12: "panjurdaki gibi ölçüden düş ve ölçüye ekle") ----
+# frameExt.mode === 'add' → yazılan ölçü doğramanın kendisi, yükseltme dışına eklenir (toplam büyür). mode yoksa eskisi gibi düşer — kayıt/fiyat birebir aynı.
+sub(rf'(frameExt:\{{enabled:!!({ID})\.frameExt\?\.enabled,size:Number\(\2\.frameExt\?\.size\)\|\|35,top:!!\2\.frameExt\?\.top,bottom:[^,{{}}]*,left:!!\2\.frameExt\?\.left,right:!!\2\.frameExt\?\.right)\}}',
+    lambda m: m.group(1) + f',...({m.group(2)}.frameExt?.mode==="add"?{{mode:"add"}}:{{}})}}', 'kasa yükseltme: mode alanı korunur')
+_fx = find1(rf'const ({ID})=({ID})\.frameExt,({ID})=\1\?\.enabled\?Math\.max\(10,Math\.round\(\1\.size\|\|35\)\):0,({ID})=\1\?\.enabled&&\1\.top\?\3:0,({ID})=\1\?\.enabled&&\1\.bottom\?\3:0,({ID})=\1\?\.enabled&&\1\.left\?\3:0,({ID})=\1\?\.enabled&&\1\.right\?\3:0,', 'kasa yükseltme: geometri')
+_k, _i, _g, _R, _C, _w, _E = _fx.groups()
+_fxa = _fx.end()
+# yükseklik değişkenleri (l = toplam, p = panjur hariç) bu bloktan önce tanımlı
+_mH = [m for m in re.finditer(rf'let ({ID})=Math\.max\(200,Math\.round\({E(_i)}\.height\|\|1400\)\)', js[:_fxa])][-1]
+_mP = [m for m in re.finditer(rf'let ({ID})=!1,({ID})=0,({ID})=({ID});', js[:_fxa])][-1]
+_Lv, _Pv = _mH.group(1), _mP.group(3)
+_mW = [m for m in re.finditer(rf'({ID})=Math\.max\(200,Math\.round\({E(_i)}\.width\|\|1e3\)\)', js[:_fxa])][-1]
+_Ov = _mW.group(1)
+js = js[:_fxa] + f'__ozFx={_k}?.enabled&&{_k}.mode==="add"&&({_Lv}+={_R}+{_C},{_Pv}+={_R}+{_C},!0),' + js[_fxa:]
+print('  ✓ kasa yükseltme: ölçüye ekle → toplam büyür')
+sub(rf'({ID})=Math\.max\(200,{E(_Ov)}-{E(_w)}-{E(_E)}\),', lambda m: f'{m.group(1)}=Math.max(200,__ozFx?{_Ov}:{_Ov}-{_w}-{_E}),', 'kasa yükseltme: genişlik (ekle modunda düşülmez)')
+sub(rf'\({E(_Ov)}-{E(_w)}-{E(_E)}<250\|\|', f'((__ozFx?{_Ov}:{_Ov}-{_w}-{_E})<250||', 'kasa yükseltme: uyarı')
+sub(rf'W_total:{E(_Ov)},H_total:{E(_Lv)},', f'W_total:__ozFx?{_Ov}+{_w}+{_E}:{_Ov},H_total:{_Lv},', 'kasa yükseltme: toplam genişlik')
+# panel: Ölçüden düş / Ölçüye ekle düğmeleri + başlık yazısı
+_fxu = find1(rf'({ID})\.jsx\("span",\{{className:"font-mono text-\[10px\] text-amber-300",children:"Totalden Düşer"\}}\)\]\}}\),({ID})\.frameExt\.enabled&&\1\.jsxs\("div",\{{className:"space-y-2 border-t border-amber-500/20 pt-2",children:\[', 'kasa yükseltme paneli')
+_nj, _ke = _fxu.group(1), _fxu.group(2)
+_It = find1(rf'onChange:({ID})=>({ID})\(\{{frameExt:\{{\.\.\.{E(_ke)}\.frameExt,enabled:\1\.target\.checked\}}\}}\)', 'kasa yükseltme güncelleyici').group(2)
+_btn = lambda md, act, lbl: (f'{_nj}.jsx("button",{{onClick:()=>{_It}({{frameExt:{{...{_ke}.frameExt,mode:{md}}}}}),className:`rounded-lg border py-1 ${{{act}?"border-amber-400 bg-amber-500/20 text-amber-100":"border-ink-800 bg-ink-950 text-ink-400"}}`,children:{lbl}}})')
+js = js.replace(_fxu.group(0),
+    f'{_nj}.jsx("span",{{className:"font-mono text-[10px] text-amber-300",children:{_ke}.frameExt.mode==="add"?"Ölçüye Eklenir":"Totalden Düşer"}})]}}),{_ke}.frameExt.enabled&&{_nj}.jsxs("div",{{className:"space-y-2 border-t border-amber-500/20 pt-2",children:['
+    f'{_nj}.jsxs("div",{{className:"grid grid-cols-2 gap-1 text-[11px]",children:[{_btn("void 0", _ke + '.frameExt.mode!=="add"', "`Ölçüden Düş (-${" + _ke + ".frameExt.size})`")},{_btn('"add"', _ke + '.frameExt.mode==="add"', "`Ölçüye Ekle (+${" + _ke + ".frameExt.size})`")}]}}),', 1)
+print('  ✓ kasa yükseltme: Ölçüden Düş / Ölçüye Ekle düğmeleri')
+sub(rf'children:\["Yükseltme: -",({ID})\.frameExt\.size,"mm"\]', lambda m: f'children:["Yükseltme: ",{m.group(1)}.frameExt.mode==="add"?"+":"-",{m.group(1)}.frameExt.size,"mm"]', 'kasa yükseltme: özet işareti')
 sub(rf'(if\(({ID})\.shutter\?\.enabled\)\{{const ({ID})=({ID})\[\2\.shutter\.type\]\?\?\4\.monoblock,{ID}=({ID})\[\3\.extraKey\].{{0,700}}?label:`\$\{{\3\.label\}}\$\{{{ID}\}})( \(\$\{{({ID})\.shutterH\}}×)',
     lambda m: m.group(1) + '${window.OZKV&&OZKV.shLabel?OZKV.shLabel(' + m.group(2) + ',' + m.group(7) + '):""}' + m.group(6),
     'panjur fiyat satırı: parçalı etiketi (miktar aynı)')

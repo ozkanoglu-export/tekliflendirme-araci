@@ -487,6 +487,112 @@
     }, 'ozk-addswitch')
   }
 
+  // ---------------------------------------------------------------- "Kaydet · Sonraki poz" + ölçü yazısına tıkla (kullanıcı 13.12)
+  // Çizimin üst satırında ("Birimler: … + Alta" yanında) düğme: proje kaydedilir, soldaki Ekle ile aynı yoldan
+  // (son seçilen profil; yoksa profil seçici) yeni poz açılır. Çizimdeki toplam genişlik / yükseklik yazısına
+  // tıklanınca yerinde ölçü kutusu açılır; değer sağ paneldeki Genişlik / Yükseklik kutusuyla aynı işlevle yazılır.
+  function nextPose() {
+    var A = OZ.ae
+    if (!A) return OZ.toast && OZ.toast('Çizim hazırlanıyor…')
+    if (OZ.isRO && OZ.isRO()) return OZ.roBlock && OZ.roBlock()
+    try {
+      OZ.saveNow && OZ.saveNow()
+    } catch (e) {}
+    if (!quickAdd(A.create)) A.pick('single')
+  }
+  function nextBtn(n) {
+    var o = lastAdd()
+    return n.jsx('button', {
+      type: 'button', onClick: nextPose, 'data-ozk-next': '1',
+      title: 'Kaydet ve sonraki poza geç — ' + (o ? 'yeni poz: ' + (o.brand ? o.brand + ' ' : '') + o.name + ' (son seçilen profil)' : 'profil seçilir'),
+      className: 'ozk-next ml-1 flex items-center gap-1 rounded-md border border-amber-400/60 bg-amber-500/25 px-2 py-0.5 font-bold text-amber-100 hover:bg-amber-500/40',
+      children: '✓ Kaydet · Sonraki poz ›',
+    }, 'ozk-next')
+  }
+  function parseLen(s, u) {
+    s = String(s || '').replace(/["”″]|in(ch)?$/gi, ' ').replace(',', '.').trim()
+    if (!s) return NaN
+    var v = NaN, m
+    if (u === 'in') {
+      if ((m = s.match(/^(\d+(?:\.\d+)?)?[\s-]*(?:(\d+)\s*\/\s*(\d+))?$/)) && (m[1] || m[2])) v = (+m[1] || 0) + (m[2] ? +m[2] / +m[3] : 0)
+      return v * 25.4
+    }
+    v = +s.replace(/\s*(mm|cm)$/i, '')
+    return u === 'cm' ? v * 10 : v
+  }
+  var dimBox = null
+  function dimClose() {
+    if (dimBox) dimBox.remove()
+    dimBox = null
+  }
+  function dimEdit(el) {
+    var A = OZ.ae
+    if (!A) return OZ.toast && OZ.toast('Çizim hazırlanıyor…')
+    if (OZ.isRO && OZ.isRO()) return OZ.roBlock && OZ.roBlock()
+    var d = String(el.getAttribute('data-ozk-dim') || '').match(/^(c?)([wh]):([\d.]+)$/)
+    if (!d) return
+    if (d[1]) return OZ.toast && OZ.toast('Birleşik birimde ölçüyü sağ paneldeki birim kutularından gir')
+    var pos = A.list && A.list[A.idx]
+    if (!pos || pos.id !== el.getAttribute('data-ozk-pid')) return OZ.toast && OZ.toast('Önce bu pozu seç')
+    var key = d[2] === 'w' ? 'width' : 'height', shown = +d[3]
+    var g = el.parentNode, tx = g && g.querySelector && g.querySelector('text[data-ozk-dim]')
+    var lbl = String((tx || el).textContent || '').trim()
+    var u = /cm$/.test(lbl) ? 'cm' : /mm$/.test(lbl) ? 'mm' : 'in'
+    dimClose()
+    var r = el.getBoundingClientRect()
+    var box = (dimBox = document.createElement('div'))
+    box.className = 'ozk-dimedit'
+    box.style.cssText = 'position:fixed;z-index:2147483000;left:' + Math.max(4, r.left + r.width / 2 - 78) + 'px;top:' + Math.max(4, r.top + r.height / 2 - 20) + 'px'
+    box.innerHTML = '<input inputmode="decimal" autocomplete="off" aria-label="' + (key === 'width' ? 'Genişlik' : 'Yükseklik') + '"><span>' + (u === 'in' ? '″' : u) + '</span>'
+    document.body.appendChild(box)
+    var inp = box.querySelector('input')
+    inp.value = u === 'in' ? lbl.replace(/["”″]/g, '').trim() : lbl.replace(/\s*(mm|cm)$/, '')
+    var done = false
+    function apply() {
+      if (done) return
+      done = true
+      var mm = parseLen(inp.value, u)
+      dimClose()
+      if (!isFinite(mm) || mm <= 0) return
+      // gösterilen toplam = saklanan ölçü + (panjur kutusu / kasa yükseltmesi "ölçüye ekle" ise onlar): fark korunur
+      var nv = Math.round(((+pos[key] || 0) + (mm - shown)) * 10) / 10
+      if (Math.abs(mm - shown) < 0.05) return
+      if (nv < 200) return OZ.toast && OZ.toast('Ölçü çok küçük (en az 200 mm)')
+      var p = {}
+      p[key] = nv
+      A.patch(p)
+    }
+    inp.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); apply() }
+      else if (e.key === 'Escape') { done = true; dimClose() }
+      e.stopPropagation()
+    })
+    inp.addEventListener('blur', apply)
+    setTimeout(function () {
+      inp.focus()
+      inp.select()
+    }, 0)
+  }
+  document.addEventListener('click', function (ev) {
+    var t = ev.target && ev.target.closest && ev.target.closest('[data-ozk-dim]')
+    if (!t) return
+    ev.stopPropagation()
+    ev.preventDefault()
+    dimEdit(t)
+  }, true)
+  if (!document.getElementById('ozk-dimedit-css')) {
+    var st = document.createElement('style')
+    st.id = 'ozk-dimedit-css'
+    st.textContent = '[data-ozk-dim]{cursor:text}[data-ozk-dim]:hover{filter:brightness(1.25)}' +
+      '.ozk-dimedit{display:flex;align-items:center;gap:4px;padding:4px 8px;border-radius:10px;background:#0f1520;border:2px solid #f0c462;box-shadow:0 6px 24px rgba(0,0,0,.45)}' +
+      '.ozk-dimedit input{width:110px;height:30px;border:0;outline:0;background:transparent;color:#fff;font:700 16px "JetBrains Mono",monospace;text-align:right}' +
+      '.ozk-dimedit span{color:#f0c462;font:700 13px "JetBrains Mono",monospace}' +
+      '@media print{.ozk-dimedit{display:none}[data-ozk-dim]{cursor:auto;filter:none}}'
+    ;(document.head || document.documentElement).appendChild(st)
+  }
+
+  OZ.nextPose = nextPose
+  OZ.nextBtn = nextBtn
   OZ.noteAdd = noteAdd
   OZ.noteSeries = noteSeries
   OZ.quickAdd = quickAdd

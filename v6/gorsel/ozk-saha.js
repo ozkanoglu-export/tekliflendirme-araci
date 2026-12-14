@@ -243,6 +243,7 @@
   var bindRaf = 0
   OZ.aeBind = function (o) {
     AE = o
+    OZ.ae = o
     if (!S.on || bindRaf) return
     bindRaf = requestAnimationFrame(function () {
       bindRaf = 0

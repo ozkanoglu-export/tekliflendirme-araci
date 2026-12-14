@@ -87,12 +87,37 @@
   function isLambri(leaf) {
     return !!(leaf && leaf.glass === LAMBRI && !leaf.panelModel)
   }
+  // Düz sandviç panel (kullanıcı 14.12: "cam yerine … bir de düz sandviç panel, metre karesi 150 €") — katalogda zaten olan
+  // "24 mm Düz Sandviç Panel" (PNL58114S, 150 €/m²) bölme dolgusu olarak tek düğmeyle seçilir; fiyat katalogdan.
+  var SANDW = 'PNL58114S'
+  function isSandw(leaf) {
+    return !!(leaf && leaf.glass === SANDW && !leaf.panelModel)
+  }
+  function isFill(leaf) {
+    return isLambri(leaf) || isSandw(leaf)
+  }
   function camPatch(leaf) {
-    return isLambri(leaf) ? { panelModel: void 0, glass: void 0 } : { panelModel: void 0 }
+    return isFill(leaf) ? { panelModel: void 0, glass: void 0 } : { panelModel: void 0 }
+  }
+  function sandwBtn(n, leaf, upd, panelOn) {
+    var on = !panelOn && isSandw(leaf)
+    return n.jsx(
+      'button',
+      {
+        type: 'button',
+        onClick: function () {
+          upd({ panelModel: void 0, glass: SANDW })
+        },
+        title: '24 mm düz sandviç panel (150 €/m² · fiyatı Katalog & Fiyat → Cam & Panel)',
+        className: 'rounded px-2 py-0.5 text-[10px] font-bold ' + (on ? 'bg-amber-500 text-ink-950' : 'bg-ink-900 text-ink-300 hover:text-white'),
+        children: 'Düz Sandviç (150€/m²)',
+      },
+      'ozk-sandw',
+    )
   }
   function lambriBtn(n, leaf, upd, panelOn) {
     var on = !panelOn && isLambri(leaf)
-    return n.jsx(
+    return [sandwBtn(n, leaf, upd, panelOn), n.jsx(
       'button',
       {
         type: 'button',
@@ -104,7 +129,7 @@
         children: 'Lambri',
       },
       'ozk-lambri',
-    )
+    )]
   }
   function extraColors() {
     var o = {}
@@ -6222,7 +6247,7 @@
           sel('hw', 'Aksesuar / kol rengi', [['auto', 'Otomatik (renge göre)'], ['Beyaz', 'Beyaz'], ['Gümüş Gri', 'Gümüş Gri'], ['Koyu Kahve', 'Koyu Kahve']]) +
           '</div>' +
           '<div class="ozk-bk-x" data-mu-x hidden><span>Karolaj:</span> dikey <input type="number" min="0" max="6" value="1" data-mu-c> yatay <input type="number" min="0" max="6" value="2" data-mu-r> kalınlık <select data-mu-w><option value="18">18 mm</option><option value="26" selected>26 mm</option><option value="45">45 mm</option></select></div>' +
-          '<div class="ozk-bk-x" data-fx-x hidden><span>Kasa yükseltme:</span> <input type="number" min="10" max="200" value="35" data-fx-s> mm · <label><input type="checkbox" data-fx-b checked> Alt</label><label><input type="checkbox" data-fx-t> Üst</label><label><input type="checkbox" data-fx-l> Sol</label><label><input type="checkbox" data-fx-r> Sağ</label></div>' +
+          '<div class="ozk-bk-x" data-fx-x hidden><span>Kasa yükseltme:</span> <input type="number" min="10" max="200" value="35" data-fx-s> mm · <label><input type="checkbox" data-fx-b checked> Alt</label><label><input type="checkbox" data-fx-t> Üst</label><label><input type="checkbox" data-fx-l> Sol</label><label><input type="checkbox" data-fx-r> Sağ</label> · <select data-fx-m><option value="">Ölçüden düş</option><option value="add">Ölçüye ekle</option></select></div>' +
           ppHtml(pr) +
           '<label class="ozk-ai-chk"><input type="checkbox" data-units checked> Birleşik pozların diğer birimlerine de uygula</label>' +
           '<p class="ozk-ai-p">Fiyat program tarafından yeniden hesaplanır. İşlem geri alınabilir (Ctrl+Z).</p>' +
@@ -6260,7 +6285,7 @@
           return isFinite(x) ? Math.max(lo, Math.min(hi, x)) : d
         }
         var MU = { cols: num('[data-mu-c]', 1, 0, 6), rows: num('[data-mu-r]', 2, 0, 6), widthMm: num('[data-mu-w]', 26, 18, 45) }
-        var FX = { size: num('[data-fx-s]', 35, 10, 200), bottom: m.querySelector('[data-fx-b]').checked, top: m.querySelector('[data-fx-t]').checked, left: m.querySelector('[data-fx-l]').checked, right: m.querySelector('[data-fx-r]').checked }
+        var FX = { size: num('[data-fx-s]', 35, 10, 200), bottom: m.querySelector('[data-fx-b]').checked, top: m.querySelector('[data-fx-t]').checked, left: m.querySelector('[data-fx-l]').checked, right: m.querySelector('[data-fx-r]').checked, mode: m.querySelector('[data-fx-m]').value === 'add' ? 'add' : void 0 }
         // own = birleşik birim: yalnız kendi değeri olan alanlar değişir (yoksa ana pozdan alır)
         function patch(x, own) {
           var y = Object.assign({}, x)
@@ -8258,6 +8283,7 @@
     ['Camlar', 'Glazing', 'Verglasung', 'Vitrages', 'Beglazing', 'Vetri', 'Стёкла', 'الزجاج'],
     ['Cam', 'Glass', 'Glas', 'Verre', 'Glas', 'Vetro', 'Стекло', 'زجاج'],
     ['Dolgu', 'Infill', 'Füllung', 'Remplissage', 'Vulling', 'Tamponamento', 'Заполнение', 'حشوة'],
+    ['Düz Sandviç Panel', 'Flat Sandwich Panel', 'Glattes Sandwichpaneel', 'Panneau sandwich lisse', 'Vlak sandwichpaneel', 'Pannello sandwich liscio', 'Гладкая сэндвич-панель', 'لوح ساندويتش مستوٍ'],
     ['Sandviç Panel', 'Sandwich Panel', 'Sandwichpaneel', 'Panneau sandwich', 'Sandwichpaneel', 'Pannello sandwich', 'Сэндвич-панель', 'لوح ساندويتش'],
     ['PVC Lambri', 'PVC Cladding', 'PVC-Paneel', 'Lambris PVC', 'PVC-lambrisering', 'Perlinato PVC', 'ПВХ-вагонка', 'تكسية PVC'],
     ['Lambri', 'Cladding', 'Paneel', 'Lambris', 'Lambrisering', 'Perlinato', 'Вагонка', 'تكسية'],
@@ -8538,6 +8564,7 @@
     'Camlar': ['Acristalamiento', 'Envidraçado'],
     'Cam': ['Vidrio', 'Vidro'],
     'Dolgu': ['Relleno', 'Enchimento'],
+    'Düz Sandviç Panel': ['Panel sándwich liso', 'Painel sanduíche liso'],
     'Sandviç Panel': ['Panel sándwich', 'Painel sanduíche'],
     'PVC Lambri': ['Revestimiento de PVC', 'Lambrim em PVC'],
     'Lambri': ['Revestimiento', 'Lambrim'],
@@ -14887,6 +14914,8 @@
     rwFix: rwFix,
     g6Open: g6Open,
     isLambri: isLambri,
+    isFill: isFill,
+    isSandw: isSandw,
     camPatch: camPatch,
     lambriBtn: lambriBtn,
     pdfName: pdfName,
