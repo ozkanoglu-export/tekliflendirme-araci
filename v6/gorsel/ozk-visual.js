@@ -12354,14 +12354,106 @@
       v: 3,
       add: { BAREL_EK: { key: 'BAREL_EK', code: 'BAREL', name: 'Ek Barel (Anahtarlı Silindir)', price: 35, category: 'barel' } },
     },
+    {
+      // v13.184 fiyat listesi (kullanıcı 15.12, YURT DIŞI SATIŞ PDF'leri: ADOPEN, REHAU ARTEVO, EURO 70 KASA 64, S 717): ED70 = Euro 70 kasa 64,
+      // 3 fiyat: beyaz / renkli (1. grup) / 2. grup; açılı + kemerli liste fiyatı (eskiden beyaz × 1,45 / 2,25, renkli × 1,2).
+      // Pervazlı kasa (listede yok) 2. grup = renkli × kasa oranı. Eski projelere `old` (+ 2. grup anahtarı eski renkli) çakılır.
+      v: 4, from: '2026-12-16',
+      ser: {"REHAU_ED70": {"set": {"frame": [16.09, 18.91, 24.94], "winSash": [17.84, 21.13, 28.15], "doorSash": [22.77, 25.88, 34.71], "doorSashOut": [24.58, 25.68, 34.41], "mullion": [17.24, 20.23, 26.84], "hok": [24.17, 27.53, 36.62], "renovationFrame40": [23.7, 28.44, 37.51], "renovationFrame60": [23.7, 28.44, 37.51]}, "shape": {"angledFrame": 23.6, "angledFrameC": 26.92, "angledFrameC2": 34.31, "angledSash": 23.6, "angledSashC": 26.92, "angledSashC2": 34.31, "angledMullion": 23.6, "angledMullionC": 26.92, "angledMullionC2": 34.31, "angledHok": 23.6, "angledHokC": 26.92, "angledHokC2": 34.31, "angledDoorSash": 30.85, "angledDoorSashC": 33.16, "angledDoorSashC2": 42.92, "archedAll": 34.56, "archedAllC": 40.71, "archedAllC2": 53.58}, "old": {"profile|1550880|white": 15.8, "profile|1550880|colored": 18.96, "profile|1550880|colored2": 18.96, "profile|1550880|white|angled": 22.91, "profile|1550880|colored|angled": 27.49, "profile|1550880|colored2|angled": 27.49, "profile|1550880|white|arched": 35.55, "profile|1550880|colored|arched": 42.66, "profile|1550880|colored2|arched": 42.66, "profile|1550650|white": 16.5, "profile|1550650|colored": 19.8, "profile|1550650|colored2": 19.8, "profile|1550650|white|angled": 23.93, "profile|1550650|colored|angled": 28.72, "profile|1550650|colored2|angled": 28.72, "profile|1550650|white|arched": 37.13, "profile|1550650|colored|arched": 44.56, "profile|1550650|colored2|arched": 44.56, "profile|1550870|white": 22.8, "profile|1550870|colored": 27.36, "profile|1550870|colored2": 27.36, "profile|1550870|white|angled": 33.06, "profile|1550870|colored|angled": 39.67, "profile|1550870|colored2|angled": 39.67, "profile|1550870|white|arched": 51.3, "profile|1550870|colored|arched": 61.56, "profile|1550870|colored2|arched": 61.56, "profile|1550615|white": 25.5, "profile|1550615|colored": 30.6, "profile|1550615|colored2": 30.6, "profile|1550615|white|angled": 36.98, "profile|1550615|colored|angled": 44.38, "profile|1550615|colored2|angled": 44.38, "profile|1550615|white|arched": 57.38, "profile|1550615|colored|arched": 68.86, "profile|1550615|colored2|arched": 68.86, "profile|1550610|white": 19.4, "profile|1550610|colored": 23.28, "profile|1550610|colored2": 23.28, "profile|1550610|white|angled": 28.13, "profile|1550610|colored|angled": 33.76, "profile|1550610|colored2|angled": 33.76, "profile|1550610|white|arched": 43.65, "profile|1550610|colored|arched": 52.38, "profile|1550610|colored2|arched": 52.38, "profile|1550085|white": 21.5, "profile|1550085|colored": 25.8, "profile|1550085|colored2": 25.8, "profile|1550085|white|angled": 31.18, "profile|1550085|colored|angled": 37.42, "profile|1550085|colored2|angled": 37.42, "profile|1550085|white|arched": 48.38, "profile|1550085|colored|arched": 58.06, "profile|1550085|colored2|arched": 58.06, "profile|1550999|colored2": 28.44, "profile|1550999|white|angled": 34.37, "profile|1550999|colored|angled": 41.24, "profile|1550999|colored2|angled": 41.24, "profile|1550999|white|arched": 53.33, "profile|1550999|colored|arched": 64.0, "profile|1550999|colored2|arched": 64.0, "profile|1550995|colored2": 28.44, "profile|1550995|white|angled": 34.37, "profile|1550995|colored|angled": 41.24, "profile|1550995|colored2|angled": 41.24, "profile|1550995|white|arched": 53.33, "profile|1550995|colored|arched": 64.0, "profile|1550995|colored2|arched": 64.0}}, "REHAU_ARTEVO": {"set": {"frame": [28.97, 34.76, 42.94], "flushSash": [35.54, 42.02, 52.37], "winSash": [35.54, 42.02, 52.37], "doorSash": [47.2, 53.02, 66.34], "doorSashOut": [47.2, 53.02, 66.34], "mullion": [36.78, 44.2, 55.19], "hok": [33.51, 37.46, 45.89], "renovationFrame40": [43.46, 52.15, 64.42], "renovationFrame60": [43.46, 52.15, 64.42]}, "shape": {"angledFrame": 42.81, "angledFrameC": 49.95, "angledFrameC2": 60.64, "angledSash": 42.81, "angledSashC": 49.95, "angledSashC2": 60.64, "angledMullion": 42.81, "angledMullionC": 49.95, "angledMullionC2": 60.64, "angledDoorSash": 57.42, "angledDoorSashC": 63.74, "angledDoorSashC2": 78.22, "archedAll": 67.89, "archedAllC": 81.09, "archedAllC2": 100.88, "angledHok": 42.41, "angledHokC": 49.48, "angledHokC2": 60.07, "angledRenovationFrame": 64.21, "angledRenovationFrameC": 74.92, "angledRenovationFrameC2": 90.95}, "old": {"profile|1555625|colored2": 34.76, "profile|1555625|colored|angled": 51.37, "profile|1555625|colored2|angled": 51.37, "profile|1555625|colored|arched": 81.47, "profile|1555625|colored2|arched": 81.47, "profile|1555235|colored": 42.65, "profile|1555235|colored2": 42.65, "profile|1555235|colored|angled": 51.37, "profile|1555235|colored2|angled": 51.37, "profile|1555235|colored|arched": 81.47, "profile|1555235|colored2|arched": 81.47, "profile|1555215|colored": 42.65, "profile|1555215|colored2": 42.65, "profile|1555215|colored|angled": 51.37, "profile|1555215|colored2|angled": 51.37, "profile|1555215|colored|arched": 81.47, "profile|1555215|colored2|arched": 81.47, "profile|1555245|colored": 56.64, "profile|1555245|colored2": 56.64, "profile|1555245|colored|angled": 68.9, "profile|1555245|colored2|angled": 68.9, "profile|1555245|colored|arched": 81.47, "profile|1555245|colored2|arched": 81.47, "profile|1555265|colored": 56.64, "profile|1555265|colored2": 56.64, "profile|1555265|colored|angled": 68.9, "profile|1555265|colored2|angled": 68.9, "profile|1555265|colored|arched": 81.47, "profile|1555265|colored2|arched": 81.47, "profile|1555565|colored": 44.14, "profile|1555565|colored2": 44.14, "profile|1555565|colored|angled": 51.37, "profile|1555565|colored2|angled": 51.37, "profile|1555565|colored|arched": 81.47, "profile|1555565|colored2|arched": 81.47, "profile|1555435|colored": 40.21, "profile|1555435|colored2": 40.21, "profile|1555435|colored|angled": 50.89, "profile|1555435|colored2|angled": 50.89, "profile|1555435|colored|arched": 81.47, "profile|1555435|colored2|arched": 81.47, "profile|1555695|colored2": 52.15, "profile|1555695|colored|angled": 77.05, "profile|1555695|colored2|angled": 77.05, "profile|1555695|colored|arched": 81.47, "profile|1555695|colored2|arched": 81.47, "profile|1555665|colored2": 52.15, "profile|1555665|colored|angled": 77.05, "profile|1555665|colored2|angled": 77.05, "profile|1555665|colored|arched": 81.47, "profile|1555665|colored2|arched": 81.47}}, "ATLANTIK_750": {"set": {"renovationFrame40": [13.93, 17.6], "renovationFrame60": [13.93, 17.6], "winSash": [12.67, 15.27], "doorSash": [15.02, 18.34], "doorSashOut": [15.02, 18.34], "mullion": [12.29, 14.95], "hok": [11.9, 14.18], "frame": [11.31, 13.57]}, "shape": {"angledFrame": 18.16, "angledFrameC": 20.91, "angledSash": 18.16, "angledSashC": 20.91, "angledMullion": 18.16, "angledMullionC": 20.91, "angledHok": 18.16, "angledHokC": 20.91, "angledDoorSash": 21.37, "angledDoorSashC": 25.01, "archedAll": 24.49, "archedAllC": 29.57}, "old": {"profile|P.A.750.1200.600.0.BC.01|white": 16.4, "profile|P.A.750.1200.600.0.BC.01|colored": 19.68, "profile|P.A.750.1200.600.0.BC.01|white|angled": 23.78, "profile|P.A.750.1200.600.0.BC.01|colored|angled": 28.54, "profile|P.A.750.1200.600.0.BC.01|white|arched": 36.9, "profile|P.A.750.1200.600.0.BC.01|colored|arched": 44.28, "profile|P.A.750.1260.600.0.BC.01|white": 16.95, "profile|P.A.750.1260.600.0.BC.01|colored": 20.34, "profile|P.A.750.1260.600.0.BC.01|white|angled": 24.58, "profile|P.A.750.1260.600.0.BC.01|colored|angled": 29.5, "profile|P.A.750.1260.600.0.BC.01|white|arched": 38.14, "profile|P.A.750.1260.600.0.BC.01|colored|arched": 45.77, "profile|P.A.75002200.600.0.B|colored": 15.5, "profile|P.A.75002200.600.0.B|white|angled": 18.37, "profile|P.A.75002200.600.0.B|colored|angled": 22.04, "profile|P.A.75002200.600.0.B|white|arched": 28.51, "profile|P.A.75002200.600.0.B|colored|arched": 34.21, "profile|P.A.75002100.600.0.B|white|angled": 21.78, "profile|P.A.75002100.600.0.B|colored|angled": 26.14, "profile|P.A.75002100.600.0.B|white|arched": 33.8, "profile|P.A.75002100.600.0.B|colored|arched": 40.56, "profile|P.A.75002150.600.0.B|white": 16.9, "profile|P.A.75002150.600.0.B|colored": 20.6, "profile|P.A.75002150.600.0.B|white|angled": 24.51, "profile|P.A.75002150.600.0.B|colored|angled": 29.41, "profile|P.A.75002150.600.0.B|white|arched": 38.03, "profile|P.A.75002150.600.0.B|colored|arched": 45.64, "profile|P.A.75003000.600.0.B|colored": 15.05, "profile|P.A.75003000.600.0.B|white|angled": 17.82, "profile|P.A.75003000.600.0.B|colored|angled": 21.38, "profile|P.A.75003000.600.0.B|white|arched": 27.65, "profile|P.A.75003000.600.0.B|colored|arched": 33.18, "profile|P.A.75003101.600.0.B|white|angled": 17.26, "profile|P.A.75003101.600.0.B|colored|angled": 20.71, "profile|P.A.75003101.600.0.B|white|arched": 26.78, "profile|P.A.75003101.600.0.B|colored|arched": 32.14, "profile|P.A.75001000.600.0.B|white|angled": 16.4, "profile|P.A.75001000.600.0.B|colored|angled": 19.68, "profile|P.A.75001000.600.0.B|white|arched": 25.45, "profile|P.A.75001000.600.0.B|colored|arched": 30.54}}},
+      hwp: { AKS91001009: [14.99, 15.86], AKS91011011: [15.86, 17.61] },
+      gl: { SN4164TP146SN: [101, 96.13] },
+      ext: { FRAME_EXT_35X70: [[5.61, 6.87], [5.87, 7.21]] },
+      trims: { TRIM_65X100: [16.66, 19.99], TRIM_75X145: [16.66, 19.99], TRIM_65X160: [16.66, 19.99], TRIM_60X130: [16.66, 19.99] },
+      addSeries: 'REHAU_S717',
+    },
   ]
   var PB_VER = PB[PB.length - 1].v
-  function pbSetSeries(sr, set) {
+  function pbSetSeries(sr, set, shape) {
     var pf = Object.assign({}, sr.profiles)
     Object.keys(set).forEach(function (r) {
-      if (pf[r]) pf[r] = Object.assign({}, pf[r], { white: set[r][0], colored: set[r][1] })
+      if (!pf[r]) return
+      var o = { white: set[r][0], colored: set[r][1] }
+      if (set[r].length > 2) o.colored2 = set[r][2]
+      pf[r] = Object.assign({}, pf[r], o)
     })
-    return Object.assign({}, sr, { profiles: pf })
+    var out = Object.assign({}, sr, { profiles: pf })
+    if (shape) out.shapePricing = Object.assign({}, sr.shapePricing || {}, shape)
+    return out
+  }
+  /* ---- v13.184 2. grup renk (kullanıcı 15.12: "2. grup renkler beyaz, hareli antrasit, antrasit, siyah, ceviz ve fındık dışındaki diğer
+     renkler oluyor … ona göre fiyatlandır"). Kuralda adı geçen renkler (REHAU kartelasındaki aynı renkler dahil) 1. grup; geri kalan renkli
+     renkler 2. grup. Profilin 2. grup fiyatı (colored2) varsa 2. grup renkte o kullanılır (anahtar profile|kod|colored2), yoksa renkli fiyat. */
+  var G1 = { WHITE: 1, ANTHRACITE: 1, ANTHRACITE_SMOOTH: 1, BLACK: 1, DARK_OAK: 1, HAZELNUT: 1, RH_2053L: 1, RH_1862L: 1, RH_022071000001: 1, RH_1981L: 1, RH_1980L: 1, RH_2050L: 1 }
+  function colG2(c) {
+    if (!c || c.tier !== 'colored') return false
+    if (c.priceGroup === 1 || c.priceGroup === 2) return c.priceGroup === 2
+    return !G1[c.key]
+  }
+  function isG2(h, m) {
+    return colG2(h) || colG2(m)
+  }
+  // açılı / kemerli: programın anahtar sırası (pervazlı kasa → angledRenovationFrame ?? angledFrame; kapı kanadı → angledDoorSash ?? angledSash)
+  function shK(te) {
+    var r = te && te.role
+    if (r === 'frame') return te.isRenovation ? ['angledRenovationFrame', 'angledFrame'] : ['angledFrame']
+    if (r === 'doorSash') return ['angledDoorSash', 'angledSash']
+    if (r === 'winSash') return ['angledSash']
+    if (r === 'mullion') return ['angledMullion']
+    if (r === 'hok') return ['angledHok']
+    return []
+  }
+  // renkli şekil fiyatı: listede (…C / …C2) varsa o, yoksa programın beyaz × 1,2'si (fb)
+  function shC(B, keys, fb, t2) {
+    if (!B) return fb
+    for (var i = 0; i < keys.length; i++) {
+      var k = keys[i]
+      if (B[k] == null) continue
+      var c = B[k + 'C'] != null ? B[k + 'C'] : fb
+      return t2 && B[k + 'C2'] != null ? B[k + 'C2'] : c
+    }
+    return fb
+  }
+  // seriye özel ek profil fiyatı (liste): kasa yükseltme (ölçüye göre 20 / 40-45 mm) ve ek pervaz; yoksa katalogdaki ortak fiyat
+  var XP = {
+    REHAU_ED70: { ext: [[30, 5.86, 7.36, 8.0], [1e9, 8.44, 11.0, 11.95]], TRIM_65X100: [11.72, 17.25, 24.67], TRIM_75X145: [16.66, 24.07, 32.48], TRIM_65X160: [15.71, 23.13, 31.38] },
+    REHAU_ARTEVO: { ext: [[32, 11.53, 14.12, 18.37], [1e9, 16.35, 21.14, 27.48]], TRIM_65X100: [13.4, 19.72, 24.17], TRIM_75X145: [19.04, 27.51, 31.82], TRIM_65X160: [17.96, 26.43, 30.74] },
+    ATLANTIK_750: { TRIM_60X130: [9.44, 14.42] },
+    REHAU_S717: { TRIM_65X100: [11.72, 17.25, 21.15], TRIM_75X145: [16.66, 24.07, 27.84], TRIM_65X160: [15.71, 23.13, 26.9] },
+  }
+  function xpr(kind, sk, f, g2, size) {
+    var t = XP[sk]
+    if (!t) return null
+    var row = null
+    if (kind === 'ext') {
+      var L = t.ext
+      if (!L) return null
+      var z = +size || 35
+      for (var i = 0; i < L.length; i++) if (z <= L[i][0]) { row = L[i].slice(1); break }
+    } else row = t[kind]
+    if (!row) return null
+    if (f !== 'colored') return { p: row[0], t: 'white' }
+    if (g2 && row[2] != null) return { p: row[2], t: 'colored2' }
+    return { p: row[1], t: 'colored' }
+  }
+  // S 717 basit sürme (REHAU): geometri / kesinti / sınırlar SLINOVA'dan (basit sürme, iki ray); fiyat listeden; orta kayıt + kenet kanada dahil (0)
+  function s717(sl) {
+    if (!sl || !sl.profiles) return null
+    var c = JSON.parse(JSON.stringify(sl))
+    c.key = 'REHAU_S717'
+    c.name = 'S 717 Sürme (Basit Sürme)'
+    c.shortName = 'S 717'
+    c.priceNote = 'REHAU S 717 yurt dışı satış listesi (15.12.2026). Teknik ölçüler SLINOVA basit sürmeden alındı.'
+    c.profileClass = ''
+    c.technicalMeta = {}
+    c.sealSystem = 'Çift fırça'
+    var P = c.profiles
+    P.frame = Object.assign({}, P.frame, { code: 'S717-KASA', name: 'REHAU S 717 Sürme Kasa (alüminyum ray dahil)', white: 26.82, colored: 33.54, colored2: 41.0 })
+    if (P.renovationFrame40) P.renovationFrame40 = Object.assign({}, P.renovationFrame40, { code: 'S717-KASA-P', name: 'REHAU S 717 Pervazlı Sürme Kasa', white: 26.82, colored: 33.54, colored2: 41.0 })
+    P.winSash = Object.assign({}, P.winSash, { code: 'S717-KANAT', name: 'REHAU S 717 Sürme Kanat (kanat kapama dahil)', white: 28.1, colored: 38.98, colored2: 48.3 })
+    P.doorSash = Object.assign({}, P.winSash)
+    P.mullion = Object.assign({}, P.mullion, { code: 'S717-OK', name: 'REHAU S 717 Orta Kenet (kanada dahil)', white: 0, colored: 0, colored2: 0 })
+    P.hok = Object.assign({}, P.hok, { code: 'S717-HOK', name: 'REHAU S 717 Kenet (kanada dahil)', white: 0, colored: 0, colored2: 0 })
+    return c
   }
   function pbCatalog(cat, defs) {
     try {
@@ -12377,6 +12469,7 @@
           Object.keys(b.add).forEach(function (k) {
             if (!defs.hardware[k]) defs.hardware[k] = Object.assign({}, b.add[k])
           })
+        if (b.v === 4 && defs) pb4Apply(defs, true)
       })
       // varsayılandan kopyalanan yeni katalog zaten yeni birimde doğar → bir daha çevrilmez
       if (defs && typeof defs === 'object') defs.ozkPB = PB_VER
@@ -12401,10 +12494,48 @@
       })
       var out = Object.assign({}, cat, { series: ser, ozkPB: PB_VER })
       if (hwo) out.hardware = hwo
+      if (have < 4) {
+        if (out.glasses) out.glasses = Object.assign({}, out.glasses)
+        if (out.extras) out.extras = Object.assign({}, out.extras)
+        if (out.hardware) out.hardware = Object.assign({}, out.hardware)
+        pb4Apply(out, false)
+      }
       return out
     } catch (e) {
       return cat
     }
+  }
+  // v13.184 liste fiyatları kataloğa: varsayılanlar (dflt) her yüklemede; kayıtlı katalog bir kez (seri fiyatları yazılır, aksesuar / cam /
+  // kasa yükseltme yalnız eski varsayılan değerindeyse — elle değiştirilmiş fiyata dokunulmaz)
+  function pb4Apply(c, dflt) {
+    var b = PB[3]
+    if (!b || b.v !== 4 || !c || !c.series) return
+    Object.keys(b.ser).forEach(function (k) {
+      var sr = c.series[k]
+      if (sr && sr.profiles) c.series[k] = pbSetSeries(sr, b.ser[k].set, b.ser[k].shape)
+    })
+    if (!c.series.REHAU_S717 && c.series.REHAU_SLINOVA) {
+      var nw = s717(c.series.REHAU_SLINOVA)
+      if (nw) c.series.REHAU_S717 = nw
+    }
+    if (c.hardware)
+      Object.keys(b.hwp).forEach(function (k) {
+        var h = c.hardware[k]
+        if (h && (dflt || h.price === b.hwp[k][0])) c.hardware[k] = Object.assign({}, h, { price: b.hwp[k][1] })
+      })
+    if (c.glasses)
+      Object.keys(b.gl).forEach(function (k) {
+        var g = c.glasses[k], o = b.gl[k][0], n = b.gl[k][1]
+        if (!g) return
+        if (g.ozkHk) {
+          if (dflt || g.price === hikedPrice(o)) c.glasses[k] = Object.assign({}, g, { price: hikedPrice(n) })
+        } else if (dflt || g.price === o) c.glasses[k] = Object.assign({}, g, { price: n })
+      })
+    if (c.extras)
+      Object.keys(b.ext).forEach(function (k) {
+        var x = c.extras[k], o = b.ext[k][0], n = b.ext[k][1]
+        if (x && (dflt || (x.price === o[0] && x.colored === o[1]))) c.extras[k] = Object.assign({}, x, { price: n[0], colored: n[1] })
+      })
   }
   function pbDate(d) {
     d = String(d || '').trim()
@@ -12431,6 +12562,47 @@
               ov[key] = Math.round(po[key] * b.unit * 1000) / 1000
             }
           })
+          return
+        }
+        if (b.v === 4) {
+          if (d && d >= b.from) return
+          if (js === null) js = JSON.stringify(pr.positions)
+          ov = ov || Object.assign({}, pr.priceOverrides && typeof pr.priceOverrides === 'object' ? pr.priceOverrides : {})
+          pin = pin || Object.assign({}, pr.pbPin || {})
+          var put = function (k, v) {
+            if (Object.prototype.hasOwnProperty.call(ov, k)) return
+            // 2. grup anahtarı eskiden renkli fiyattı: projede renkliye elle yazılmış fiyat varsa o
+            if (k.indexOf('|colored2') > 0) {
+              var ck = k.replace('|colored2', '|colored')
+              if (typeof ov[ck] === 'number') v = ov[ck]
+            }
+            ov[k] = v
+            pin[k] = v
+          }
+          var T3 = ['white', 'colored', 'colored2']
+          Object.keys(b.ser).forEach(function (k) {
+            if (js.indexOf('"' + k + '"') < 0) return
+            var o = b.ser[k].old
+            Object.keys(o).sort(function (x, y) { return (x.indexOf('colored2') > 0) - (y.indexOf('colored2') > 0) }).forEach(function (q) { put(q, o[q]) })
+          })
+          Object.keys(b.hwp).forEach(function (k) { put('hw|' + k, b.hwp[k][0]) })
+          Object.keys(b.gl).forEach(function (k) {
+            if (js.indexOf('"' + k + '"') < 0) return
+            var g = hikedPrice(b.gl[k][0])
+            put('glass|' + k, g)
+            put('glass|' + k + '|arched', Math.round(g * 1.65 * 100) / 100)
+            put('glass|' + k + '|angled', Math.round(g * 1.35 * 100) / 100)
+          })
+          if (/"frameExt":\{[^}]*"enabled":true/.test(js))
+            Object.keys(b.ext).forEach(function (k) {
+              var o = b.ext[k][0]
+              T3.forEach(function (t, i) { put('extra|' + k + '|' + t, o[i ? 1 : 0]) })
+            })
+          if (/"perimeterTrim":\{[^}]*"enabled":true/.test(js))
+            Object.keys(b.trims).forEach(function (k) {
+              var o = b.trims[k]
+              T3.forEach(function (t, i) { put('extra|' + k + '|' + t, o[i ? 1 : 0]) })
+            })
           return
         }
         if (!b.series || (d && d >= b.from)) return
@@ -15490,6 +15662,11 @@
     qInt: qInt,
     notesHdr: notesHdr,
     pbVer: PB_VER,
+    isG2: isG2,
+    colG2: colG2,
+    shK: shK,
+    shC: shC,
+    xpr: xpr,
     brAttach: brAttach,
     sbAttach: sbAttach,
     sbUi: sbUi,

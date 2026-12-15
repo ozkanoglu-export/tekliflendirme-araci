@@ -1202,6 +1202,48 @@ for _o, _n, _c in (
     js = js.replace(_o, _n)
 print('  ✓ birleşik birim geometrisi 100 mm')
 
+# v13.184 fiyat listesi + 2. grup renk (kullanıcı 15.12): renkli tier'de (f==="colored") renk 2. gruptaysa ve profilin 2. grup fiyatı
+# (colored2) varsa o kullanılır, anahtar profile|kod|colored2. Açılı / kemerli renkli fiyat listede (shapePricing …C / …C2) varsa o, yoksa
+# programın × 1,2'si. Kasa yükseltme + ek pervaz seriye özel liste fiyatı (OZKV.xpr), yoksa katalogdaki. Veri yoksa hesap birebir aynı.
+for _o, _n in (
+    ('f=h.tier==="colored"||m.tier==="colored"?"colored":"white",y=c.deductions',
+     f'f=h.tier==="colored"||m.tier==="colored"?"colored":"white",__g2=f==="colored"&&{OZ}&&OZKV.isG2?OZKV.isG2(h,m):!1,y=c.deductions'),
+    ('const Me=Te.profile,W=f==="colored"?"Renkli":"Beyaz",B=c.shapePricing;let D=Me[f],me=`profile|${Me.code}|${f}`,Ge="";',
+     'const Me=Te.profile,__t2=__g2&&Me.colored2!=null,__tk=__t2?"colored2":f,W=f==="colored"?__t2?"Renkli 2. grup":"Renkli":"Beyaz",B=c.shapePricing;let D=__t2?Me.colored2:Me[f],me=`profile|${Me.code}|${__tk}`,Ge="";'),
+    ('D=f==="colored"?Mn(Ve*1.2):Ve,me=`profile|${Me.code}|${f}|arched`',
+     f'D=f==="colored"?({OZ}&&OZKV.shC?OZKV.shC(B,["archedAll"],Mn(Ve*1.2),__t2):Mn(Ve*1.2)):Ve,me=`profile|${{Me.code}}|${{__tk}}|arched`'),
+    ('D=f==="colored"?Mn(lt*1.2):lt,me=`profile|${Me.code}|${f}|angled`',
+     f'D=f==="colored"?({OZ}&&OZKV.shC?OZKV.shC(B,OZKV.shK(Te),Mn(lt*1.2),__t2):Mn(lt*1.2)):lt,me=`profile|${{Me.code}}|${{__tk}}|angled`'),
+    ('const tt=f==="colored"?q.FRAME_EXT_35X70.colored??q.FRAME_EXT_35X70.price:q.FRAME_EXT_35X70.price,Te=`extra|FRAME_EXT_35X70|${f}`',
+     f'const __xe={OZ}&&OZKV.xpr?OZKV.xpr("ext",c.key,f,__g2,i.frameExt.size):null,tt=__xe?__xe.p:f==="colored"?q.FRAME_EXT_35X70.colored??q.FRAME_EXT_35X70.price:q.FRAME_EXT_35X70.price,Te=`extra|FRAME_EXT_35X70|${{__xe?__xe.t:f}}`'),
+    ('const Me=q[fe.key],W=f==="colored"?Me?.colored??fe.colored:Me?.price??fe.price,B=`extra|${fe.key}|${f}`',
+     f'const Me=q[fe.key],__xt={OZ}&&OZKV.xpr?OZKV.xpr(fe.key,c.key,f,__g2):null,W=__xt?__xt.p:f==="colored"?Me?.colored??fe.colored:Me?.price??fe.price,B=`extra|${{fe.key}}|${{__xt?__xt.t:f}}`'),
+):
+    if js.count(_o) != 1:
+        sys.exit(f'2. grup / liste fiyatı: {_o[:50]} ({js.count(_o)})')
+    js = js.replace(_o, _n)
+print('  ✓ 2. grup renk + liste fiyatı (profil, açılı/kemerli, kasa yükseltme, ek pervaz)')
+
+# v13.184 sayı kutuları (kullanıcı 15.12: "kol konumu, kasa yükseltme gibi sayı yazma kutularına yazarken sistem patlıyor 100 sabit
+# kalıyor, silemiyorum"): programın kutuları her tuşta değeri en küçüğe / varsayılana zorluyordu (Math.max(100, … || 1050)) → silince
+# 1050, "1" yazınca 100. Bütün type=number kutuları __ozNum ile sarılır: kutu odaktayken yazılan yazı aynen görünür (değer yine her
+# tuşta işlenir, canlı önizleme aynı), kutudan çıkınca gerçek (sınırlanmış) değer görünür. value'su olmayan (defaultValue) kutular
+# ve odakta olmayan kutuya dışarıdan yazılan değer (inç katmanı) aynen geçer. Hesap / kayıt değişmez.
+_nnum = js.count('n.jsx("input",{type:"number"')
+if _nnum < 50:
+    sys.exit(f'sayı kutuları: {_nnum} bulundu')
+js = js.replace('n.jsx("input",{type:"number"', 'n.jsx(__ozNum,{type:"number"')
+_rx = 'var n=Sy(),je=x0();'
+if js.count(_rx) != 1:
+    sys.exit('sayı kutuları: React değişkeni bulunamadı')
+js = js.replace(_rx, _rx + 'function __ozNum(p){const[__d,__sd]=je.useState(null);if(!("value"in p))return n.jsx("input",p);'
+                'const{onChange:__oc,onBlur:__ob,onFocus:__of,value:__v,...__q}=p;'
+                'return n.jsx("input",{...__q,value:__d!==null?__d:__v??"",'
+                'onFocus:e=>{__sd(null);__of&&__of(e)},'
+                'onChange:e=>{document.activeElement===e.target?__sd(e.target.value):__d!==null&&__sd(null);__oc&&__oc(e)},'
+                'onBlur:e=>{__sd(null);__ob&&__ob(e)}})}')
+print(f'  ✓ sayı kutuları yazarken serbest ({_nnum})')
+
 # ------------------------------------------------------------ birleştir
 out = html[:i0] + js + html[j0:]
 out = re.sub(r'<title>[^<]*</title>', '<title>Vinesso CAD 6.2</title>', out, count=1)
