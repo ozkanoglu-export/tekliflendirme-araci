@@ -1269,7 +1269,7 @@ subL('children:n.jsx(Zy,{size:12})})]})]}))(__d=>', 'children:n.jsx(Zy,{size:12}
 # 1) Geri Al tek basışta: aynı işin peş peşe güncellemeleri (yazarken her tuş, bir değişikliğin ardından gelen yan güncellemeler)
 #    700 ms içinde tek geçmiş adımı; değişiklik yoksa (aynı proje) geçmişe yazılmaz.
 subL('p(te=>({past:[...te.past.slice(-25),te.present],present:z(te.present),future:[]}))',
-     'p(te=>{const __nx=z(te.present);if(__nx===te.present)return te;let __eq=!1;try{__eq=JSON.stringify(__nx)===JSON.stringify(te.present)}catch{}if(__eq)return{...te,present:__nx};const __now=Date.now(),__co=te.__t&&__now-te.__t<700&&te.past.length;return __co?{...te,present:__nx,future:[],__t:__now}:{past:[...te.past.slice(-25),te.present],present:__nx,future:[],__t:__now}})',
+     'p(te=>{const __nx=z(te.present);if(__nx===te.present)return te;let __eq=!1;try{__eq=JSON.stringify(__nx)===JSON.stringify(te.present)}catch{}if(__eq)return{...te,present:__nx};const __now=Date.now(),__co=te.__t&&__now-te.__t<250&&te.past.length;return __co?{...te,present:__nx,future:[],__t:__now}:{past:[...te.past.slice(-25),te.present],present:__nx,future:[],__t:__now}})',
      'geri al: tek basış (peş peşe güncellemeler tek adım)')
 # 3) 3D görünümde "Toplam Poz" bilgi kutusu 3D görünüş düğmelerinin üstüne biniyordu → 3D'de sol alta
 subL('className:"pointer-events-none absolute left-3 top-3 z-20 flex max-w-[360px] flex-col gap-1.5"',
