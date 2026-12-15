@@ -1803,6 +1803,7 @@ html[data-ozk-tpl=closed] .ozk-tpl { padding-top: 8px; padding-bottom: 8px; }
 #ozk-ai .ozk-bk-go button { width: auto; padding: 5px 10px; border-radius: 8px; border: 1px solid rgba(148,163,184,.3); background: transparent; color: inherit; cursor: pointer; font-size: 12px; }
 #ozk-ai .ozk-bk-x { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 2px 0 6px; font-size: 12px; color: #cbd5e1; }
 #ozk-ai .ozk-bk-x input[type=number] { width: 64px; }
+#ozk-ai .ozk-bk-x input.ozk-si-px { width: 84px; flex: none; }
 #ozk-ai .ozk-bk-x select { width: auto; }
 #ozk-ai .ozk-bk-x label { display: flex; align-items: center; gap: 3px; }
 #ozk-ai .ozk-bk-x[hidden] { display: none; }

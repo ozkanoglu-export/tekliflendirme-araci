@@ -10629,6 +10629,43 @@
     return d
   }
   // v13.152: ünite çizimi sayfaları (unitOpen ve online link aynı yoldan)
+  // inç yazısı mm'den uzun: ortalı etiketin arkasındaki kutu yazıya göre genişler (yalnız büyür, ortası aynı kalır)
+  var SI_RECT = []
+  function siWiden(tx) {
+    var r = tx && tx.previousElementSibling
+    if (!r || r.tagName.toLowerCase() !== 'rect' || tx.getAttribute('text-anchor') !== 'middle') return
+    var fs = parseFloat(tx.getAttribute('font-size')) || 0,
+      w = parseFloat(r.getAttribute('width')) || 0,
+      x = parseFloat(r.getAttribute('x')) || 0,
+      tx0 = parseFloat(tx.getAttribute('x'))
+    if (!fs || !w || isNaN(tx0) || Math.abs(x + w / 2 - tx0) > w * 0.2) return
+    var need = String(tx.textContent || '').length * fs * 0.62 + fs * 0.7
+    if (need <= w) return
+    if (r.__siW == null) {
+      r.__siW = [r.getAttribute('x'), r.getAttribute('width')]
+      SI_RECT.push(r)
+    }
+    r.setAttribute('x', String(tx0 - need / 2))
+    r.setAttribute('width', String(need))
+  }
+  // v13.183 belge çizimleri (ünite çizimi, poz detay kesiti): programın kâğıt çiziminde kalan mm yazıları inç (yalnız inç modunda)
+  function svgInch(svg) {
+    if (!svg || !qdUS()) return
+    svg.querySelectorAll('text').forEach(function (el) {
+      var w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, null),
+        ns = [],
+        n
+      while ((n = w.nextNode())) ns.push(n)
+      if (!ns.length) return
+      var j = ns.map(function (x) { return x.nodeValue }).join('')
+      if (!/\d/.test(j)) return
+      var t = siConv(j, true, false)
+      if (t === j) return
+      ns[0].nodeValue = t
+      for (var k = 1; k < ns.length; k++) ns[k].nodeValue = ''
+      siWiden(el)
+    })
+  }
   async function unitBuild(U) {
     var K = window.__ozkKit
     if (!K || !K.Draw) return { err: 'Ünite çizimi bu sürümde açılamadı' }
@@ -10642,7 +10679,8 @@
       P = i18nPrep(lang)
     function tr(x) {
       x = String(x || '')
-      return P && x ? i18nText(x, P) : x
+      x = P && x ? i18nText(x, P) : x
+      return x && qdUS() ? usConv(x, lang) : x
     }
     var t = OZKV.calcTotals(pr.positions, cat, c, st, pr.priceOverrides || {})
     var lines = t.lines || []
@@ -10688,6 +10726,7 @@
       var box = host.querySelector('[data-ud="' + i + '"]'),
         sv = box && box.querySelector('svg.ozk-paper'),
         vb = sv ? String(sv.getAttribute('viewBox') || '').split(/\s+/).map(Number) : []
+      svgInch(sv)
       var h = sv ? sv.outerHTML : ''
       if (h && h.indexOf('xmlns=') < 0) h = h.replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg"')
       return { svg: h, vw: vb[2] || (l.geo && l.geo.W_total) || 1000, vh: vb[3] || (l.geo && l.geo.H_total) || 1000 }
@@ -14824,7 +14863,8 @@
       P = i18nPrep(lang)
     function tr(x) {
       x = String(x || '')
-      return P && x ? i18nText(x, P) : x
+      x = P && x ? i18nText(x, P) : x
+      return x && qdUS() ? usConv(x, lang) : x
     }
     var t = OZKV.calcTotals(pr.positions, cat, c, st, pr.priceOverrides || {})
     var lines = t.lines || []
@@ -14852,6 +14892,7 @@
       var box = host.querySelector('[data-pd="' + i + '"]'),
         sv = box && box.querySelector('svg.ozk-paper')
       if (!sv) return null
+      svgInch(sv)
       var vb = String(sv.getAttribute('viewBox') || '').split(/\s+/).map(Number)
       try {
         var bb = sv.getBBox()
@@ -15108,7 +15149,7 @@
   }
   function siConv(t, svg, num) {
     if (!t) return t
-    if (!/\d/.test(t)) return /\(mm\)/.test(t) ? t.replace(/\(mm\)/g, '(in)') : t
+    if (!/\d/.test(t)) return /\(mm\)|^\s*Özel mm\s*$/.test(t) ? t.replace(/\(mm\)/g, '(in)').replace(/Özel mm/, 'Özel in') : t
     if (/^\s*=\s*[\d.,]+\s*mm\s*$/.test(t)) return t // ölçü kutusunun mm karşılığı (bilerek mm)
     var o = t
     // "Panjur: -195", "Fensterbank: -30" (bilgi kutusu; birim yazmıyor)
@@ -15120,6 +15161,9 @@
       return qdIn(usNum(a)) + ' ' + d + ' ' + qdIn(usNum(b))
     })
     // "700 + 1100 mm" (parçalı panjur kutuları), "(-195)" / "(+195)" düğmeleri, "4cm"
+    // "2×1100 + 2×1440 mm" (sineklik 45° profil kesimi): adetler kalır, ölçüler inç
+    if (/^[\s\d×+()\-;,·]*\d×\d[\s\d×+()\-;,·]*mm\s*$/.test(o))
+      o = o.replace(/(\d+)×(\d+)/g, function (z, a, b) { return a + '×' + qdIn(+b) }).replace(/\s*mm\s*$/, '')
     o = o.replace(/(\d+(?:\s+\+\s+\d+)+)\s*mm\b/g, function (m, l) {
       return l.replace(/\d+/g, function (v) { return qdIn(+v) })
     })
@@ -15178,6 +15222,7 @@
         SI_SET.add(g)
         if (g.nodeValue !== out) g.nodeValue = out
       })
+      if (el.tagName && el.tagName.toLowerCase() === 'text') siWiden(el)
     }
   }
   function siRestore() {
@@ -15187,6 +15232,14 @@
       SI_ORIG.delete(g)
     })
     SI_SET.clear()
+    SI_RECT.forEach(function (r) {
+      if (r.__siW && r.isConnected) {
+        r.setAttribute('x', r.__siW[0])
+        r.setAttribute('width', r.__siW[1])
+      }
+      r.__siW = null
+    })
+    SI_RECT = []
     SI_PX.forEach(function (px) {
       if (px.__si) {
         px.__si.removeAttribute('data-ozk-si')

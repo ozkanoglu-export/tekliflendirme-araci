@@ -469,7 +469,7 @@
       '<button class="sh-card' + (i === S.sel ? ' on' : '') + '" data-pos="' + i + '">' +
       '<div class="sh-mini">' + schema(line, false) + '</div>' +
       '<div class="sh-info"><div class="sh-l1"><b>' + esc(p.pozCode || 'POZ ' + (i + 1)) + '</b><span>' + esc(sName(s)) + '</span></div>' +
-      '<div class="sh-dim">' + Math.round(p.width) + ' × ' + Math.round(p.height) + ' <small>mm</small></div>' +
+      '<div class="sh-dim">' + (inch() ? esc(dimV(p.width) + ' × ' + dimV(p.height)) : Math.round(p.width) + ' × ' + Math.round(p.height) + ' <small>mm</small>') + '</div>' +
       '<div class="sh-l3">' + swatch(p.color) + swatch(p.colorOutside || p.color) + '<span>' + esc(cName(p.color) + (p.colorOutside && p.colorOutside !== p.color ? ' / ' + cName(p.colorOutside) : '')) + '</span></div>' +
       '<div class="sh-l4">' + esc(lv.map(leafText).join(' | ')) + (acc.length ? ' · ' + esc(acc.join(', ')) : '') + '</div></div>' +
       '<div class="sh-price"><span class="sh-qty">× ' + (p.qty || 1) + '</span><b>' + (line ? money(line.priceLine) : '') + '</b></div></button>'
@@ -486,10 +486,10 @@
     var h =
       '<div class="sh-dhead"><button class="sh-back" data-back>‹ Pozlar</button><b>' + esc(p.pozCode || 'POZ ' + (i + 1)) + '</b>' +
       '<span class="sh-dprice">' + (line ? money(line.priceUnit) + ' <small>birim</small>' : '') + '</span></div>' +
-      '<div class="sh-big" data-bigschema>' + schema(line, true, sl) + '<div class="sh-bigdim"><b>' + Math.round(p.width) + '</b> × <b>' + Math.round(p.height) + '</b> mm</div></div>' +
+      '<div class="sh-big" data-bigschema>' + schema(line, true, sl) + '<div class="sh-bigdim"><b>' + esc(dimV(p.width)) + '</b> × <b>' + esc(dimV(p.height)) + '</b>' + (inch() ? '' : ' mm') + '</div></div>' +
       '<p class="sh-hint">Kanadı değiştirmek için şemada üstüne dokun.</p>' +
       '<div class="sh-grp">' +
-      row('size', 'Ölçü', Math.round(p.width) + ' × ' + Math.round(p.height) + ' mm') +
+      row('size', 'Ölçü', esc(dimWH(p))) +
       '<div class="sh-row sh-qtyrow"><span>Adet</span><div class="sh-step"><button data-qty="-1">−</button><input type="number" inputmode="numeric" min="1" data-qtyin value="' + (p.qty || 1) + '"><button data-qty="1">＋</button></div></div>' +
       row('series', 'Profil', esc((s ? s.brand + ' ' : '') + sName(s))) +
       row('color', 'Renk', '<span class="sh-cl">' + swatch(p.color) + swatch(p.colorOutside || p.color) + '<em>' + esc(cName(p.color) + (p.colorOutside && p.colorOutside !== p.color ? ' / ' + cName(p.colorOutside) : '')) + '</em></span>') +
@@ -654,9 +654,20 @@
     S.sheet = null
     S.np = null
   }
+  // inç modu (v13.183): proje birimi İnç ise ölçüler 1/16 kesirli inç yazılır, klavye inç alır (kayıt mm)
+  function inch() {
+    return !!(OZ.isInch && OZ.isInch())
+  }
+  function dimV(mm) {
+    return inch() && OZ.inchBox ? OZ.inchBox(mm) + '"' : String(Math.round(mm))
+  }
+  function dimWH(p) {
+    return inch() ? dimV(p.width) + ' × ' + dimV(p.height) : Math.round(p.width) + ' × ' + Math.round(p.height) + ' mm'
+  }
   // büyük rakam klavyesi (ölçü)
   function numpad(p, i, after) {
-    S.np = { i: i, k: 'w', w: String(Math.round(p.width)), h: String(Math.round(p.height)), fresh: true, after: after }
+    var I = inch()
+    S.np = { i: i, k: 'w', w: I ? OZ.inchBox(p.width) : String(Math.round(p.width)), h: I ? OZ.inchBox(p.height) : String(Math.round(p.height)), fresh: true, after: after, inch: I, w0: p.width, h0: p.height }
     var s = sheet('', 'np')
     drawNp()
     return s
@@ -665,9 +676,9 @@
     var n = S.np
     if (!n) return
     var s = ROOT.querySelector('[data-sheet]')
-    var keys = ['7', '8', '9', '4', '5', '6', '1', '2', '3', 'C', '0', '⌫']
+    var keys = n.inch ? ['7', '8', '9', '4', '5', '6', '1', '2', '3', '␣', '0', '/', 'C', '.', '⌫'] : ['7', '8', '9', '4', '5', '6', '1', '2', '3', 'C', '0', '⌫']
     s.innerHTML =
-      '<div class="sh-grab"></div><div class="sh-sh"><b>Ölçü (mm)</b><button data-x>✕</button></div>' +
+      '<div class="sh-grab"></div><div class="sh-sh"><b>Ölçü (' + (n.inch ? 'in · örn. 39 3/8' : 'mm') + ')</b><button data-x>✕</button></div>' +
       '<div class="sh-npd"><button data-npk="w" class="' + (n.k === 'w' ? 'on' : '') + '"><small>Genişlik</small><b>' + esc(n.w || '0') + '</b></button><span>×</span>' +
       '<button data-npk="h" class="' + (n.k === 'h' ? 'on' : '') + '"><small>Yükseklik</small><b>' + esc(n.h || '0') + '</b></button></div>' +
       '<div class="sh-npg">' +
@@ -684,7 +695,10 @@
     var v = n[n.k]
     if (k === 'C') v = ''
     else if (k === '⌫') v = v.slice(0, -1)
-    else {
+    else if (n.inch) {
+      if (n.fresh) v = ''
+      if (v.length < 10) v = (v + (k === '␣' ? ' ' : k)).replace(/^0+(?=\d)/, '').replace(/^\s+/, '')
+    } else {
       if (n.fresh) v = ''
       if (v.length < 5) v = (v + k).replace(/^0+/, '')
     }
@@ -696,6 +710,12 @@
     var n = S.np
     var w = parseInt(n.w, 10),
       h = parseInt(n.h, 10)
+    if (n.inch) {
+      // değiştirilmeyen ölçü olduğu gibi kalır (kesir yuvarlaması ölçüyü oynatmaz)
+      w = n.w === OZ.inchBox(n.w0) ? n.w0 : Math.round(OZ.inchParse(n.w))
+      h = n.h === OZ.inchBox(n.h0) ? n.h0 : Math.round(OZ.inchParse(n.h))
+      if (!(w >= 200 && w <= 12000 && h >= 200 && h <= 6000)) return toast('Ölçü 7 7/8" – 472 7/16" × 7 7/8" – 236 1/4" arası olmalı')
+    }
     if (!(w >= 200 && w <= 12000 && h >= 200 && h <= 6000)) return toast('Ölçü 200–12000 × 200–6000 mm arası olmalı')
     var i = n.i,
       after = n.after
