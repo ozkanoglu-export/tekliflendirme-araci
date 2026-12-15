@@ -469,7 +469,7 @@
       '<button class="sh-card' + (i === S.sel ? ' on' : '') + '" data-pos="' + i + '">' +
       '<div class="sh-mini">' + schema(line, false) + '</div>' +
       '<div class="sh-info"><div class="sh-l1"><b>' + esc(p.pozCode || 'POZ ' + (i + 1)) + '</b><span>' + esc(sName(s)) + '</span></div>' +
-      '<div class="sh-dim">' + (inch() ? esc(dimV(p.width) + ' × ' + dimV(p.height)) : Math.round(p.width) + ' × ' + Math.round(p.height) + ' <small>mm</small>') + '</div>' +
+      '<div class="sh-dim">' + (inch() ? esc(dimV(totW(p, line)) + ' × ' + dimV(totH(p, line))) : Math.round(totW(p, line)) + ' × ' + Math.round(totH(p, line)) + ' <small>mm</small>') + '</div>' +
       '<div class="sh-l3">' + swatch(p.color) + swatch(p.colorOutside || p.color) + '<span>' + esc(cName(p.color) + (p.colorOutside && p.colorOutside !== p.color ? ' / ' + cName(p.colorOutside) : '')) + '</span></div>' +
       '<div class="sh-l4">' + esc(lv.map(leafText).join(' | ')) + (acc.length ? ' · ' + esc(acc.join(', ')) : '') + '</div></div>' +
       '<div class="sh-price"><span class="sh-qty">× ' + (p.qty || 1) + '</span><b>' + (line ? money(line.priceLine) : '') + '</b></div></button>'
@@ -486,10 +486,10 @@
     var h =
       '<div class="sh-dhead"><button class="sh-back" data-back>‹ Pozlar</button><b>' + esc(p.pozCode || 'POZ ' + (i + 1)) + '</b>' +
       '<span class="sh-dprice">' + (line ? money(line.priceUnit) + ' <small>birim</small>' : '') + '</span></div>' +
-      '<div class="sh-big" data-bigschema>' + schema(line, true, sl) + '<div class="sh-bigdim"><b>' + esc(dimV(p.width)) + '</b> × <b>' + esc(dimV(p.height)) + '</b>' + (inch() ? '' : ' mm') + '</div></div>' +
+      '<div class="sh-big" data-bigschema>' + schema(line, true, sl) + '<div class="sh-bigdim"><b>' + esc(dimV(totW(p, line))) + '</b> × <b>' + esc(dimV(totH(p, line))) + '</b>' + (inch() ? '' : ' mm') + (p.coupledUnits && p.coupledUnits.length ? ' <small>(toplam · B1 ' + esc(dimV(p.width)) + ' × ' + esc(dimV(p.height)) + ')</small>' : '') + '</div></div>' +
       '<p class="sh-hint">Kanadı değiştirmek için şemada üstüne dokun.</p>' +
       '<div class="sh-grp">' +
-      row('size', 'Ölçü', esc(dimWH(p))) +
+      row('size', p.coupledUnits && p.coupledUnits.length ? 'Ölçü (B1)' : 'Ölçü', esc(dimWH(p))) +
       '<div class="sh-row sh-qtyrow"><span>Adet</span><div class="sh-step"><button data-qty="-1">−</button><input type="number" inputmode="numeric" min="1" data-qtyin value="' + (p.qty || 1) + '"><button data-qty="1">＋</button></div></div>' +
       row('series', 'Profil', esc((s ? s.brand + ' ' : '') + sName(s))) +
       row('color', 'Renk', '<span class="sh-cl">' + swatch(p.color) + swatch(p.colorOutside || p.color) + '<em>' + esc(cName(p.color) + (p.colorOutside && p.colorOutside !== p.color ? ' / ' + cName(p.colorOutside) : '')) + '</em></span>') +
@@ -660,6 +660,15 @@
   }
   function dimV(mm) {
     return inch() && OZ.inchBox ? OZ.inchBox(mm) + '"' : String(Math.round(mm))
+  }
+  // v13.185: birleşik pozda (bitişik birim) kartta / büyük şemada toplam ölçü (programın geometrisi W_total × H_total)
+  function totW(p, line) {
+    var g = line && line.geo
+    return p && p.coupledUnits && p.coupledUnits.length && g && g.W_total ? g.W_total : p.width
+  }
+  function totH(p, line) {
+    var g = line && line.geo
+    return p && p.coupledUnits && p.coupledUnits.length && g && g.H_total ? g.H_total : p.height
   }
   function dimWH(p) {
     return inch() ? dimV(p.width) + ' × ' + dimV(p.height) : Math.round(p.width) + ' × ' + Math.round(p.height) + ' mm'
@@ -1343,6 +1352,7 @@
   // Android geri tuşu: önce alt pencere, sonra bakılan ekran (çizim / teklif), sonra poz ayrıntısı, sonra Pozlar sekmesi
   function back() {
     if (!S.on) return false
+    if (OZ.closeTop && OZ.closeTop()) return true
     if (S.sheet) return closeSheet(), true
     if (S.peek) return unpeek(), true
     if (S.detail && window.innerWidth < 900) return (S.detail = false), render(), true

@@ -890,21 +890,33 @@
   function ring(n, R, P, O, orig, Ee, ke, $, z, D, me, We, be) {
     var base = orig(Ee, ke, $, z, D, me, We, be)
     try {
+      // v13.185: be dizi = eşik parça parça (yalnız kapı altı; OZKV.thrSeg)
+      var seg = Array.isArray(be) ? be : null
       var e = Math.min(D, $ / 3, z / 3),
-        lt = be ? 20 : e
+        lt = seg ? thrSide(seg, !1, e) : be ? 20 : e,
+        ltR = seg ? thrSide(seg, !0, e) : lt
       if (!(e > 0)) return base
       var faces = {
         t: [[Ee, ke], [Ee + $, ke], [Ee + $ - e, ke + e], [Ee + e, ke + e]],
         l: [[Ee, ke], [Ee + e, ke + e], [Ee + e, ke + z - lt], [Ee, ke + z]],
-        r: [[Ee + $, ke], [Ee + $, ke + z], [Ee + $ - e, ke + z - lt], [Ee + $ - e, ke + e]],
+        r: [[Ee + $, ke], [Ee + $, ke + z], [Ee + $ - e, ke + z - ltR], [Ee + $ - e, ke + e]],
       }
       if (!be) faces.b = [[Ee, ke + z], [Ee + e, ke + z - e], [Ee + $ - e, ke + z - e], [Ee + $, ke + z]]
+      var thrParts = null
+      if (seg) {
+        thrParts = []
+        seg.forEach(function (q, i) {
+          var a = Ee + q.a * $, b2 = Ee + q.b * $
+          if (q.t) thrParts.push([a, b2 - a])
+          else faces['b' + (i ? i : '')] = [[a, ke + z], [b2, ke + z], [q.b >= 1 ? b2 - e : b2, ke + z - e], [q.a <= 0 ? a + e : a, ke + z - e]]
+        })
+      }
       var info = HEX[R + '|' + hexKey(me)]
       var kids = [base]
       Object.keys(faces).forEach(function (f) {
         var p = pts(faces[f])
         if (info) {
-          var dir = f === 't' || f === 'b' ? 'h' : 'v'
+          var dir = f === 't' || f.charAt(0) === 'b' ? 'h' : 'v'
           kids.push(
             n.jsx(
               'polygon',
@@ -918,11 +930,11 @@
             ),
           )
         }
-        kids.push(n.jsx('polygon', { points: p, fill: 'url(#ozkb-' + f + '-' + R + ')' }, 'b' + f))
+        kids.push(n.jsx('polygon', { points: p, fill: 'url(#ozkb-' + f.charAt(0) + '-' + R + ')' }, 'b' + f))
         kids.push(n.jsx('polygon', { points: p, fill: 'none', stroke: We, strokeWidth: O * 0.55, strokeOpacity: 0.75, strokeLinejoin: 'round' }, 'o' + f))
       })
       // İç conta (EPDM) çizgisi
-      var g = [[Ee + e, ke + z - lt], [Ee + e, ke + e], [Ee + $ - e, ke + e], [Ee + $ - e, ke + z - lt]]
+      var g = [[Ee + e, ke + z - lt], [Ee + e, ke + e], [Ee + $ - e, ke + e], [Ee + $ - e, ke + z - ltR]]
       if (!be) g.push([Ee + e, ke + z - lt])
       kids.push(
         n.jsx(
@@ -963,18 +975,24 @@
             'thd',
           ),
         )
-        kids.push(n.jsx('rect', { x: Ee, y: ty, width: $, height: 20, fill: 'url(#' + gid + ')', stroke: '#2a3542', strokeWidth: Math.max(1.2, O * 0.9) }, 'thr'))
-        ;[6.5, 13.5].forEach(function (dy, k) {
-          kids.push(n.jsx('line', { x1: Ee + 6, y1: ty + dy, x2: Ee + $ - 6, y2: ty + dy, stroke: '#4b5866', strokeOpacity: 0.7, strokeWidth: Math.max(0.6, O * 0.45) }, 'thg' + k))
-        })        // okunur etiket (çizimde ve teklifte)
-        var fs = Math.max(22, Math.min(40, $ / 14)),
+        var parts = thrParts || [[Ee, $]], big = parts[0]
+        parts.forEach(function (pp, j) {
+          if (pp[1] > big[1]) big = pp
+          kids.push(n.jsx('rect', { x: pp[0], y: ty, width: pp[1], height: 20, fill: 'url(#' + gid + ')', stroke: '#2a3542', strokeWidth: Math.max(1.2, O * 0.9) }, 'thr' + (j || '')))
+          ;[6.5, 13.5].forEach(function (dy, k) {
+            kids.push(n.jsx('line', { x1: pp[0] + 6, y1: ty + dy, x2: pp[0] + pp[1] - 6, y2: ty + dy, stroke: '#4b5866', strokeOpacity: 0.7, strokeWidth: Math.max(0.6, O * 0.45) }, 'thg' + k + '-' + j))
+          })
+        })
+        // okunur etiket (çizimde ve teklifte) — en geniş eşik parçasının ortasında
+        var bx = big[0], bw = big[1]
+        var fs = Math.max(22, Math.min(40, bw / 14)),
           lw = fs * 10,
           lh = fs * 1.5
-        if ($ > lw + 40) {
-          var lx = Ee + $ / 2 - lw / 2,
+        if (bw > lw + 40) {
+          var lx = bx + bw / 2 - lw / 2,
             ly = ty - lh - 6
           kids.push(n.jsx('rect', { x: lx, y: ly, width: lw, height: lh, rx: lh / 2, fill: '#e8edf2', fillOpacity: 0.92, stroke: '#5f6b78', strokeWidth: Math.max(1, O * 0.6) }, 'thl'))
-          kids.push(n.jsx('text', { x: Ee + $ / 2, y: ly + lh / 2, textAnchor: 'middle', dominantBaseline: 'central', fontSize: fs, fontWeight: 700, fontFamily: 'ui-monospace, Menlo, monospace', fill: '#1f2933', children: 'ALU EŞİK 20 mm' }, 'tht'))
+          kids.push(n.jsx('text', { x: bx + bw / 2, y: ly + lh / 2, textAnchor: 'middle', dominantBaseline: 'central', fontSize: fs, fontWeight: 700, fontFamily: 'ui-monospace, Menlo, monospace', fill: '#1f2933', children: 'ALU EŞİK 20 mm' }, 'tht'))
         }
       }
       return n.jsx('g', { children: kids })
@@ -11799,6 +11817,18 @@
     if (onMount) onMount(p)
     return p
   }
+  // v13.185: en üstteki Araçlar penceresi Esc (ve Saha'da geri tuşu) ile kapanır
+  function closeTop() {
+    var a = document.getElementById('ozk-ai')
+    if (a) return aiClose(), true
+    if (document.getElementById('ozk-pop')) return closePop(), true
+    if (document.getElementById('ozk-doc')) return docClose(), true
+    return false
+  }
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape' || e.defaultPrevented) return
+    if (closeTop()) e.preventDefault()
+  })
   function toast(msg) {
     var t = document.createElement('div')
     t.className = 'ozk-toast ozk-no-print'
@@ -12366,6 +12396,12 @@
       trims: { TRIM_65X100: [16.66, 19.99], TRIM_75X145: [16.66, 19.99], TRIM_65X160: [16.66, 19.99], TRIM_60X130: [16.66, 19.99] },
       addSeries: 'REHAU_S717',
     },
+    {
+      // v13.185 alüminyum eşik yalnız kapı kanadının altında (Furkan 15.12: "yandaki sabite alüminyum eşik dönmesin"): yan sabit /
+      // pencere bölmesinin altı normal kasa. Geometri değişikliği → bu tarihten önceki projelerin karışık (kapı + sabit) eşikli pozları
+      // eski hâlinde ("bütün alt") çakılır: pos.thresholdSpan = 'full' (pbPin 'thr|…' işareti; "Kopya — yeni teklif no" kaldırır).
+      v: 5, from: '2026-12-16', thr: true,
+    },
   ]
   var PB_VER = PB[PB.length - 1].v
   function pbSetSeries(sr, set, shape) {
@@ -12605,6 +12641,25 @@
             })
           return
         }
+        if (b.thr) {
+          if (d && d >= b.from) return
+          pin = pin || Object.assign({}, pr.pbPin || {})
+          var pos2 = pr.positions.map(function (p) {
+            if (!p || typeof p !== 'object') return p
+            var q = p, mark = function (u, key) {
+              if (u && u.threshold === 'alu20' && u.thresholdSpan !== 'full' && thrMixed(u.root)) { pin[key] = 1; return Object.assign({}, u, { thresholdSpan: 'full' }) }
+              return u
+            }
+            q = mark(p, 'thr|' + p.id)
+            if (Array.isArray(p.coupledUnits) && p.coupledUnits.length) {
+              var cu = p.coupledUnits.map(function (u, i) { return mark(u, 'thr|' + p.id + '|' + i) })
+              if (cu.some(function (u, i) { return u !== p.coupledUnits[i] })) q = Object.assign({}, q, { coupledUnits: cu })
+            }
+            return q
+          })
+          pr = Object.assign({}, pr, { positions: pos2 })
+          return
+        }
         if (!b.series || (d && d >= b.from)) return
         if (js === null) js = JSON.stringify(pr.positions)
         if (js.indexOf('"' + b.series + '"') < 0) return
@@ -12630,6 +12685,14 @@
     if (!pr || !pr.pbPin) return pr
     var ov = Object.assign({}, pr.priceOverrides || {})
     Object.keys(pr.pbPin).forEach(function (k) {
+      if (k.indexOf('thr|') === 0) {
+        // v13.185: eski projede "bütün alt" çakılmış eşik → yeni teklifte yalnız kapı altı
+        var a = k.split('|'), p = (pr.positions || []).find(function (x) { return x && x.id === a[1] })
+        if (!p) return
+        var u = a.length > 2 ? (p.coupledUnits || [])[+a[2]] : p
+        if (u && u.thresholdSpan === 'full') delete u.thresholdSpan
+        return
+      }
       if (ov[k] === pr.pbPin[k]) delete ov[k]
     })
     pr.priceOverrides = ov
@@ -12904,6 +12967,121 @@
         'data-ozk-sbui': '1',
         children: [n.jsx('span', { className: 'font-semibold', children: 'Kanat içi orta kayıt' }), sel('v', 'Dikey'), sel('h', 'Yatay')],
       }, 'ozk-sbui')
+    } catch (e) {
+      return null
+    }
+  }
+  // ---- v13.185 alüminyum eşik yalnız kapı kanadının altında (k1 yaması: kapılı bölmede kapısız alt bölmenin alt kenarı 'frame').
+  // Eşik açıklıkları = alt kenarı 'threshold' olan yaprakların x aralıkları. Bütün alt eşikse (eski / çakılı / yalnız kapı) null → çizim,
+  // kesim ve fiyat birebir eskisi.
+  function thrBottoms(nd, out) {
+    if (!nd) return out
+    if (nd.kind === 'split') {
+      if (nd.dir === 'v') nd.children.forEach(function (c) { thrBottoms(c.field, out) })
+      else if (nd.children.length) thrBottoms(nd.children[nd.children.length - 1].field, out)
+    } else out.push(nd)
+    return out
+  }
+  function thrMixed(root) {
+    var b = thrBottoms(root, [])
+    var d = b.filter(function (x) { return x.fill === 'door' || x.fill === 'doorPair' }).length
+    return d > 0 && d < b.length
+  }
+  function thrSpans(g) {
+    if (!g || !g.threshold || !Array.isArray(g.leaves)) return null
+    var r = []
+    g.leaves.forEach(function (L) { if (L && L.edges && L.edges.b === 'threshold' && L.rect) r.push([L.rect.x, L.rect.x + L.rect.w]) })
+    if (!r.length) return null
+    r.sort(function (a, b) { return a[0] - b[0] })
+    var m = [r[0].slice()]
+    for (var i = 1; i < r.length; i++) {
+      var l = m[m.length - 1]
+      if (r[i][0] <= l[1] + 1) l[1] = Math.max(l[1], r[i][1])
+      else m.push(r[i].slice())
+    }
+    return m
+  }
+  function thrSeg(g) {
+    try {
+      var W = g && g.W, sp = thrSpans(g)
+      if (!sp || !(W > 0) || g.shapeCategory !== 'rect') return null
+      if (sp.length === 1 && sp[0][0] <= 1 && sp[0][1] >= W - 1) return null
+      var out = [], x = 0
+      sp.forEach(function (s) {
+        if (s[0] > x + 1) out.push({ a: x / W, b: s[0] / W, t: false })
+        out.push({ a: Math.max(0, s[0]) / W, b: Math.min(W, s[1]) / W, t: true })
+        x = s[1]
+      })
+      if (x < W - 1) out.push({ a: x / W, b: 1, t: false })
+      return out
+    } catch (e) {
+      return null
+    }
+  }
+  // eşik fiyat boyu (mm, kesinti öncesi): bütün altsa W
+  function thrLen(g) {
+    var s = thrSeg(g)
+    if (!s) return g.W
+    return Math.round(s.reduce(function (a, q) { return a + (q.t ? (q.b - q.a) * g.W : 0) }, 0))
+  }
+  // eşiksiz alt açıklıklar (mm) → kesim listesinde "Kasa alt (sabit bölme altı)"
+  function thrGaps(g) {
+    var s = thrSeg(g)
+    if (!s) return []
+    return s.filter(function (q) { return !q.t }).map(function (q) { return Math.round((q.b - q.a) * g.W) })
+  }
+  // 2D: alt kenar parça parça (eşik / kasa)
+  function thrDraw(n, seg, x0, y0, W, H, F, fill, stroke, sw) {
+    var ch = []
+    seg.forEach(function (q, i) {
+      var a = x0 + q.a * W, b = x0 + q.b * W
+      if (q.t) ch.push(n.jsx('rect', { x: a, y: y0 + H - 20, width: b - a, height: 20, fill: '#94a3b8', stroke: '#334155', strokeWidth: sw }, 't' + i))
+      else {
+        var ia = q.a <= 0 ? a + F : a, ib = q.b >= 1 ? b - F : b
+        ch.push(n.jsx('polygon', { points: a + ',' + (y0 + H) + ' ' + b + ',' + (y0 + H) + ' ' + ib + ',' + (y0 + H - F) + ' ' + ia + ',' + (y0 + H - F), fill: fill, stroke: stroke, strokeWidth: sw }, 'f' + i))
+      }
+    })
+    return n.jsx('g', { 'data-ozk-thr': 'part', children: ch })
+  }
+  function thrSide(seg, right, F) {
+    var q = right ? seg[seg.length - 1] : seg[0]
+    return q && q.t ? 20 : F
+  }
+  // 3D: programın kasası (eşikli) + eşik / kasa alt parçaları
+  function thr3D(rl, eo, Mesh, Box, Mat, Z, D, B, z, ne, o, l) {
+    var seg = Z && Z.threshold ? thrSeg(Z) : null
+    if (!seg) return rl(D, B, z, ne, o, l, Z && Z.threshold)
+    var g = rl(D, B, z, ne, o, l, !0)
+    try {
+      g.remove(g.children[g.children.length - 1])
+      var m = Math.min(z, D / 3, B / 3)
+      seg.forEach(function (q) {
+        var w = (q.b - q.a) * D
+        if (!(w > 0)) return
+        if (q.t) {
+          var t = new Mesh(new Box(w, 0.02, ne * 1.05), new Mat({ color: 11582149, metalness: 0.72, roughness: 0.28 }))
+          t.position.set(q.a * D + w / 2, 0.01, 0); t.castShadow = !0; g.add(t)
+        } else {
+          var f = eo(w, m, ne, o, l)
+          f.position.set(q.a * D + w / 2, m / 2, 0); g.add(f)
+        }
+      })
+    } catch (e) {}
+    return g
+  }
+  // Kapı Eşik Tipi altında: eşik genişliği (yalnız kapı + sabit / pencere karışık altta)
+  function thrUi(n, ke, set) {
+    try {
+      if (!ke || ke.threshold !== 'alu20' || !thrMixed(ke.root)) return null
+      return n.jsxs('label', {
+        className: 'mt-1.5 block text-[10.5px] text-indigo-200', 'data-ozk-thrui': '1',
+        children: ['Eşik genişliği', n.jsxs('select', {
+          value: ke.thresholdSpan === 'full' ? 'full' : 'door',
+          onChange: function (e) { set({ thresholdSpan: e.target.value === 'full' ? 'full' : void 0 }) },
+          className: 'mt-1 h-7 w-full rounded-lg border border-ink-700 bg-ink-900 px-2 text-[11px] text-white',
+          children: [n.jsx('option', { value: 'door', children: 'Yalnız kapı kanadının altında (yan sabit normal kasa)' }), n.jsx('option', { value: 'full', children: 'Bütün alt (sabit bölme dahil)' })],
+        })],
+      }, 'ozk-thrui')
     } catch (e) {
       return null
     }
@@ -15159,7 +15337,7 @@
       var k = PD_K[PD_K.length - 1]
       for (var ki = 0; ki < PD_K.length; ki++) {
         var kk = PD_K[ki]
-        var aw = Mv ? 4 + spanA / kk + 5.4 + 4.4 * nA + 2 : 0,
+        var aw = Mv ? 9 + spanA / kk + 5.4 + 4.4 * nA + 2 : 0,
           bh = Mh ? 4 + spanB / kk + 5.4 + 4.4 * nB + 1 : 0
         if (vw / kk + aw <= DW - 6 && vh / kk + bh + 6 <= DH - 10) {
           k = kk
@@ -15178,6 +15356,12 @@
           Hf = Math.max.apply(null, lv.map(function (x) { return x.rect.y + x.rect.h })),
           top = -(+geo.shutterH || 0) - 4 * k,
           bot = Hf + 2.5 * k
+        // B oku ölçü zincirinin üstüne binmesin: görünüşün (ölçüler dahil) dışına
+        var bL = -4 * k, bR = Wt + 4 * k
+        if (E.vb && E.ox != null) {
+          bL = Math.min(bL, E.vb[0] - E.ox - 1.2 * k)
+          bR = Math.max(bR, E.vb[0] + E.vb[2] - E.ox + 1.2 * k)
+        }
         var dash = 'stroke-dasharray="' + 6 * u + ' ' + 2.5 * u + ' ' + u + ' ' + 2.5 * u + '"'
         var arr = function (x, y, dx, dy) {
           var l2 = 3.2 * k,
@@ -15189,7 +15373,7 @@
         var mk = pick && E.ox != null
           ? '<g transform="translate(' + E.ox + ',' + E.oy + ')" font-family="Arial,sans-serif" font-weight="700" fill="#111">' +
             (Mv ? '<line x1="' + cx + '" y1="' + top + '" x2="' + cx + '" y2="' + bot + '" stroke="#111" stroke-width="' + u + '" ' + dash + '/>' + arr(cx, top, 1, 0) + arr(cx, bot, 1, 0) + '<text x="' + (cx - 0.6 * k) + '" y="' + (top - 0.8 * k) + '" font-size="' + fs + '" text-anchor="end">A</text><text x="' + (cx - 0.6 * k) + '" y="' + (bot + fs * 0.4) + '" font-size="' + fs + '" text-anchor="end">A</text>' : '') +
-            (Mh ? '<line x1="' + -4 * k + '" y1="' + cy + '" x2="' + (Wt + 4 * k) + '" y2="' + cy + '" stroke="#111" stroke-width="' + u + '" ' + dash + '/>' + arr(-4 * k, cy, 0, 1) + arr(Wt + 4 * k, cy, 0, 1) + '<text x="' + (-4.6 * k) + '" y="' + (cy - 0.6 * k) + '" font-size="' + fs + '" text-anchor="end">B</text><text x="' + (Wt + 4.6 * k) + '" y="' + (cy - 0.6 * k) + '" font-size="' + fs + '">B</text>' : '') +
+            (Mh ? '<line x1="' + bL + '" y1="' + cy + '" x2="' + bR + '" y2="' + cy + '" stroke="#111" stroke-width="' + u + '" ' + dash + '/>' + arr(bL, cy, 0, 1) + arr(bR, cy, 0, 1) + '<text x="' + (bL - 0.6 * k) + '" y="' + (cy - 0.6 * k) + '" font-size="' + fs + '" text-anchor="end">B</text><text x="' + (bR + 0.6 * k) + '" y="' + (cy - 0.6 * k) + '" font-size="' + fs + '">B</text>' : '') +
             '</g>'
           : ''
         o.push('<svg class="' + esc(E.cls) + '" x="0" y="0" width="' + (vw / k).toFixed(2) + '" height="' + (vh / k).toFixed(2) + '" viewBox="' + E.vb.join(' ') + '" overflow="visible">' + E.inner + mk + '</svg>')
@@ -15197,7 +15381,7 @@
       var Hd = vh / k
       // A-A: görünüşün sağında, kasa yüksekliğine hizalı
       if (Mv) {
-        var AX = vw / k + 4
+        var AX = vw / k + 9
         o.push('<g transform="translate(' + (AX - Mv.vMin / k).toFixed(3) + ',' + FY.toFixed(3) + ') scale(' + 1 / k + ')" font-family="Arial,sans-serif" fill="#111">' + pdDraw(Mv, 'v', k, us, L, id + 'a') + '</g>')
         var aTop = FY + Mv.aMin / k
         o.push('<text x="' + (AX + spanA / k / 2).toFixed(2) + '" y="' + (aTop - 5.5).toFixed(2) + '" font-size="3.2" font-weight="700" text-anchor="middle" font-family="Arial,sans-serif">A-A</text>')
@@ -15670,6 +15854,8 @@
     brAttach: brAttach,
     sbAttach: sbAttach,
     sbUi: sbUi,
+    closeTop: closeTop,
+    thrSeg: thrSeg, thrLen: thrLen, thrGaps: thrGaps, thrDraw: thrDraw, thrSide: thrSide, thr3D: thr3D, thrUi: thrUi, thrMixed: thrMixed,
     brN: brN,
     brUi: brUi,
     hwRebrand: hwRebrand,

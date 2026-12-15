@@ -1244,6 +1244,44 @@ js = js.replace(_rx, _rx + 'function __ozNum(p){const[__d,__sd]=je.useState(null
                 'onBlur:e=>{__sd(null);__ob&&__ob(e)}})}')
 print(f'  ✓ sayı kutuları yazarken serbest ({_nnum})')
 
+# ---- v13.185 alüminyum eşik yalnız kapı kanadının altında (Furkan 15.12: "alüminyum eşik atıldığında komple tüm alt parçaya dönüyor,
+# sadece kapının açılan kısmına dönsün, yandaki sabite alüminyum eşik dönmesin"): kapılı bölmede kapısız alt bölmenin alt kenarı 'frame'
+# (sabit cam ölçüsü aynı: frameToFixedGlass; yan pencere kanadı kasaya göre). Eşik fiyatı yalnız kapı açıklığı, sabit altı "Kasa alt"
+# kesim + kasa metresi; 2D / 3D parça parça. pos.thresholdSpan === 'full' → eski hâl (eski projeler OZKV.pbPin v5 ile çakılır).
+subL('$=q?{...t,l:G===0?t.l:"mullion",r:G===i.children.length-1?t.r:"mullion"}:',
+     '$=q?{...t,l:G===0?t.l:"mullion",r:G===i.children.length-1?t.r:"mullion",...(t.b==="threshold"&&o.thresholdSpan!=="full"&&(!o.shape||!o.shape.type||o.shape.type==="rect")&&vl(i)&&!vl(ne.field)?{b:"frame"}:{})}:', 'eşik: yalnız kapı altı (geometri)')
+sub(E('Fe(0,0,W.W,W.H,D,be.fill,be.stroke,W.threshold)'), lambda m: 'Fe(0,0,W.W,W.H,D,be.fill,be.stroke,W.threshold&&window.OZKV&&OZKV.thrSeg&&OZKV.thrSeg(W)||W.threshold)', 'eşik: 2D parça (çağrı)', 2)
+subL('const Ve=Math.min(D,W/3,B/3),lt=be?20:Ve;', 'const Ve=Math.min(D,W/3,B/3),lt=Array.isArray(be)?OZKV.thrSide(be,!1,Ve):be?20:Ve,__rt=Array.isArray(be)?OZKV.thrSide(be,!0,Ve):lt;', 'eşik: 2D yan kenarlar')
+subL('${Ae+W},${Me+B} ${Ae+W-Ve},${Me+B-lt}', '${Ae+W},${Me+B} ${Ae+W-Ve},${Me+B-__rt}', 'eşik: 2D sağ kenar')
+subL('be?n.jsxs("g",{children:[n.jsx("rect",{x:Ae,y:Me+B-20,width:W,height:20,', 'Array.isArray(be)?OZKV.thrDraw(n,be,Ae,Me,W,B,Ve,me,Ge,X):be?n.jsxs("g",{children:[n.jsx("rect",{x:Ae,y:Me+B-20,width:W,height:20,', 'eşik: 2D parça çizim')
+subL('rl(D,B,z,ne,Fe,ot,Z.threshold)', '(window.OZKV&&OZKV.thr3D?OZKV.thr3D(rl,eo,Wt,on,Pn,Z,D,B,z,ne,Fe,ot):rl(D,B,z,ne,Fe,ot,Z.threshold))', 'eşik: 3D parça')
+subL('const fe=(l.W-y.thresholdLengthDeduct)/1e3', 'const fe=((window.OZKV&&OZKV.thrLen?OZKV.thrLen(l):l.W)-y.thresholdLengthDeduct)/1e3', 'eşik: fiyat yalnız kapı açıklığı')
+subL('label:l.threshold?"Kasa üst":"Kasa üst/alt"},k,g,g?"Pervazlı Kasa":"Kasa"),',
+     'label:l.threshold?"Kasa üst":"Kasa üst/alt"},k,g,g?"Pervazlı Kasa":"Kasa"),l.threshold&&window.OZKV&&OZKV.thrGaps&&OZKV.thrGaps(l).forEach(__s=>C({category:"pvc",role:"frame",code:k.code,name:k.name,length:Math.round(__s+v/2),qty:1,angle:"45/90",label:"Kasa alt (sabit bölme altı)"},k,g,g?"Pervazlı Kasa":"Kasa")),', 'eşik: sabit altı kasa kesimi')
+subL('n.jsx("option",{value:"alu20",children:"20 mm Alüminyum Düşük Eşik"})]})]}),Pt?', 'n.jsx("option",{value:"alu20",children:"20 mm Alüminyum Düşük Eşik"})]}),window.OZKV&&OZKV.thrUi?OZKV.thrUi(n,ke,It):null]}),Pt?', 'eşik: genişlik seçimi')
+subL('slideHandleHeightMm:e.slideHandleHeightMm??i.slideHandleHeightMm,threshold:e.threshold,coupledUnits:[]', 'slideHandleHeightMm:e.slideHandleHeightMm??i.slideHandleHeightMm,threshold:e.threshold,...(e.thresholdSpan==="full"?{thresholdSpan:"full"}:{}),coupledUnits:[]', 'eşik: birleşik birim')
+subL('...(i.ozkWinThr?{ozkWinThr:!0}:{}),', '...(i.ozkWinThr?{ozkWinThr:!0}:{}),...(i.thresholdSpan==="full"?{thresholdSpan:"full"}:{}),', 'eşik: kayıtta korunur')
+# Kanat içi orta kayıt Orta Kayıt panelinde de (Furkan 15.12: "orta kayıtların yanına ekleseydin keşke")
+subL('children:n.jsx(Zy,{size:12})})]})]}))(__d=>', 'children:n.jsx(Zy,{size:12})})]}),window.OZKV&&OZKV.sbUi?OZKV.sbUi(n,Tt,we):null]}))(__d=>', 'kanat içi orta kayıt: Orta Kayıt panelinde de')
+
+
+# ---- v13.185 denetim düzeltmeleri (kullanıcı 15.12: "hepsini düzelt")
+# 1) Geri Al tek basışta: aynı işin peş peşe güncellemeleri (yazarken her tuş, bir değişikliğin ardından gelen yan güncellemeler)
+#    700 ms içinde tek geçmiş adımı; değişiklik yoksa (aynı proje) geçmişe yazılmaz.
+subL('p(te=>({past:[...te.past.slice(-25),te.present],present:z(te.present),future:[]}))',
+     'p(te=>{const __nx=z(te.present);if(__nx===te.present)return te;let __eq=!1;try{__eq=JSON.stringify(__nx)===JSON.stringify(te.present)}catch{}if(__eq)return{...te,present:__nx};const __now=Date.now(),__co=te.__t&&__now-te.__t<700&&te.past.length;return __co?{...te,present:__nx,future:[],__t:__now}:{past:[...te.past.slice(-25),te.present],present:__nx,future:[],__t:__now}})',
+     'geri al: tek basış (peş peşe güncellemeler tek adım)')
+# 3) 3D görünümde "Toplam Poz" bilgi kutusu 3D görünüş düğmelerinin üstüne biniyordu → 3D'de sol alta
+subL('className:"pointer-events-none absolute left-3 top-3 z-20 flex max-w-[360px] flex-col gap-1.5"',
+     'style:O==="3d"?{top:"auto",bottom:"44px"}:void 0,className:"pointer-events-none absolute left-3 top-3 z-20 flex max-w-[360px] flex-col gap-1.5"', '3D: bilgi kutusu düğmelerin üstünde değil')
+# 8) 2D+3D (dar / dikey alan) 3D kırpılıyordu: kamera uzaklığı yalnız yüksekliğe göreydi → genişlik de sığsın (en-boy oranı)
+subL('se=new br(36,I/U,.05,50);se.position.set(2.3,1.5,3.3),', 'se=new br(36,I/U,.05,50);se.position.set(2.3,1.5,3.3),se.position.multiplyScalar(Math.max(1,1.3/(I/U))),', '3D: açılışta dar alana sığar')
+subL('se.aspect=Z/re,se.updateProjectionMatrix(),J.setS', '(()=>{const __o=se.aspect;se.aspect=Z/re;const __k=Math.max(1,1.3/se.aspect)/Math.max(1,1.3/(__o||1.3));if(Math.abs(__k-1)>.01&&f.current){const __t=f.current.target;se.position.sub(__t).multiplyScalar(__k).add(__t)}})(),se.updateProjectionMatrix(),J.setS', '3D: alan daralınca kamera geri çekilir')
+subL('se=Math.max(2.1,Math.max(E.totalW,E.totalH)*.00165);if(w(!1)', 'se=Math.max(2.1,Math.max(E.totalW,E.totalH)*.00165)*Math.max(1,1.3/(O.aspect||1.3));if(w(!1)', '3D: görünüş düğmeleri dar alana sığar')
+# 7) Maliyet'te "-0,00 €": yuvarlanınca sıfır olan eksi tutar artık "0,00"
+subL('c=(i*o).toLocaleString(Sv[e]??"tr-TR",{minimumFractionDigits:r,maximumFractionDigits:r})',
+     'c=(Math.abs(i*o)<.5*Math.pow(10,-r)?0:i*o).toLocaleString(Sv[e]??"tr-TR",{minimumFractionDigits:r,maximumFractionDigits:r})', 'para: -0,00 yok')
+
 # ------------------------------------------------------------ birleştir
 out = html[:i0] + js + html[j0:]
 out = re.sub(r'<title>[^<]*</title>', '<title>Vinesso CAD 6.2</title>', out, count=1)

@@ -1819,3 +1819,27 @@ div:has(> div > [data-ozk-addswitch]) { flex-wrap: wrap; row-gap: 6px; column-ga
 div:has(> div > [data-ozk-addswitch]) > :first-child { white-space: nowrap; }
 div:has(> [data-ozk-addswitch]) { flex: 1 0 auto; justify-content: center; flex-wrap: nowrap; min-width: 0; }
 /* v13.167 kullanıcı: "ortala, sola yığılmışlar" — düğmeler satırın ortasında */
+
+/* v13.185 denetim: üst çubuk 1280–1535 px ekrana sığar (sekme yazıları tek satır, simgesiz; Yeni / İndir / Yükle yalnız simge),
+   PDF düğmesi kesilmez; telefonda Araçlar pencereleri ekrandan taşmaz */
+@media screen and (max-width: 1535px) {
+  header.no-print nav button { white-space: nowrap; padding-left: 7px; padding-right: 7px; gap: 4px; }
+  header.no-print nav button > svg { display: none; }
+  header.no-print > div:last-child > button[class*='border-emerald'],
+  header.no-print > div:last-child > button[class*='border-sky'],
+  header.no-print > div:last-child > button[class*='border-purple'] { font-size: 0; gap: 0; padding-left: 8px; padding-right: 8px; }
+  header.no-print > div:first-child button { max-width: 130px; }
+  header.no-print > div:last-child { flex-shrink: 0; }
+}
+@media screen and (max-width: 640px) {
+  header.no-print { gap: 4px; padding-left: 6px; padding-right: 6px; }
+  header.no-print > div:first-child .leading-tight { max-width: 92px; overflow: hidden; }
+  header.no-print > div:last-child { gap: 2px; }
+  header.no-print > div:last-child > select { padding-left: 2px; padding-right: 0; }
+  #ozk-ai { padding: 6px; }
+  html[data-ozk-m] #ozk-ai { padding: 0; }
+  #ozk-ai .ozk-ai-box { padding: 12px 12px; border-radius: 14px; max-width: 100%; }
+  #ozk-ai .ozk-ai-box * { min-width: 0; max-width: 100%; }
+  #ozk-ai .ozk-bk-x input.ozk-si-px { width: 74px; }
+  #ozk-pop { max-width: calc(100vw - 12px); }
+}
