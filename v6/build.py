@@ -306,7 +306,9 @@ sub(E('return!Number.isFinite(f)||!Number.isFinite(y)?null:Math.round((f+y)*Ad)}
 sub(E('return Math.round(m==="m"?h*1e3:m==="cm"?h*10:m==="mm"?h:e==="cm"?h*10:e==="in"?h*Ad:h)}'),
     f'return {OZ}&&!m&&e==="in"?Math.round(h*Ad*1e4)/1e4:Math.round(m==="m"?h*1e3:m==="cm"?h*10:m==="mm"?h:e==="cm"?h*10:e==="in"?h*Ad:h)}}', 'inç girişi: ondalıklı inç yuvarlanmaz')
 sub(E('if(e==="in"){const t=Math.round(i/Ad*100)/100;return String(t)}'),
-    f'if(e==="in"){{if({OZ})return OZKV.inchText(i,!1);const t=Math.round(i/Ad*100)/100;return String(t)}}', 'inç kutusu: yazılan kesir aynen')
+    f'if(e==="in"){{if({OZ})return OZKV.inchBox?OZKV.inchBox(i):OZKV.inchText(i,!1);const t=Math.round(i/Ad*100)/100;return String(t)}}', 'inç kutusu: yazılan kesir aynen, değilse 1/16 kesir')
+# v13.182: inç kutusu 1/16 kesir gösterdiği için dokunup çıkınca (yazı değişmediyse) ölçü yeniden yazılmaz (1800 mm 1800 kalır)
+sub(E('T=()=>{y(!1);const w=Ax(h,e);'), f'T=()=>{{y(!1);if(e==="in"&&{OZ}&&h===ws(i,e)){{x(!1);return}}const w=Ax(h,e);', 'inç kutusu: değişmeden çıkınca ölçü aynı')
 sub(E('function gl(i){const e=Math.round(i/Ad*8)'),
     f'function gl(i){{const __x={OZ}?OZKV.inchText(i,!0):null;if(__x)return __x+\'"\';const e=Math.round(i/Ad*8)', 'inç etiketi: tam kesir (1/64e kadar)')
 sub(E('L=Math.round(Math.min(l,Math.max(o,i+(w.key==="ArrowUp"?E:-E))))'),

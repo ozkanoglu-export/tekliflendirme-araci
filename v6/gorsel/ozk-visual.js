@@ -15074,7 +15074,324 @@
       '</div>'
     docOpen('xs', T.xs, html)
   }
+  /* ---- v13.182 Ekran inç katmanı (kullanıcı 15.12: "inch çevirdiğimde bütün her şey metrikten çıkıp inch olarak güncellensin ve
+     benim girdi vereceğim her yer aynı şekilde"). Birim İnç iken Çizim Stüdyosu'nda (çizim, sol/sağ paneller, açılır pencereler)
+     mm yazıları inç (1/16 kesir), m² → ft², kg → lb; mm giriş kutularının yerine inç kutusu gelir (yazılan inç mm'ye çevrilip
+     asıl kutuya yazılır, asıl kutunun kendi kaydetme işi çalışır). Yalnız ekran: hesap / kayıt / fiyat mm. Maliyet, Optimizasyon,
+     cam / profil siparişi, katalog (fabrika listeleri) mm kalır. Birim mm / cm iken hiçbir şey yapmaz. */
+  function inchBox(mm) {
+    var x = inchText(mm, true)
+    return x != null ? x : qdIn(mm).replace(/"$/, '')
+  }
+  function siParse(s) {
+    s = String(s == null ? '' : s).trim()
+    if (!s) return ''
+    var m = s.match(/^(-?\d+(?:[.,]\d+)?)\s*mm$/i)
+    if (m) return +m[1].replace(',', '.')
+    s = s.replace(/["”″]|in(ch)?$/gi, ' ').replace(',', '.').trim()
+    m = s.match(/^(\d+(?:\.\d+)?)?[\s-]*(?:(\d+)\s*\/\s*(\d+))?$/)
+    if (!m || !(m[1] || m[2])) return NaN
+    var v = (+m[1] || 0) + (m[2] && +m[3] ? +m[2] / +m[3] : 0)
+    return v * 25.4
+  }
+  var SI_ORIG = new WeakMap(),
+    SI_SET = new Set(),
+    SI_PX = [],
+    siBusy = false,
+    siTm = 0
+  var SI_SKIP = 'script,style,textarea,select,option,input,.print-sheet,[data-ozk-noin],.ozk-dimedit,header,[contenteditable="true"]'
+  function siStudio() {
+    if (document.documentElement.hasAttribute('data-ozk-saha')) return false
+    var nav = document.querySelector('#root header nav')
+    var act = nav && nav.querySelector('button.bg-ink-700')
+    return !!(act && /Çizim/.test(act.textContent || ''))
+  }
+  function siConv(t, svg, num) {
+    if (!t) return t
+    if (!/\d/.test(t)) return /\(mm\)/.test(t) ? t.replace(/\(mm\)/g, '(in)') : t
+    if (/^\s*=\s*[\d.,]+\s*mm\s*$/.test(t)) return t // ölçü kutusunun mm karşılığı (bilerek mm)
+    var o = t
+    // "Panjur: -195", "Fensterbank: -30" (bilgi kutusu; birim yazmıyor)
+    o = o.replace(/\b(Panjur|Fensterbank|Denizlik|Eşik Altı|Yükseltme|Pervaz):\s*([+-]?)\s*(\d{1,4})(?![\d.,]|\s*(?:mm|"|″))/g, function (m, k, s, v) {
+      return k + ': ' + s + qdIn(+v)
+    })
+    // aralık: "200–12000 mm"
+    o = o.replace(/(\d+(?:[.,]\d+)?)\s*([–-])\s*(\d+(?:[.,]\d+)?)\s*mm\b/g, function (m, a, d, b) {
+      return qdIn(usNum(a)) + ' ' + d + ' ' + qdIn(usNum(b))
+    })
+    // "700 + 1100 mm" (parçalı panjur kutuları), "(-195)" / "(+195)" düğmeleri, "4cm"
+    o = o.replace(/(\d+(?:\s+\+\s+\d+)+)\s*mm\b/g, function (m, l) {
+      return l.replace(/\d+/g, function (v) { return qdIn(+v) })
+    })
+    o = o.replace(/\(([+\-−])\s?(\d{2,4})\)/g, function (m, sg, v) { return '(' + sg + qdIn(+v) + ')' })
+    o = o.replace(/(\d+(?:[.,]\d+)?)\s*cm\b/g, function (m, v) { return qdIn(usNum(v) * 10) })
+    o = usConv(o, 'TR')
+    if (svg || num) {
+      if (/^\s*\d{2,5}\s*$/.test(o)) o = o.replace(/\d+/, function (v) { return qdIn(+v) })
+      if (svg)
+        o = o
+          .replace(/\b(\d{2,5})\s*[×x]\s*(\d{2,5})\b/g, function (m, a, b) { return qdIn(+a) + ' × ' + qdIn(+b) })
+          .replace(/\bh=(\d{2,5})\b/g, function (m, v) { return 'h=' + qdIn(+v) })
+          .replace(/\b([A-Z]):(\d{2,5})\b/g, function (m, k, v) { return k + ':' + qdIn(+v) })
+    }
+    return o
+  }
+  function siTexts(root) {
+    var w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null)
+    var list = [],
+      nd
+    while ((nd = w.nextNode())) list.push(nd)
+    for (var i = 0; i < list.length; i++) {
+      nd = list[i]
+      var pv = nd.previousSibling
+      if (pv && pv.nodeType === 3) continue // bir önceki düğümle birlikte işlendi
+      var el = nd.parentNode
+      if (!el || el.nodeType !== 1 || el.closest(SI_SKIP)) continue
+      var grp = [nd]
+      for (var x = nd.nextSibling; x && x.nodeType === 3; x = x.nextSibling) grp.push(x)
+      var src = grp.map(function (g) {
+        var r = SI_ORIG.get(g)
+        return r && g.nodeValue === r.out ? r.orig : g.nodeValue
+      })
+      var joined = src.join('')
+      // inç kutusunun yanındaki birim yazısı ("mm" → "in")
+      var pxPrev = function (z) {
+        return z && z.nodeType === 1 && z.classList.contains('ozk-si-px')
+      }
+      var conv =
+        pxPrev(nd.previousSibling) || (!nd.previousSibling && pxPrev(el.previousSibling))
+          ? joined.replace(/^(\s*)mm\b/, '$1in')
+          : siConv(joined, !!el.closest('svg'), !!el.closest('[data-ozk-sinum]'))
+      if (conv === joined) {
+        grp.forEach(function (g, j) {
+          if (SI_ORIG.has(g)) {
+            SI_ORIG.delete(g)
+            SI_SET.delete(g)
+            if (g.nodeValue !== src[j]) g.nodeValue = src[j]
+          }
+        })
+        continue
+      }
+      grp.forEach(function (g, j) {
+        var out = j ? '' : conv
+        SI_ORIG.set(g, { orig: src[j], out: out })
+        SI_SET.add(g)
+        if (g.nodeValue !== out) g.nodeValue = out
+      })
+    }
+  }
+  function siRestore() {
+    SI_SET.forEach(function (g) {
+      var r = SI_ORIG.get(g)
+      if (r && g.isConnected && g.nodeValue === r.out) g.nodeValue = r.orig
+      SI_ORIG.delete(g)
+    })
+    SI_SET.clear()
+    SI_PX.forEach(function (px) {
+      if (px.__si) {
+        px.__si.removeAttribute('data-ozk-si')
+        px.__si.__siPx = null
+      }
+      px.remove()
+    })
+    SI_PX = []
+    document.querySelectorAll('[data-ozk-sinum]').forEach(function (b) { b.removeAttribute('data-ozk-sinum') })
+  }
+  // mm giriş kutusu mu: yer tutucuda / etiketinde / yanında "mm" yazanlar ve orta kayıt bölme kutuları ("Oto")
+  function siIsMm(el) {
+    if (el.type !== 'number' && el.type !== 'text') return false
+    if (el.closest(SI_SKIP.replace('input,', '')) || el.classList.contains('ozk-si-px')) return false
+    var ph = el.getAttribute('placeholder') || ''
+    if (/^Örn:/.test(ph)) return false // Genişlik / Yükseklik kutusu programın kendi inç kutusu
+    if (/\bmm\b/i.test(ph) || ph === 'Oto') return true
+    var nx = el.nextSibling
+    if (nx && nx !== el.__siPx) {
+      var tx = nx.nodeType === 3 ? nx.nodeValue : nx.nodeType === 1 ? nx.textContent : ''
+      if (/^\s*mm\b/.test(String(tx))) return true
+    }
+    if (el.__siPx && el.__siPx.nextSibling) {
+      var n2 = el.__siPx.nextSibling,
+        t2 = n2.nodeType === 3 ? n2.nodeValue : n2.textContent
+      if (/^\s*(mm|in)\b/.test(String(t2))) return true
+    }
+    var lab = function (e) {
+      var p = e && e.previousElementSibling
+      return p ? String(p.textContent || '') : ''
+    }
+    var re = /\(mm\)|\bmm\s*\)?\s*:?\s*$/i
+    if (re.test(lab(el)) || (el.closest('label') && re.test(String(el.closest('label').textContent || '').split('\n')[0]))) return true
+    var par = el.parentElement
+    if (par && par.querySelectorAll('input').length === 1 && re.test(lab(par))) return true
+    return false
+  }
+  function siShow(px) {
+    var el = px.__si,
+      v = el.value
+    if (v === '' || v == null) return ''
+    var mm = parseFloat(v)
+    if (!isFinite(mm)) return v
+    if (px.__typed != null && Math.abs(px.__typedMm - mm) <= 0.51) return px.__typed
+    return inchBox(mm)
+  }
+  function siPh(ph) {
+    if (!ph) return ''
+    if (/^\s*\d{2,5}\s*$/.test(ph)) return qdIn(+ph)
+    return ph.replace(/\bmm\b/g, 'in')
+  }
+  function siSetVal(el, v) {
+    var d = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')
+    if (d && d.set) d.set.call(el, v)
+    else el.value = v
+  }
+  function siCommit(px, enter) {
+    var el = px.__si
+    if (!el || !el.isConnected) return
+    var s = px.value.trim()
+    if (!enter && s === siShow(px)) return
+    var mm = siParse(s)
+    if (mm !== '' && !isFinite(mm)) {
+      px.value = siShow(px)
+      try { toast('İnç olarak yazın (ör. 39 3/8 ya da 39.375)', 'info') } catch (e) {}
+      return
+    }
+    var str = mm === '' ? '' : String(Math.round(mm))
+    px.__typed = mm === '' ? null : s
+    px.__typedMm = mm === '' ? null : Math.round(mm)
+    siSetVal(el, str)
+    el.dispatchEvent(new Event('input', { bubbles: true }))
+    el.dispatchEvent(new Event('change', { bubbles: true }))
+    if (enter) el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true, cancelable: true }))
+    if (el.isConnected && (!enter || el.value === str)) el.dispatchEvent(new FocusEvent('focusout', { bubbles: true }))
+    siSync()
+  }
+  function siPx(el) {
+    var px = el.__siPx
+    if (px && px.isConnected) {
+      if (px.previousSibling !== el && el.parentNode) el.parentNode.insertBefore(px, el.nextSibling)
+      return px
+    }
+    px = document.createElement('input')
+    px.type = 'text'
+    px.setAttribute('inputmode', 'decimal')
+    px.setAttribute('autocomplete', 'off')
+    px.__si = el
+    el.__siPx = px
+    el.setAttribute('data-ozk-si', '1')
+    px.addEventListener('focus', function () {
+      px.__f = true
+      setTimeout(function () { try { px.select() } catch (e) {} }, 0)
+    })
+    px.addEventListener('blur', function () {
+      px.__f = false
+      siCommit(px, false)
+    })
+    px.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') {
+        e.preventDefault()
+        siCommit(px, true)
+      } else if (e.key === 'Escape') {
+        px.value = siShow(px)
+        px.blur()
+      }
+      e.stopPropagation()
+    })
+    el.parentNode.insertBefore(px, el.nextSibling)
+    SI_PX.push(px)
+    return px
+  }
+  function siSync() {
+    SI_PX = SI_PX.filter(function (px) {
+      var el = px.__si
+      if (!el || !el.isConnected) {
+        px.remove()
+        return false
+      }
+      var cls = (el.getAttribute('class') || '') + ' ozk-si-px'
+      if (px.getAttribute('class') !== cls) px.setAttribute('class', cls)
+      if (px.title !== (el.title || '')) px.title = el.title || ''
+      var ph = siPh(el.getAttribute('placeholder') || '')
+      if (px.placeholder !== ph) px.placeholder = ph
+      px.disabled = !!el.disabled
+      px.readOnly = !!el.readOnly
+      if (!px.__f) {
+        var v = siShow(px)
+        if (px.value !== v) px.value = v
+      }
+      return true
+    })
+  }
+  function siInputs(root) {
+    var ins = root.querySelectorAll('input')
+    for (var i = 0; i < ins.length; i++) {
+      var el = ins[i]
+      if (el.__siPx && el.__siPx.isConnected) {
+        siPx(el)
+        continue
+      }
+      if (!siIsMm(el)) continue
+      siPx(el)
+      // yanındaki "mm" yazısı → "in"; hazır ölçü düğmeleri (35 / 45 / 65, 450 / 900 / 1050) inç yazar
+      var par = el.parentElement
+      if (par)
+        par.querySelectorAll('button').forEach(function (b) {
+          if (/^\s*\d{2,4}\s*$/.test(b.textContent || '')) b.setAttribute('data-ozk-sinum', '1')
+        })
+    }
+  }
+  function siRun() {
+    siTm = 0
+    if (siBusy) return
+    siBusy = true
+    try {
+      var on = qdUS() && siStudio()
+      var root = document.documentElement
+      if (!on) {
+        if (root.hasAttribute('data-ozk-inch')) {
+          root.removeAttribute('data-ozk-inch')
+          siRestore()
+        }
+        return
+      }
+      if (!root.hasAttribute('data-ozk-inch')) root.setAttribute('data-ozk-inch', '1')
+      var roots = [document.getElementById('root'), document.getElementById('ozk-ai')]
+      roots.forEach(function (r) {
+        if (!r) return
+        siInputs(r)
+      })
+      siSync()
+      roots.forEach(function (r) {
+        if (r) siTexts(r)
+      })
+    } catch (e) {
+      try { console.warn('inç katmanı', e) } catch (e2) {}
+    } finally {
+      siBusy = false
+    }
+  }
+  function siSchedule() {
+    if (!siTm) siTm = setTimeout(siRun, 90)
+  }
+  function siStart() {
+    if (!window.MutationObserver) return
+    new MutationObserver(function () {
+      if (!siBusy) siSchedule()
+    }).observe(document.body, { subtree: true, childList: true, characterData: true })
+    setInterval(function () {
+      if (SI_PX.length) siSync()
+      siSchedule()
+    }, 700)
+    var st = document.createElement('style')
+    st.id = 'ozk-si-css'
+    st.textContent = 'html[data-ozk-inch] input[data-ozk-si]{display:none!important}'
+    ;(document.head || document.documentElement).appendChild(st)
+    siSchedule()
+  }
+  if (document.body) siStart()
+  else document.addEventListener('DOMContentLoaded', siStart)
   window.OZKV = {
+    isInch: qdUS,
+    inchBox: inchBox,
+    inchParse: siParse,
     app: function () {
       return APP
     },

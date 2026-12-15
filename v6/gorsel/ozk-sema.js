@@ -547,10 +547,12 @@
     document.body.appendChild(box)
     var inp = box.querySelector('input')
     inp.value = u === 'in' ? lbl.replace(/["”″]/g, '').trim() : lbl.replace(/\s*(mm|cm)$/, '')
+    var v0 = inp.value
     var done = false
     function apply() {
       if (done) return
       done = true
+      if (inp.value.trim() === v0.trim()) return dimClose() // değiştirilmedi (inç kesri yuvarlaması ölçüyü oynatmasın)
       var mm = parseLen(inp.value, u)
       dimClose()
       if (!isFinite(mm) || mm <= 0) return
@@ -733,20 +735,22 @@
     if (!d) return
     if (b.pos.id !== el.getAttribute('data-ozk-pid')) return OZ.toast && OZ.toast('Önce bu pozu seç')
     var dir = d[1], a = +d[2], z = +d[3]
-    var u = 'mm' // programın bölme ölçü zinciri her birimde mm yazar
+    var u = OZ.isInch && OZ.isInch() ? 'in' : 'mm' // v13.182: inç modunda bölme ölçüsü inç yazılır
     dimClose()
     var r = el.getBoundingClientRect()
     var box = (dimBox = document.createElement('div'))
     box.className = 'ozk-dimedit'
     box.style.cssText = 'position:fixed;z-index:2147483000;left:' + Math.max(4, r.left + r.width / 2 - 78) + 'px;top:' + Math.max(4, r.top + r.height / 2 - 20) + 'px'
-    box.innerHTML = '<input inputmode="decimal" autocomplete="off" aria-label="Bölme ölçüsü"><span>mm</span>'
+    box.innerHTML = '<input inputmode="decimal" autocomplete="off" aria-label="Bölme ölçüsü"><span>' + (u === 'in' ? '″' : 'mm') + '</span>'
     document.body.appendChild(box)
     var inp = box.querySelector('input')
-    inp.value = String(Math.round(z - a))
+    inp.value = u === 'in' && OZ.inchBox ? OZ.inchBox(z - a) : String(Math.round(z - a))
+    var v0 = inp.value
     var done = false
     function apply() {
       if (done) return
       done = true
+      if (inp.value.trim() === v0) return dimClose() // değiştirilmedi (inç kesri yuvarlaması ölçüyü oynatmasın)
       var mm = parseLen(inp.value, u)
       dimClose()
       if (!isFinite(mm) || mm <= 0 || Math.abs(mm - (z - a)) < 0.05) return
