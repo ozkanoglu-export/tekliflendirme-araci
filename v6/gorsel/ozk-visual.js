@@ -6484,6 +6484,7 @@
           '<div class="ozk-bk-go"><button data-o="glass">🪟 Cam…</button><button data-o="color">🎨 Renk…</button><button data-o="series">🧱 Profil sistemi…</button></div>' +
           '<p class="ozk-ai-p">Seçtiğiniz özellikler işaretli pozların hepsine birden uygulanır; “Değiştirme” kalanlara dokunulmaz.</p>' +
           '<div class="ozk-bk-g">' +
+          sel('un', 'Ölçü birimi (çizim + teklif, bütün proje)', [['mm', 'mm'], ['cm', 'cm'], ['in', 'İnç (in)']]) +
           sel('ng', 'Cam (camsız teklif)', [['off', 'Camsız — cam yok (teklifte None)'], ['on', 'Camlı (cam geri gelsin)']]) +
           sel('sh', 'Panjur', [['off', 'Panjur yok (kaldır)'], ['monoblock', 'Monoblok 195×230'], ['external', 'Dıştan Alu 165×165'], ['hidden_lento', 'Gizli Lento 300×300']]) +
           sel('sc', 'Panjur rengi (kutu · lamel · dikme)', [['win', 'Doğramanın dış rengiyle aynı']].concat(Object.keys((PJ.catalog || {}).colors || {}).map(function (k) {
@@ -6525,10 +6526,17 @@
       m.querySelector('[data-apply]').onclick = async function () {
         if (roBlock()) return
         var V = { ng: v('ng'), sh: v('sh'), sc: v('sc'), fs: v('fs'), fb: v('fb'), th: v('th'), mu: v('mu'), fx: v('fx'), hw: v('hw'), hb: v('hb') }
-        if (!Object.keys(V).some(function (k) {
+        var UN = v('un')
+        var anyPos = Object.keys(V).some(function (k) {
           return V[k]
-        }))
-          return toast('Değiştirilecek bir özellik seçin')
+        })
+        if (!anyPos && !UN) return toast('Değiştirilecek bir özellik seçin')
+        // ölçü birimi pozlara değil ayara yazılır (poz seçimine bakılmaz)
+        if (UN) setUnit(UN)
+        if (!anyPos) {
+          aiClose()
+          return toast('Ölçü birimi: ' + (UN === 'in' ? 'İnç' : UN))
+        }
         if (!pp.n()) return toast('Önce en az bir poz seçin')
         var units = m.querySelector('[data-units]').checked
         function num(sel, d, lo, hi) {
@@ -9794,6 +9802,18 @@
     })
     return t
   }
+  function curUnit() {
+    var u = ((APP && APP.getSettings && APP.getSettings()) || {}).unitSystem
+    return u === 'in' || u === 'cm' ? u : 'mm'
+  }
+  function setUnit(u) {
+    if (u !== 'mm' && u !== 'cm' && u !== 'in') return false
+    if (!APP || !APP.setSettings) return false
+    if (curUnit() !== u) APP.setSettings({ unitSystem: u })
+    setTimeout(qToggleUi, 60)
+    setTimeout(qToggleUi, 300)
+    return true
+  }
   function qToggleUi() {
     var root = document.documentElement
     var qm = qMode()
@@ -9820,6 +9840,16 @@
         } catch (er) {}
       })
       host.parentNode.insertBefore(t, host.nextSibling)
+    }
+    // v13.191 Ölçü birimi (kullanıcı 16.12: "teklif verirken son aşamada dil değiştirir gibi ölçüleri de değiştirelim"):
+    // programın kendi mm / cm / inç ayarı (Çizim'deki düğmelerle aynı); teklif, çizim ve ölçü kutuları birlikte değişir. Fiyat / kayıt mm, değişmez.
+    var un = document.getElementById('ozk-qunit')
+    if (!un) {
+      un = qRow('ozk-qunit', 'Ölçü birimi', [['mm', 'mm'], ['cm', 'cm'], ['in', 'İnç (in)']], function (v) {
+        setUnit(v)
+      })
+      un.title = 'Teklifteki bütün ölçüler bu birimle yazılır (İnç: ft², lb, U-factor). Fiyat değişmez.'
+      t.parentNode.insertBefore(un, t)
     }
     var l = document.getElementById('ozk-qlay')
     if (!l) {
@@ -9887,6 +9917,10 @@
     var wno = wnOn()
     mark(wr.querySelector('[data-v="0"]'), !wno)
     mark(wr.querySelector('[data-v="1"]'), wno)
+    var us = curUnit()
+    mark(un.querySelector('[data-v="mm"]'), us === 'mm')
+    mark(un.querySelector('[data-v="cm"]'), us === 'cm')
+    mark(un.querySelector('[data-v="in"]'), us === 'in')
     var lay = qLayout()
     mark(l.querySelector('[data-v="fit"]'), lay === 'fit')
     mark(l.querySelector('[data-v="page"]'), lay === 'page')

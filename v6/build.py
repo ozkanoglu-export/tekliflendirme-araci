@@ -528,9 +528,12 @@ mapp = find1(rf'project:({ID}),savedProjects:{ID},catalog:({ID}),settings:({ID})
 A_P, A_C, A_S, A_SET, A_XA, A_SEL, A_SAVE = mapp.group(1), mapp.group(2), mapp.group(3), mapp.group(5), mapp.group(6), mapp.group(7), mapp.group(9)
 mcs = find1(rf'\[{E(A_C)},({ID})\]={ID}\.useState\(\(\)=>{E(CATF)}\(\)\)', 'katalog durum ayarlayıcı')
 A_CSET = mcs.group(1)
+# v13.191 ayar ayarlayıcı (teklif panelinde / Toplu düzenle'de ölçü birimi: mm · cm · inç)
+mss = find1(rf'\[{E(A_S)},({ID})\]={ID}\.useState\(\(\)=>{ID}\(\)\)', 'ayar durum ayarlayıcı')
+A_SSET = mss.group(1)
 sub(rf'const ({ID})=\(\)=>\{{const\[({ID}),({ID})\]=({ID})\.useState\("studio"\)',
     lambda m: (f'const {m.group(1)}=()=>{{{OZ}&&OZKV.bindApp&&OZKV.bindApp({{getProject:()=>{A_P},getCatalog:()=>{A_C},getSettings:()=>{A_S},'
-               f'load:__z=>{{{A_SET}({A_XA}(__z,{A_C})),{A_SEL}(0)}},save:__z=>{A_SAVE}(__z),setCatalog:__z=>{A_CSET}(__z),edit:__f=>{mhist.group(1)}(__f)}});'
+               f'load:__z=>{{{A_SET}({A_XA}(__z,{A_C})),{A_SEL}(0)}},save:__z=>{A_SAVE}(__z),setCatalog:__z=>{A_CSET}(__z),setSettings:__z=>{A_SSET}(__t=>({{...__t,...__z}})),edit:__f=>{mhist.group(1)}(__f)}});'
                f'const[{m.group(2)},{m.group(3)}]={m.group(4)}.useState("studio")'), 'ana bileşen bağlandı')
 
 # v13.88 Ünite çizimi (fiyatsız, ölçülü): poz çizim bileşeni + React kökü katmana açılır (yalnız okunur; uygulama aynı)
