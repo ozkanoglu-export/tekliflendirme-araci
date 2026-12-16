@@ -18798,7 +18798,8 @@ new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
       // listede 2. grup fiyatı olan ED70 (+%33) / ARTEVO (+%24) / S 717 (+%23) ortalaması → 2. grup renkte renkli fiyat × 1,27 (profil, açılı,
       // kemerli; Maliyet'te "Renkli 2. grup"). Bu tarihten önceki projeler eski hâliyle (renkli) çakılır: priceOverrides 'g2x|<seri>' = 1.
       v: 6, from: '2026-12-16', g2r: 1.27,
-      g2s: ['REHAU_SYNEGO', 'REHAU_SYNEGO_COMPACT', 'REHAU_SYNEGO_NL', 'REHAU_SYNEGO_HST', 'REHAU_SYNEGO_SLIDE', 'REHAU_INOVA', 'REHAU_SLINOVA', 'REHAU_SLINOVA_X', 'REHAU_BRILLANT', 'REHAU_ED70_KRISTAL', 'ATLANTIK_750', 'PASIFIK_888', 'AKDENIZ_HEBESCHIEBE', 'THERMO_SLIDE_770', 'PERGE_SURME'],
+      g2s: ['REHAU_SYNEGO', 'REHAU_SYNEGO_COMPACT', 'REHAU_SYNEGO_NL', 'REHAU_SYNEGO_HST', 'REHAU_SYNEGO_SLIDE', 'REHAU_INOVA', 'REHAU_SLINOVA', 'REHAU_SLINOVA_X', 'REHAU_BRILLANT', 'REHAU_ED70_KRISTAL'],
+      // v13.189 (kullanıcı 16.12: "adopende 2. grup renk yok, beyaz ve renkli var sadece, hemen geri al"): ADOPEN serileri listeden çıktı → 2. grup renkte renkli fiyat
     },
   ]
   var PB_VER = PB[PB.length - 1].v
