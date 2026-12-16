@@ -510,6 +510,7 @@
     }, 'ozk-next')
   }
   function parseLen(s, u) {
+    if (u === 'in' && OZ.isFeet && OZ.isFeet() && OZ.inchParse) return +OZ.inchParse(s) // v13.206 feet: 5'-3 1/2"
     s = String(s || '').replace(/["”″]|in(ch)?$/gi, ' ').replace(',', '.').trim()
     if (!s) return NaN
     var v = NaN, m
@@ -519,6 +520,9 @@
     }
     v = +s.replace(/\s*(mm|cm)$/i, '')
     return u === 'cm' ? v * 10 : v
+  }
+  function usSym() {
+    return OZ.isFeet && OZ.isFeet() ? 'ft' : '″'
   }
   var dimBox = null
   function dimClose() {
@@ -543,10 +547,10 @@
     var box = (dimBox = document.createElement('div'))
     box.className = 'ozk-dimedit'
     box.style.cssText = 'position:fixed;z-index:2147483000;left:' + Math.max(4, r.left + r.width / 2 - 78) + 'px;top:' + Math.max(4, r.top + r.height / 2 - 20) + 'px'
-    box.innerHTML = '<input inputmode="decimal" autocomplete="off" aria-label="' + (key === 'width' ? 'Genişlik' : 'Yükseklik') + '"><span>' + (u === 'in' ? '″' : u) + '</span>'
+    box.innerHTML = '<input inputmode="decimal" autocomplete="off" aria-label="' + (key === 'width' ? 'Genişlik' : 'Yükseklik') + '"><span>' + (u === 'in' ? usSym() : u) + '</span>'
     document.body.appendChild(box)
     var inp = box.querySelector('input')
-    inp.value = u === 'in' ? lbl.replace(/["”″]/g, '').trim() : lbl.replace(/\s*(mm|cm)$/, '')
+    inp.value = u === 'in' ? lbl.replace(/["”″]\s*$/g, '').replace(/["”″]/g, '').trim() : lbl.replace(/\s*(mm|cm)$/, '')
     var v0 = inp.value
     var done = false
     function apply() {
@@ -637,7 +641,7 @@
     var box = (dimBox = document.createElement('div'))
     box.className = 'ozk-dimedit'
     box.style.cssText = 'position:fixed;z-index:2147483000;left:' + Math.max(4, r.left + r.width / 2 - 78) + 'px;top:' + Math.max(4, r.top + r.height / 2 - 20) + 'px'
-    box.innerHTML = '<input inputmode="decimal" autocomplete="off" aria-label="' + (ui ? 'B' + (ui + 1) : 'Ana birim') + ' ' + (key === 'width' ? 'genişlik' : 'yükseklik') + '"><span>' + (u === 'in' ? '″' : 'mm') + '</span>'
+    box.innerHTML = '<input inputmode="decimal" autocomplete="off" aria-label="' + (ui ? 'B' + (ui + 1) : 'Ana birim') + ' ' + (key === 'width' ? 'genişlik' : 'yükseklik') + '"><span>' + (u === 'in' ? usSym() : 'mm') + '</span>'
     document.body.appendChild(box)
     var inp = box.querySelector('input')
     inp.value = u === 'in' ? lbl.replace(/["”″]/g, '').trim() : String(Math.round(shown))
@@ -852,7 +856,7 @@
     var box = (dimBox = document.createElement('div'))
     box.className = 'ozk-dimedit'
     box.style.cssText = 'position:fixed;z-index:2147483000;left:' + Math.max(4, r.left + r.width / 2 - 78) + 'px;top:' + Math.max(4, r.top + r.height / 2 - 20) + 'px'
-    box.innerHTML = '<input inputmode="decimal" autocomplete="off" aria-label="Bölme ölçüsü"><span>' + (u === 'in' ? '″' : 'mm') + '</span>'
+    box.innerHTML = '<input inputmode="decimal" autocomplete="off" aria-label="Bölme ölçüsü"><span>' + (u === 'in' ? usSym() : 'mm') + '</span>'
     document.body.appendChild(box)
     var inp = box.querySelector('input')
     inp.value = u === 'in' && OZ.inchBox ? OZ.inchBox(z - a) : String(Math.round(z - a))

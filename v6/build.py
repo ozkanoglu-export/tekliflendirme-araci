@@ -310,7 +310,7 @@ sub(E('if(e==="in"){const t=Math.round(i/Ad*100)/100;return String(t)}'),
 # v13.182: inç kutusu 1/16 kesir gösterdiği için dokunup çıkınca (yazı değişmediyse) ölçü yeniden yazılmaz (1800 mm 1800 kalır)
 sub(E('T=()=>{y(!1);const w=Ax(h,e);'), f'T=()=>{{y(!1);if(e==="in"&&{OZ}&&h===ws(i,e)){{x(!1);return}}const w=Ax(h,e);', 'inç kutusu: değişmeden çıkınca ölçü aynı')
 sub(E('function gl(i){const e=Math.round(i/Ad*8)'),
-    f'function gl(i){{const __x={OZ}?OZKV.inchText(i,!0):null;if(__x)return __x+\'"\';const e=Math.round(i/Ad*8)', 'inç etiketi: tam kesir (1/64e kadar)')
+    f'function gl(i){{if({OZ}&&OZKV.isFeet&&OZKV.isFeet())return OZKV.ftText(i);const __x={OZ}?OZKV.inchText(i,!0):null;if(__x)return __x+\'"\';const e=Math.round(i/Ad*8)', 'inç etiketi: tam kesir (1/64e kadar)')
 sub(E('L=Math.round(Math.min(l,Math.max(o,i+(w.key==="ArrowUp"?E:-E))))'),
     f'L=e==="in"&&{OZ}?Math.round(Math.min(l,Math.max(o,i+(w.key==="ArrowUp"?E:-E)))*1e4)/1e4:Math.round(Math.min(l,Math.max(o,i+(w.key==="ArrowUp"?E:-E))))', 'inç: ok tuşu yuvarlamaz')
 sub(E('g=e==="in"?`= ${Math.round(i)} mm`'), f'g=e==="in"?`= ${{{OZ}?Math.round(i*100)/100:Math.round(i)}} mm`', 'inç: mm karşılığı küsürlü')
@@ -1330,6 +1330,19 @@ subL('se=Math.max(2.1,Math.max(E.totalW,E.totalH)*.00165);if(w(!1)', 'se=Math.ma
 # 7) Maliyet'te "-0,00 €": yuvarlanınca sıfır olan eksi tutar artık "0,00"
 subL('c=(i*o).toLocaleString(Sv[e]??"tr-TR",{minimumFractionDigits:r,maximumFractionDigits:r})',
      'c=(Math.abs(i*o)<.5*Math.pow(10,-r)?0:i*o).toLocaleString(Sv[e]??"tr-TR",{minimumFractionDigits:r,maximumFractionDigits:r})', 'para: -0,00 yok')
+
+
+# ---- v13.206 Feet (kullanıcı 16.12: "inch var ama feet yok, tamamen diğer ölçü birimleri gibi birebir entegre feet koy"):
+# birim "ft" = ABD birimi (inç gibi: alan ft², ağırlık lb, U-factor, SHGC/VT); uzunluklar ft-in (5'-3 1/2", 12 inçten küçükse 7 5/8").
+# Programın her inç denetimi feet'i de kapsar; giriş kutusu feet okur (OZKV.inchParse → ftParse). Hesap / kayıt / fiyat mm.
+subL('function Ax(i,e){const t=i.trim()', 'function Ax(i,e){if(e==="ft"&&window.OZKV&&OZKV.inchParse){const __f=OZKV.inchParse(i);return __f===""||!Number.isFinite(__f)||__f<=0?null:Math.round(__f*1e4)/1e4}const t=i.trim()', 'feet: giriş kutusu feet okur')
+subL('R=e==="in"?"in":e,C=e==="in"?"Örn: 39 3/8"', 'R=e==="ft"?"ft":e==="in"?"in":e,C=e==="ft"?"Örn: 5\'-3 1/2\\"":e==="in"?"Örn: 39 3/8"', 'feet: kutu birimi + örnek')
+sub(E('["mm","cm","in"].map(P=>'), lambda m: '["mm","cm","in","ft"].map(P=>', 'feet: birim düğmesi', 2)
+sub(E('children:P==="in"?"İnç":P},P))'), lambda m: 'children:P==="in"?"İnç":P==="ft"?"ft":P},P))', 'feet: birim düğmesi yazısı', 2)
+_n = len(re.findall(r'([\w$.]+)==="in"(?!\?"İnç")', js))
+js = re.sub(r'([\w$.]+)==="in"(?!\?"İnç")', r'(\1==="in"||\1==="ft")', js)
+print(f'  ✓ feet: inç denetimleri feet de kapsar ({_n})')
+if _n < 15: sys.exit('feet: inç denetimi sayısı beklenenden az')
 
 # ------------------------------------------------------------ birleştir
 out = html[:i0] + js + html[j0:]

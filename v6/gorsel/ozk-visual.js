@@ -7187,7 +7187,7 @@
           '<div class="ozk-bk-go"><button data-o="glass">🪟 Cam…</button><button data-o="color">🎨 Renk…</button><button data-o="series">🧱 Profil sistemi…</button></div>' +
           '<p class="ozk-ai-p">Seçtiğiniz özellikler işaretli pozların hepsine birden uygulanır; “Değiştirme” kalanlara dokunulmaz.</p>' +
           '<div class="ozk-bk-g">' +
-          sel('un', 'Ölçü birimi (çizim + teklif, bütün proje)', [['mm', 'mm'], ['cm', 'cm'], ['in', 'İnç (in)']]) +
+          sel('un', 'Ölçü birimi (çizim + teklif, bütün proje)', [['mm', 'mm'], ['cm', 'cm'], ['in', 'İnç (in)'], ['ft', 'Feet (ft)']]) +
           sel('ng', 'Cam (camsız teklif)', [['off', 'Camsız — cam yok (teklifte None)'], ['on', 'Camlı (cam geri gelsin)']]) +
           sel('sh', 'Panjur', [['off', 'Panjur yok (kaldır)'], ['monoblock', 'Monoblok 195×230'], ['external', 'Dıştan Alu 165×165'], ['hidden_lento', 'Gizli Lento 300×300']]) +
           sel('sc', 'Panjur rengi (kutu · lamel · dikme)', [['win', 'Doğramanın dış rengiyle aynı']].concat(Object.keys((PJ.catalog || {}).colors || {}).map(function (k) {
@@ -7238,7 +7238,7 @@
         if (UN) setUnit(UN)
         if (!anyPos) {
           aiClose()
-          return toast('Ölçü birimi: ' + (UN === 'in' ? 'İnç' : UN))
+          return toast('Ölçü birimi: ' + (UN === 'in' ? 'İnç' : UN === 'ft' ? 'Feet' : UN))
         }
         if (!pp.n()) return toast('Önce en az bir poz seçin')
         var units = m.querySelector('[data-units]').checked
@@ -10509,10 +10509,10 @@
   }
   function curUnit() {
     var u = ((APP && APP.getSettings && APP.getSettings()) || {}).unitSystem
-    return u === 'in' || u === 'cm' ? u : 'mm'
+    return u === 'in' || u === 'cm' || u === 'ft' ? u : 'mm'
   }
   function setUnit(u) {
-    if (u !== 'mm' && u !== 'cm' && u !== 'in') return false
+    if (u !== 'mm' && u !== 'cm' && u !== 'in' && u !== 'ft') return false
     if (!APP || !APP.setSettings) return false
     if (curUnit() !== u) APP.setSettings({ unitSystem: u })
     setTimeout(qToggleUi, 60)
@@ -10527,7 +10527,7 @@
     if (root.getAttribute('data-ozk-qxs') !== xsv) root.setAttribute('data-ozk-qxs', xsv)
     root.setAttribute('data-ozk-qlay', qLayout())
     // inç modu / İngilizce yazım değişince teklif yazıları yeniden çevrilir
-    var usig = (qdUS() ? 'in' : 'mm') + enVariant()
+    var usig = curUnit() + enVariant()
     if (qToggleUi._u !== usig) {
       qToggleUi._u = usig
       i18nSchedule()
@@ -10550,10 +10550,10 @@
     // programın kendi mm / cm / inç ayarı (Çizim'deki düğmelerle aynı); teklif, çizim ve ölçü kutuları birlikte değişir. Fiyat / kayıt mm, değişmez.
     var un = document.getElementById('ozk-qunit')
     if (!un) {
-      un = qRow('ozk-qunit', 'Ölçü birimi', [['mm', 'mm'], ['cm', 'cm'], ['in', 'İnç (in)']], function (v) {
+      un = qRow('ozk-qunit', 'Ölçü birimi', [['mm', 'mm'], ['cm', 'cm'], ['in', 'İnç (in)'], ['ft', 'Feet (ft)']], function (v) {
         setUnit(v)
       })
-      un.title = 'Teklifteki bütün ölçüler bu birimle yazılır (İnç: ft², lb, U-factor). Fiyat değişmez.'
+      un.title = 'Teklifteki bütün ölçüler bu birimle yazılır (İnç / Feet: ft², lb, U-factor; Feet: 5\'-3 1/2"). Fiyat değişmez.'
       t.parentNode.insertBefore(un, t)
     }
     var l = document.getElementById('ozk-qlay')
@@ -10626,6 +10626,7 @@
     mark(un.querySelector('[data-v="mm"]'), us === 'mm')
     mark(un.querySelector('[data-v="cm"]'), us === 'cm')
     mark(un.querySelector('[data-v="in"]'), us === 'in')
+    mark(un.querySelector('[data-v="ft"]'), us === 'ft')
     var lay = qLayout()
     mark(l.querySelector('[data-v="fit"]'), lay === 'fit')
     mark(l.querySelector('[data-v="page"]'), lay === 'page')
@@ -14970,10 +14971,75 @@
   }
   function qdUS() {
     try {
-      return ((APP && APP.getSettings()) || {}).unitSystem === 'in'
+      var u = ((APP && APP.getSettings()) || {}).unitSystem
+      return u === 'in' || u === 'ft' // v13.206 feet de ABD birimi (ölçüler ft-in, alan ft², ağırlık lb, U-factor)
     } catch (e) {
       return false
     }
+  }
+  function qdFT() {
+    try {
+      return ((APP && APP.getSettings()) || {}).unitSystem === 'ft'
+    } catch (e) {
+      return false
+    }
+  }
+  // v13.206 feet yazımı (ABD mimari): 5'-3 1/2"  ·  4'-0"  ·  12 inçten küçükse yalnız inç 7 5/8"
+  // kesir: değer tam bir kesirse (1/64'e kadar) o, değilse 1/16 yuvarlama; noQ: sondaki " yok (giriş kutusu)
+  function ftText(mm, noQ) {
+    var raw = +mm || 0,
+      v = Math.abs(raw) / 25.4,
+      d = 16,
+      n = Math.round(v * 16),
+      dens = [1, 2, 4, 8, 16, 32, 64]
+    for (var k = 0; k < dens.length; k++) {
+      var nn = Math.round(v * dens[k])
+      if (Math.abs(v * dens[k] - nn) < 2e-4) {
+        d = dens[k]
+        n = nn
+        break
+      }
+    }
+    var ft = Math.floor(n / (12 * d)),
+      rem = n - ft * 12 * d,
+      wi = Math.floor(rem / d),
+      r = rem - wi * d,
+      dd = d
+    while (r && r % 2 === 0) {
+      r /= 2
+      dd /= 2
+    }
+    var inch = (wi || !r || ft ? String(wi) : '') + (r ? (wi || ft ? ' ' : '') + r + '/' + dd : '') // 4'-0 3/8"
+    var q = noQ ? '' : '"'
+    return (raw < 0 && n ? '-' : '') + (ft ? ft + "'-" + inch + q : inch + q)
+  }
+  // feet girişi → mm: 5'-3 1/2"  5' 3  5ft 3in  63 1/2"  (inç)  ·  5 6 = 5 ft 6 in  ·  5.25 / 5 1/4 = feet  ·  1600 mm
+  function ftParse(s) {
+    s = String(s == null ? '' : s).trim().toLowerCase().replace(/[’′‘`´]/g, "'").replace(/[”″“]|''/g, '"').replace(/,/g, '.').replace(/\s+/g, ' ')
+    if (!s) return ''
+    var m = s.match(/^(-?\d+(?:\.\d+)?)\s*mm$/)
+    if (m) return +m[1]
+    if ((m = s.match(/^(\d+(?:\.\d+)?)\s*cm$/))) return +m[1] * 10
+    var IN = /^(\d+(?:\.\d+)?)?[\s-]*(?:(\d+)\s*\/\s*(\d+))?\s*(?:"|in|inch|inç)?$/
+    function inch(t) {
+      t = String(t || '').trim()
+      if (!t) return 0
+      var x = t.match(IN)
+      if (!x || !(x[1] || x[2])) return NaN
+      if (x[2] && !+x[3]) return NaN
+      return (+x[1] || 0) + (x[2] ? +x[2] / +x[3] : 0)
+    }
+    var v
+    if ((m = s.match(/^(\d+(?:\.\d+)?)\s*(?:'|ft|feet|foot)\s*-?\s*(.*)$/))) v = +m[1] * 12 + inch(m[2])
+    else if (/("|in|inch|inç)$/.test(s)) v = inch(s)
+    else if ((m = s.match(/^(\d+)\s(\d+(?:\.\d+)?)(?:\s(\d+)\s*\/\s*(\d+))?$/))) v = +m[1] * 12 + +m[2] + (m[3] && +m[4] ? +m[3] / +m[4] : 0)
+    else if ((m = s.match(/^(\d+(?:\.\d+)?)?\s*(?:(\d+)\s*\/\s*(\d+))?$/)) && (m[1] || m[2]) && !(m[2] && !+m[3])) v = ((+m[1] || 0) + (m[2] ? +m[2] / +m[3] : 0)) * 12
+    else return NaN
+    return isFinite(v) ? v * 25.4 : NaN
+  }
+  // birim kısa adı (kutu yanı, tablo başlığı)
+  function usUL() {
+    return qdFT() ? 'ft' : 'in'
   }
   function qdDec(lang) {
     return /^(EN|AR)/.test(String(lang || 'TR').toUpperCase()) ? '.' : ','
@@ -14984,6 +15050,7 @@
   }
   // inç: 1/16 hassasiyetle kesirli (ABD yazımı 70 7/8")
   function qdIn(mm) {
+    if (qdFT()) return ftText(mm)
     var n = Math.round(((+mm || 0) / 25.4) * 16),
       w = Math.floor(n / 16),
       r = n - w * 16,
@@ -15593,7 +15660,7 @@
     t = t.replace(/\b(?:LT|Tv)\s*=\s*%\s*(\d+)/g, function (m, v) {
       return (/^EN/.test(String(lang || 'EN').toUpperCase()) ? 'VT = ' : 'Tv = ') + (v / 100).toFixed(2).replace('.', D)
     })
-    t = t.replace(/\(mm\)/g, '(in)')
+    t = t.replace(/\(mm\)/g, qdFT() ? '(ft-in)' : '(in)')
     t = t.replace(/"\s*mm\b/g, '"') // parçalı çizim yazısında sayı çevrildi, birim ayrı kaldıysa
     return t
   }
@@ -16625,10 +16692,12 @@
      asıl kutuya yazılır, asıl kutunun kendi kaydetme işi çalışır). Yalnız ekran: hesap / kayıt / fiyat mm. Maliyet, Optimizasyon,
      cam / profil siparişi, katalog (fabrika listeleri) mm kalır. Birim mm / cm iken hiçbir şey yapmaz. */
   function inchBox(mm) {
+    if (qdFT()) return ftText(mm, true)
     var x = inchText(mm, true)
     return x != null ? x : qdIn(mm).replace(/"$/, '')
   }
   function siParse(s) {
+    if (qdFT()) return ftParse(s)
     s = String(s == null ? '' : s).trim()
     if (!s) return ''
     var m = s.match(/^(-?\d+(?:[.,]\d+)?)\s*mm$/i)
@@ -16653,7 +16722,7 @@
   }
   function siConv(t, svg, num) {
     if (!t) return t
-    if (!/\d/.test(t)) return /\(mm\)|^\s*Özel mm\s*$/.test(t) ? t.replace(/\(mm\)/g, '(in)').replace(/Özel mm/, 'Özel in') : t
+    if (!/\d/.test(t)) return /\(mm\)|^\s*Özel mm\s*$/.test(t) ? t.replace(/\(mm\)/g, '(' + usUL() + ')').replace(/Özel mm/, 'Özel ' + usUL()) : t
     if (/^\s*=\s*[\d.,]+\s*mm\s*$/.test(t)) return t // ölçü kutusunun mm karşılığı (bilerek mm)
     var o = t
     // "Panjur: -195", "Fensterbank: -30" (bilgi kutusu; birim yazmıyor)
@@ -16708,7 +16777,7 @@
       }
       var conv =
         pxPrev(nd.previousSibling) || (!nd.previousSibling && pxPrev(el.previousSibling))
-          ? joined.replace(/^(\s*)mm\b/, '$1in')
+          ? joined.replace(/^(\s*)mm\b/, '$1' + usUL())
           : siConv(joined, !!el.closest('svg'), !!el.closest('[data-ozk-sinum]'))
       if (conv === joined) {
         grp.forEach(function (g, j) {
@@ -16769,7 +16838,7 @@
     if (el.__siPx && el.__siPx.nextSibling) {
       var n2 = el.__siPx.nextSibling,
         t2 = n2.nodeType === 3 ? n2.nodeValue : n2.textContent
-      if (/^\s*(mm|in)\b/.test(String(t2))) return true
+      if (/^\s*(mm|in|ft)\b/.test(String(t2))) return true
     }
     var lab = function (e) {
       var p = e && e.previousElementSibling
@@ -16793,7 +16862,7 @@
   function siPh(ph) {
     if (!ph) return ''
     if (/^\s*\d{2,5}\s*$/.test(ph)) return qdIn(+ph)
-    return ph.replace(/\bmm\b/g, 'in')
+    return ph.replace(/\bmm\b/g, usUL())
   }
   function siSetVal(el, v) {
     var d = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')
@@ -16808,7 +16877,7 @@
     var mm = siParse(s)
     if (mm !== '' && !isFinite(mm)) {
       px.value = siShow(px)
-      try { toast('İnç olarak yazın (ör. 39 3/8 ya da 39.375)', 'info') } catch (e) {}
+      try { toast(qdFT() ? 'Feet olarak yazın (ör. 5\'-3 1/2" · 5\' 3 · 63 1/2" · 5.25)' : 'İnç olarak yazın (ör. 39 3/8 ya da 39.375)', 'info') } catch (e) {}
       return
     }
     var str = mm === '' ? '' : String(Math.round(mm))
@@ -16949,6 +17018,9 @@
     isInch: qdUS,
     inchBox: inchBox,
     inchParse: siParse,
+    isFeet: qdFT,
+    unitLabel: usUL,
+    ftText: ftText,
     app: function () {
       return APP
     },

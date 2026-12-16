@@ -685,9 +685,12 @@
     var n = S.np
     if (!n) return
     var s = ROOT.querySelector('[data-sheet]')
-    var keys = n.inch ? ['7', '8', '9', '4', '5', '6', '1', '2', '3', '␣', '0', '/', 'C', '.', '⌫'] : ['7', '8', '9', '4', '5', '6', '1', '2', '3', 'C', '0', '⌫']
+    var ft = n.inch && OZ.isFeet && OZ.isFeet()
+    var keys = ft
+      ? ['7', '8', '9', '4', '5', '6', '1', '2', '3', "'", '0', '"', '␣', '/', '.', '-', 'C', '⌫']
+      : n.inch ? ['7', '8', '9', '4', '5', '6', '1', '2', '3', '␣', '0', '/', 'C', '.', '⌫'] : ['7', '8', '9', '4', '5', '6', '1', '2', '3', 'C', '0', '⌫']
     s.innerHTML =
-      '<div class="sh-grab"></div><div class="sh-sh"><b>Ölçü (' + (n.inch ? 'in · örn. 39 3/8' : 'mm') + ')</b><button data-x>✕</button></div>' +
+      '<div class="sh-grab"></div><div class="sh-sh"><b>Ölçü (' + (ft ? 'ft · örn. 5\'-3 1/2"' : n.inch ? 'in · örn. 39 3/8' : 'mm') + ')</b><button data-x>✕</button></div>' +
       '<div class="sh-npd"><button data-npk="w" class="' + (n.k === 'w' ? 'on' : '') + '"><small>Genişlik</small><b>' + esc(n.w || '0') + '</b></button><span>×</span>' +
       '<button data-npk="h" class="' + (n.k === 'h' ? 'on' : '') + '"><small>Yükseklik</small><b>' + esc(n.h || '0') + '</b></button></div>' +
       '<div class="sh-npg">' +
@@ -706,7 +709,7 @@
     else if (k === '⌫') v = v.slice(0, -1)
     else if (n.inch) {
       if (n.fresh) v = ''
-      if (v.length < 10) v = (v + (k === '␣' ? ' ' : k)).replace(/^0+(?=\d)/, '').replace(/^\s+/, '')
+      if (v.length < 14) v = (v + (k === '␣' ? ' ' : k)).replace(/^0+(?=\d)/, '').replace(/^\s+/, '')
     } else {
       if (n.fresh) v = ''
       if (v.length < 5) v = (v + k).replace(/^0+/, '')
@@ -723,7 +726,7 @@
       // değiştirilmeyen ölçü olduğu gibi kalır (kesir yuvarlaması ölçüyü oynatmaz)
       w = n.w === OZ.inchBox(n.w0) ? n.w0 : Math.round(OZ.inchParse(n.w))
       h = n.h === OZ.inchBox(n.h0) ? n.h0 : Math.round(OZ.inchParse(n.h))
-      if (!(w >= 200 && w <= 12000 && h >= 200 && h <= 6000)) return toast('Ölçü 7 7/8" – 472 7/16" × 7 7/8" – 236 1/4" arası olmalı')
+      if (!(w >= 200 && w <= 12000 && h >= 200 && h <= 6000)) return toast('Ölçü ' + dimV(200) + ' – ' + dimV(12000) + ' × ' + dimV(200) + ' – ' + dimV(6000) + ' arası olmalı')
     }
     if (!(w >= 200 && w <= 12000 && h >= 200 && h <= 6000)) return toast('Ölçü 200–12000 × 200–6000 mm arası olmalı')
     var i = n.i,
