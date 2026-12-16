@@ -12341,8 +12341,23 @@
       return cat
     }
   }
+  // v13.190 ARTEVO Uf (kullanıcı 16.12: "artevonun değerlerini doğru hesaplaman lazım uf ve ug ve uw olarak" → "uf 0,81"):
+  // REHAU ARTEVO profil Uf 0,97 → 0,81 W/m²K (varsayılan + kayıtlı katalog, her yüklemede). Fiyat değil, yalnız Uw hesabı (EN ISO 10077: Ag·Ug + Af·Uf + Lg·Ψg).
+  var ARTEVO_UF = 0.81
+  function ufFix(cat, defs) {
+    try {
+      if (defs && defs.series && defs.series.REHAU_ARTEVO) defs.series.REHAU_ARTEVO.uf = ARTEVO_UF
+      var sr = cat && cat.series && cat.series.REHAU_ARTEVO
+      if (!sr || sr.uf === ARTEVO_UF) return cat
+      var se = Object.assign({}, cat.series)
+      se.REHAU_ARTEVO = Object.assign({}, sr, { uf: ARTEVO_UF })
+      return Object.assign({}, cat, { series: se })
+    } catch (e) {
+      return cat
+    }
+  }
   function inovaFix(cat, defs) {
-    cat = rwFix(mvFix(cat))
+    cat = ufFix(rwFix(mvFix(cat)), defs)
     try {
       if (defs && defs.hardware && defs.hardware[INOVA_HW]) defs.hardware[INOVA_HW].price = INOVA_EUR
       var h = cat && cat.hardware && cat.hardware[INOVA_HW]
@@ -12409,6 +12424,16 @@
       v: 6, from: '2026-12-16', g2r: 1.27,
       g2s: ['REHAU_SYNEGO', 'REHAU_SYNEGO_COMPACT', 'REHAU_SYNEGO_NL', 'REHAU_SYNEGO_HST', 'REHAU_SYNEGO_SLIDE', 'REHAU_INOVA', 'REHAU_SLINOVA', 'REHAU_SLINOVA_X', 'REHAU_BRILLANT', 'REHAU_ED70_KRISTAL'],
       // v13.189 (kullanıcı 16.12: "adopende 2. grup renk yok, beyaz ve renkli var sadece, hemen geri al"): ADOPEN serileri listeden çıktı → 2. grup renkte renkli fiyat
+    },
+    {
+      // v13.190 yeni cam (kullanıcı 16.12: "6+24+6 temp lowe cam da eklemen lazım, fiyatını glass tool'dan bizim hesaplama şekli ile hesapla"):
+      // GlassTool'un kendi hesabı (RE + %7 cam zammı): 6 Temp. Low-E 80/64 (#2) + 24 Argon + 6 Temperli, sıcak kenar → 108,90 €/m²
+      // (çift cam 47,28 + Temp. Low-E 12,5 + 2 × 6 mm kalınlık 9,2 + 2 × temper 8,5 + 24 mm boşluk 2,1 + sıcak kenar 4,5 = 101,78 × 1,07).
+      // Ug / g / LT / Rw / ağırlık GlassTool performans hesabından. Yalnız ekleme: kayıtlı katalogda yoksa eklenir, eski projeler değişmez.
+      v: 7,
+      addGl: {
+        TP6246SN: { key: 'TP6246SN', name: '6+24+6 Isıcam Sinerji Temperli', price: 108.9, category: 'Isıcam Sinerji (Low-E)', ug: 1.2, thicknessMm: 36, weightKgPerM2: 30, solarFactor: 60, lightTransmittance: 78, lrExt: 12, shadingCoeff: 0.69, rwDb: 34, ozkRw: 2, sisecamSpec: '6T(#2) + 24 Ar + 6T · LT %78 · g %60 · Rw 34 dB', frosted: false, ozkStyle: 'lowe', ozkComp: '6+24+6', ozkIgu: true, ozkTriple: false, ozkHk: 1 },
+      },
     },
   ]
   var PB_VER = PB[PB.length - 1].v
@@ -12522,12 +12547,16 @@
             if (!defs.hardware[k]) defs.hardware[k] = Object.assign({}, b.add[k])
           })
         if (b.v === 4 && defs) pb4Apply(defs, true)
+        if (b.addGl && defs && defs.glasses)
+          Object.keys(b.addGl).forEach(function (k) {
+            if (!defs.glasses[k]) defs.glasses[k] = Object.assign({}, b.addGl[k])
+          })
       })
       // varsayılandan kopyalanan yeni katalog zaten yeni birimde doğar → bir daha çevrilmez
       if (defs && typeof defs === 'object') defs.ozkPB = PB_VER
       var have = (cat && +cat.ozkPB) || 0
       if (!cat || !cat.series || have >= PB_VER) return cat
-      var ser = Object.assign({}, cat.series), hwo = cat.hardware ? Object.assign({}, cat.hardware) : null
+      var ser = Object.assign({}, cat.series), hwo = cat.hardware ? Object.assign({}, cat.hardware) : null, gla = null
       PB.forEach(function (b) {
         if (b.v <= have) return
         if (b.series && ser[b.series] && ser[b.series].profiles) ser[b.series] = pbSetSeries(ser[b.series], b.set)
@@ -12542,10 +12571,15 @@
         if (b.add && hwo)
           Object.keys(b.add).forEach(function (k) {
             if (!hwo[k]) hwo[k] = Object.assign({}, b.add[k])
+          })        // yeni cam: kayıtlı katalogda yoksa eklenir (fiyat zaten cam zammı dahil → ozkHk)
+        if (b.addGl && cat.glasses)
+          Object.keys(b.addGl).forEach(function (k) {
+            if (!(gla || cat.glasses)[k]) { gla = gla || Object.assign({}, cat.glasses); gla[k] = Object.assign({}, b.addGl[k]) }
           })
       })
       var out = Object.assign({}, cat, { series: ser, ozkPB: PB_VER })
       if (hwo) out.hardware = hwo
+      if (gla) out.glasses = gla
       if (have < 4) {
         if (out.glasses) out.glasses = Object.assign({}, out.glasses)
         if (out.extras) out.extras = Object.assign({}, out.extras)

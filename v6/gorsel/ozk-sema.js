@@ -632,7 +632,17 @@
     aeLast = k
   }
   document.addEventListener('keydown', function (e) {
-    if (e.key !== 'Enter' || !e.target || e.target.tagName !== 'INPUT') return
+    if (!e.target || e.target.tagName !== 'INPUT') return
+    // Tab da Enter gibi (kullanıcı 16.12: "ölçü girdikten sonra tab'a bastığımızda enter işlevi gibi bir sonraki ölçüye atsın,
+    // en ölçüsünden boy ölçüsüne"): Genişlik'te Tab → kutunun kendi Enter'ı (ölçü işlenir) + imleç Yükseklik'e. Shift+Tab olağan.
+    if (e.key === 'Tab' && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey) {
+      if (e.target !== dimInput('Genişlik (W)') || !dimInput('Yükseklik (H)')) return
+      e.preventDefault()
+      e.stopPropagation()
+      e.target.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true, cancelable: true }))
+      return
+    }
+    if (e.key !== 'Enter') return
     var w = dimInput('Genişlik (W)')
     if (e.target !== w) return
     var h = dimInput('Yükseklik (H)')
