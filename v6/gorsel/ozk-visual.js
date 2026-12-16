@@ -12402,6 +12402,13 @@
       // eski hâlinde ("bütün alt") çakılır: pos.thresholdSpan = 'full' (pbPin 'thr|…' işareti; "Kopya — yeni teklif no" kaldırır).
       v: 5, from: '2026-12-16', thr: true,
     },
+    {
+      // v13.186 2. grup renk listesiz serilerde (kullanıcı 15.12: "diğer modellerde 2. grup renk fiyat farkı ne kadar ise hesapla … uygula"):
+      // listede 2. grup fiyatı olan ED70 (+%33) / ARTEVO (+%24) / S 717 (+%23) ortalaması → 2. grup renkte renkli fiyat × 1,27 (profil, açılı,
+      // kemerli; Maliyet'te "Renkli 2. grup"). Bu tarihten önceki projeler eski hâliyle (renkli) çakılır: priceOverrides 'g2x|<seri>' = 1.
+      v: 6, from: '2026-12-16', g2r: 1.27,
+      g2s: ['REHAU_SYNEGO', 'REHAU_SYNEGO_COMPACT', 'REHAU_SYNEGO_NL', 'REHAU_SYNEGO_HST', 'REHAU_SYNEGO_SLIDE', 'REHAU_INOVA', 'REHAU_SLINOVA', 'REHAU_SLINOVA_X', 'REHAU_BRILLANT', 'REHAU_ED70_KRISTAL', 'ATLANTIK_750', 'PASIFIK_888', 'AKDENIZ_HEBESCHIEBE', 'THERMO_SLIDE_770', 'PERGE_SURME'],
+    },
   ]
   var PB_VER = PB[PB.length - 1].v
   function pbSetSeries(sr, set, shape) {
@@ -12428,6 +12435,13 @@
   function isG2(h, m) {
     return colG2(h) || colG2(m)
   }
+  // v13.186: listede 2. grup fiyatı olmayan seride 2. grup oranı (eski projede 'g2x|<seri>' çakılıysa 0 → renkli fiyat, eskisi gibi)
+  function g2r(sk, ov) {
+    var b = PB[5]
+    if (!b || b.v !== 6 || b.g2s.indexOf(sk) < 0) return 0
+    if (ov && ov['g2x|' + sk]) return 0
+    return b.g2r
+  }
   // açılı / kemerli: programın anahtar sırası (pervazlı kasa → angledRenovationFrame ?? angledFrame; kapı kanadı → angledDoorSash ?? angledSash)
   function shK(te) {
     var r = te && te.role
@@ -12439,15 +12453,16 @@
     return []
   }
   // renkli şekil fiyatı: listede (…C / …C2) varsa o, yoksa programın beyaz × 1,2'si (fb)
-  function shC(B, keys, fb, t2) {
-    if (!B) return fb
+  function shC(B, keys, fb, t2, r2) {
+    var x = function (c) { return t2 && r2 ? Math.round(c * r2 * 100) / 100 : c }
+    if (!B) return x(fb)
     for (var i = 0; i < keys.length; i++) {
       var k = keys[i]
       if (B[k] == null) continue
       var c = B[k + 'C'] != null ? B[k + 'C'] : fb
-      return t2 && B[k + 'C2'] != null ? B[k + 'C2'] : c
+      return t2 && B[k + 'C2'] != null ? B[k + 'C2'] : x(c)
     }
-    return fb
+    return x(fb)
   }
   // seriye özel ek profil fiyatı (liste): kasa yükseltme (ölçüye göre 20 / 40-45 mm) ve ek pervaz; yoksa katalogdaki ortak fiyat
   var XP = {
@@ -12639,6 +12654,17 @@
               var o = b.trims[k]
               T3.forEach(function (t, i) { put('extra|' + k + '|' + t, o[i ? 1 : 0]) })
             })
+          return
+        }
+        if (b.g2s) {
+          if (d && d >= b.from) return
+          if (js === null) js = JSON.stringify(pr.positions)
+          b.g2s.forEach(function (k) {
+            if (js.indexOf('"' + k + '"') < 0) return
+            ov = ov || Object.assign({}, pr.priceOverrides && typeof pr.priceOverrides === 'object' ? pr.priceOverrides : {})
+            pin = pin || Object.assign({}, pr.pbPin || {})
+            if (!Object.prototype.hasOwnProperty.call(ov, 'g2x|' + k)) { ov['g2x|' + k] = 1; pin['g2x|' + k] = 1 }
+          })
           return
         }
         if (b.thr) {
@@ -15847,6 +15873,7 @@
     notesHdr: notesHdr,
     pbVer: PB_VER,
     isG2: isG2,
+    g2r: g2r,
     colG2: colG2,
     shK: shK,
     shC: shC,
