@@ -13210,6 +13210,11 @@
       hwSet: { ROTO_SURME_CIFT_KOL: [61.74, 123.48] },
       cplOld: { white: 14.5, colored: 17.8 },
     },
+    {
+      // v13.205 sineklik kapı kanadı 50 → 60 € (FS_PC). Bu tarihten önceki projelere eski 50 € çakılır (üç sineklik türü, |door anahtarı).
+      v: 9, from: '2026-12-17',
+      fsDoorOld: 50,
+    },
   ]
   var PB_VER = PB[PB.length - 1].v
   function pbSetSeries(sr, set, shape) {
@@ -13743,6 +13748,18 @@
           }
           return
         }
+        if (b.fsDoorOld) {
+          if (d && d >= b.from) return
+          if (js === null) js = JSON.stringify(pr.positions)
+          if (js.indexOf('"flyscreen') < 0) return
+          ov = ov || Object.assign({}, pr.priceOverrides && typeof pr.priceOverrides === 'object' ? pr.priceOverrides : {})
+          pin = pin || Object.assign({}, pr.pbPin || {})
+          ;['SABIT', 'MENTESELI', 'PILELI'].forEach(function (t) {
+            var k = 'extra|FLYSCREEN_' + t + '|door'
+            if (!Object.prototype.hasOwnProperty.call(ov, k)) { ov[k] = b.fsDoorOld; pin[k] = b.fsDoorOld }
+          })
+          return
+        }
         if (b.thr) {
           if (d && d >= b.from) return
           pin = pin || Object.assign({}, pr.pbPin || {})
@@ -13914,7 +13931,9 @@
   // v13.130 sineklik fiyatı adet (kullanıcı 09.12: "m2 olarak değil adet olarak … pencerelerde kanat başına 40 euro, kapılarda 50,
   //   sürmelerde 60; duble olduğunda da yine çarpı iki"): her parça bir adet; tür pencere / kapı / sürme. Fiyat €, katalog kuralıyla
   //   (Maliyet'te kalem kalem düzenlenebilir, anahtar extra|FLYSCREEN_x|win/door/slide).
-  var FS_PC = { win: [40, 'pencere kanadı'], door: [50, 'kapı kanadı'], slide: [60, 'sürme kanat'] }
+  // v13.205 (kullanıcı 16.12: "zarar ettirme aga düzelt"): kapı kanadı 50 → 60 € (plise kapı alışı sürmeyle aynı 47,55 / 52,30; renkli
+  //   kapıda 50 € zarardı). Eski projelere fiyat defteri v9 ile 50 € çakılır (verilmiş teklif oynamaz).
+  var FS_PC = { win: [40, 'pencere kanadı'], door: [60, 'kapı kanadı'], slide: [60, 'sürme kanat'] }
   function fsPcs(sp) {
     var ps = (sp && sp.parts && sp.parts.length) ? sp.parts : [{ w: sp && sp.outerW, h: sp && sp.outerH, k: 'all' }]
     var by = {}, out = []
