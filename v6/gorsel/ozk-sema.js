@@ -531,7 +531,7 @@
     if (OZ.isRO && OZ.isRO()) return OZ.roBlock && OZ.roBlock()
     var d = String(el.getAttribute('data-ozk-dim') || '').match(/^(c?)([wh]):([\d.]+)$/)
     if (!d) return
-    if (d[1]) return OZ.toast && OZ.toast('Birleşik birimde ölçüyü sağ paneldeki birim kutularından gir')
+    // v13.194 birleşik pozda da toplam ölçü yazılır (kullanıcı 16.12): fark ana birime eklenir (diğer birimler aynı kalır)
     var pos = A.list && A.list[A.idx]
     if (!pos || pos.id !== el.getAttribute('data-ozk-pid')) return OZ.toast && OZ.toast('Önce bu pozu seç')
     var key = d[2] === 'w' ? 'width' : 'height', shown = +d[3]
@@ -562,10 +562,13 @@
       if (nv < 200) return OZ.toast && OZ.toast('Ölçü çok küçük (en az 200 mm)')
       var p = {}
       p[key] = nv
-      A.patch(p)
+      // birleşik pozda seçili birim üst / yan birim olabilir: ölçü her zaman ana birime (pozun kendisine) yazılır
+      if (A.upd && (pos.coupledUnits || []).length) A.upd(A.idx, function (x) { return Object.assign({}, x, p) })
+      else A.patch(p)
     }
     inp.addEventListener('keydown', function (e) {
       if (e.key === 'Enter') { e.preventDefault(); apply() }
+      else if (e.key === 'Tab') { e.preventDefault(); dimTab(el, e.shiftKey, apply) }
       else if (e.key === 'Escape') { done = true; dimClose() }
       e.stopPropagation()
     })
@@ -582,10 +585,108 @@
     ev.preventDefault()
     dimEdit(t)
   }, true)
+  // v13.194 çizimdeki ölçü kutusunda Tab = kaydet + sıradaki ölçü (kullanıcı 16.12: "buralara da tab basınca diğer ölçü girme yerine atsın"):
+  // sıra toplam genişlik → toplam yükseklik → birim ölçüleri (çizimdeki sırayla); Shift+Tab geri. Ölçü değişince çizim yeniden çizildiği
+  // için sıradaki yazı anahtarıyla (tür + yön + birim) yeniden bulunur.
+  function dimKey(e) {
+    if (e.hasAttribute('data-ozk-dim')) return 'd' + String(e.getAttribute('data-ozk-dim')).replace(/^c/, '').charAt(0)
+    return 'u' + String(e.getAttribute('data-ozk-cu') || '').split(':').slice(0, 2).join(':')
+  }
+  function dimList(pid) {
+    var seen = {}, d = [], u = []
+    Array.prototype.forEach.call(document.querySelectorAll('[data-ozk-dim],[data-ozk-cu]'), function (e) {
+      if (e.getAttribute('data-ozk-pid') !== pid) return
+      var r = e.getBoundingClientRect()
+      if (!(r.width > 0)) return
+      var k = dimKey(e)
+      if (seen[k]) return
+      seen[k] = 1
+      ;(k.charAt(0) === 'd' ? d : u).push({ k: k, el: e })
+    })
+    d.sort(function (a, b) { return a.k < b.k ? 1 : -1 }) // dw, dh
+    return d.concat(u)
+  }
+  function dimTab(el, back, apply) {
+    var pid = el.getAttribute('data-ozk-pid'), L = dimList(pid), k = dimKey(el)
+    var i = L.findIndex(function (x) { return x.k === k })
+    var nk = L.length > 1 && i >= 0 ? L[(i + (back ? L.length - 1 : 1)) % L.length].k : null
+    apply()
+    if (!nk) return
+    setTimeout(function () {
+      var t = dimList(pid).filter(function (x) { return x.k === nk })[0]
+      if (t) (t.k.charAt(0) === 'd' ? dimEdit : cuEdit)(t.el)
+    }, 140)
+  }
+  // v13.194 birleşik pozda birim ölçüsü (sağdaki B2 / Ana yükseklik zinciri, alttaki birim genişlikleri) tıklanınca o birimin
+  // ölçüsü yazılır (kullanıcı 16.12). Gösterilen = birimin toplam ölçüsü (panjur kutusu / "ölçüye ekle" yükseltme dahil) → fark korunur.
+  function cuEdit(el) {
+    var A = OZ.ae
+    if (!A) return OZ.toast && OZ.toast('Çizim hazırlanıyor…')
+    if (OZ.isRO && OZ.isRO()) return OZ.roBlock && OZ.roBlock()
+    var d = String(el.getAttribute('data-ozk-cu') || '').match(/^([wh]):(\d+):([\d.]+)$/)
+    if (!d) return
+    var pos = A.list && A.list[A.idx]
+    if (!pos || pos.id !== el.getAttribute('data-ozk-pid')) return OZ.toast && OZ.toast('Önce bu pozu seç')
+    var key = d[1] === 'w' ? 'width' : 'height', ui = +d[2], shown = +d[3]
+    var cus = pos.coupledUnits || [], unit = ui === 0 ? pos : cus[ui - 1]
+    if (!unit) return
+    var u = document.documentElement.hasAttribute('data-ozk-inch') ? 'in' : 'mm'
+    var lbl = String(el.textContent || '').trim()
+    dimClose()
+    var r = el.getBoundingClientRect()
+    var box = (dimBox = document.createElement('div'))
+    box.className = 'ozk-dimedit'
+    box.style.cssText = 'position:fixed;z-index:2147483000;left:' + Math.max(4, r.left + r.width / 2 - 78) + 'px;top:' + Math.max(4, r.top + r.height / 2 - 20) + 'px'
+    box.innerHTML = '<input inputmode="decimal" autocomplete="off" aria-label="' + (ui ? 'B' + (ui + 1) : 'Ana birim') + ' ' + (key === 'width' ? 'genişlik' : 'yükseklik') + '"><span>' + (u === 'in' ? '″' : 'mm') + '</span>'
+    document.body.appendChild(box)
+    var inp = box.querySelector('input')
+    inp.value = u === 'in' ? lbl.replace(/["”″]/g, '').trim() : String(Math.round(shown))
+    var v0 = inp.value, done = false
+    function apply() {
+      if (done) return
+      done = true
+      if (inp.value.trim() === v0.trim()) return dimClose()
+      var mm = parseLen(inp.value, u)
+      dimClose()
+      if (!isFinite(mm) || mm <= 0 || Math.abs(mm - shown) < 0.05) return
+      var nv = Math.round(((+unit[key] || 0) + (mm - shown)) * 10) / 10
+      var min = ui ? 100 : 200
+      if (nv < min) return OZ.toast && OZ.toast('Ölçü çok küçük (en az ' + min + ' mm)')
+      var o = {}
+      o[key] = nv
+      if (!A.upd) return OZ.toast && OZ.toast('Çizim hazırlanıyor…')
+      // poza (ana birim) ya da birleşik birime yazılır; seçili birim hangisi olursa olsun
+      A.upd(A.idx, function (x) {
+        if (ui === 0) return Object.assign({}, x, o)
+        var nc = (x.coupledUnits || []).slice()
+        if (!nc[ui - 1]) return x
+        nc[ui - 1] = Object.assign({}, nc[ui - 1], o)
+        return Object.assign({}, x, { coupledUnits: nc })
+      })
+    }
+    inp.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); apply() }
+      else if (e.key === 'Tab') { e.preventDefault(); dimTab(el, e.shiftKey, apply) }
+      else if (e.key === 'Escape') { done = true; dimClose() }
+      e.stopPropagation()
+    })
+    inp.addEventListener('blur', apply)
+    setTimeout(function () {
+      inp.focus()
+      inp.select()
+    }, 0)
+  }
+  document.addEventListener('click', function (ev) {
+    var t = ev.target && ev.target.closest && ev.target.closest('[data-ozk-cu]')
+    if (!t) return
+    ev.stopPropagation()
+    ev.preventDefault()
+    cuEdit(t)
+  }, true)
   if (!document.getElementById('ozk-dimedit-css')) {
     var st = document.createElement('style')
     st.id = 'ozk-dimedit-css'
-    st.textContent = '[data-ozk-dim]{cursor:text}[data-ozk-dim]:hover{filter:brightness(1.25)}' +
+    st.textContent = '[data-ozk-dim],[data-ozk-cu]{cursor:text}[data-ozk-dim]:hover,[data-ozk-cu]:hover{filter:brightness(1.35)}[data-ozk-cu]{text-decoration:underline dotted}' +
       '.ozk-dimedit{display:flex;align-items:center;gap:4px;padding:4px 8px;border-radius:10px;background:#0f1520;border:2px solid #f0c462;box-shadow:0 6px 24px rgba(0,0,0,.45)}' +
       '.ozk-dimedit input{width:110px;height:30px;border:0;outline:0;background:transparent;color:#fff;font:700 16px "JetBrains Mono",monospace;text-align:right}' +
       '.ozk-dimedit span{color:#f0c462;font:700 13px "JetBrains Mono",monospace}' +

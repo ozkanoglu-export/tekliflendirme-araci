@@ -845,6 +845,29 @@ def _dh(m):
 sub(rf'({ID})\.jsx\("rect",\{{x:({ID})-({ID})\*3\.3,y:({ID})-\3\*\.75,width:\3\*6\.6,height:\3\*1\.4,rx:6,fill:({ID})\?"#ffffff":"#0a0d12",stroke:{ID},strokeWidth:{ID}\*\.7\}}\),\1\.jsx\("text",\{{x:\2,y:\4\+\3\*\.32,textAnchor:"middle",fill:{ID},fontSize:\3,fontWeight:"800",fontFamily:"JetBrains Mono, monospace",children:{ID}\(({ID}),{ID}\)\}}\)',
     lambda m: _dh(m), 'toplam yükseklik yazısı (rect + text)')
 print('  ✓ çizim: Kaydet · Sonraki poz + toplam ölçü yazısına tıkla → ölçü kutusu')
+# v13.194 bağ profili seriye göre liste fiyatı (ozk-visual.js cpl; eski projelerde fiyat defteri v8 eski fiyatı çakar)
+# v13.194 dışa açılır pencere: çift açılım → tek açılım + tek açılım aksesuarı (ozk-visual.js outPatch)
+sub(E('onClick:()=>we({openDirection:"outward"}),className:`rounded-lg border py-1 text-[10.5px] font-semibold transition ${Tt.openDirection==="outward"?'),
+    lambda m: 'onClick:()=>we(window.OZKV&&OZKV.outPatch?OZKV.outPatch(Tt,Qe):{openDirection:"outward"}),className:`rounded-lg border py-1 text-[10.5px] font-semibold transition ${Tt.openDirection==="outward"?',
+    'dışa açılır pencere: tek açılım + aksesuar')
+sub(E('const se=e.extras.COUPLER_PROFILE,'), lambda m: 'const se=(window.OZKV&&OZKV.cpl?OZKV.cpl(e,i):null)||e.extras.COUPLER_PROFILE,', 'birleşik: bağ profili seriye göre fiyat')
+# v13.194 (kullanıcı 16.12, kemerli B2 + sürme ekran görüntüsü: "bu yerlere elle tıklayıp giremiyorum"): birleşik pozda sağdaki birim
+# yükseklik zinciri (B2 260 · Ana 1070) ve alttaki birim genişlik zinciri tıklanınca o birimin ölçüsü yazılır (ozk-sema.js cuEdit).
+# data-ozk-cu = w/h : birim sırası (0 = ana birim) : gösterilen ölçü. "Ana" satırında birden çok yan yana birim varsa tıklanmaz.
+_CUA = '...(!C&&__U>=0?{"data-ozk-cu":"__K:"+__U+":"+Math.round(__V),"data-ozk-pid":' + _grp + '.id,title:"__T"}:{}),'  # C = kâğıt (teklif / ünite çizimi)
+sub(E('.forEach(be=>D.push({y1:Z+be.offsetY,y2:Z+be.offsetY+be.geo.H_total,h:be.geo.H_total,lbl:`B${be.unitIndex+1}`}))'),
+    lambda m: '.forEach(be=>D.push({y1:Z+be.offsetY,y2:Z+be.offsetY+be.geo.H_total,h:be.geo.H_total,lbl:`B${be.unitIndex+1}`,ui:be.unitIndex}))',
+    'birleşik: üst / alt birim yükseklik zinciri (birim sırası)', expected=2)
+sub(E('D.push({y1:Z+be,y2:Z+Ve,h:Math.round(Ve-be),lbl:"Ana"})'),
+    lambda m: 'D.push({y1:Z+be,y2:Z+Ve,h:Math.round(Ve-be),lbl:"Ana",ui:Me.length===1?0:-1})', 'birleşik: ana birim yükseklik (birim sırası)')
+sub(E('n.jsx("text",{x:B+14,y:lt,textAnchor:"middle",fill:te,fontSize:ue*.92,fontWeight:"700",fontFamily:"JetBrains Mono, monospace",transform:`rotate(-90 ${B+14} ${lt})`,children:be.h})'),
+    lambda m: 'n.jsx("text",{' + _CUA.replace('__K', 'h').replace('__U', 'be.ui').replace('__V', 'be.h').replace('__T', 'Birim yüksekliğini değiştirmek için tıkla') +
+    'x:B+14,y:lt,textAnchor:"middle",fill:te,fontSize:ue*.92,fontWeight:"700",fontFamily:"JetBrains Mono, monospace",transform:`rotate(-90 ${B+14} ${lt})`,children:be.h})',
+    'birleşik: birim yüksekliğine tıkla → ölçü')
+sub(E('n.jsx("text",{x:(me+Ge)/2,y:Ae+ue*1.1,textAnchor:"middle",fill:te,fontSize:ue,fontWeight:"700",fontFamily:"JetBrains Mono, monospace",children:B.geo.W_total})'),
+    lambda m: 'n.jsx("text",{' + _CUA.replace('__K', 'w').replace('__U', 'B.unitIndex').replace('__V', 'B.geo.W_total').replace('__T', 'Birim genişliğini değiştirmek için tıkla') +
+    'x:(me+Ge)/2,y:Ae+ue*1.1,textAnchor:"middle",fill:te,fontSize:ue,fontWeight:"700",fontFamily:"JetBrains Mono, monospace",children:B.geo.W_total})',
+    'birleşik: birim genişliğine tıkla → ölçü')
 # Orta kayıt araç çubuğu (kullanıcı 14.12, ABT örneği): "Birimler: … ⧉ Çoğalt" satırında Dikey / Yatay kayıt +, Eşitle (Ctrl+Q),
 # Kaydı kaldır (ozk-sema.js mlBar → ozk-visual.js mlAdd / mlEqual / mlDel). Bağlam: seçili bölme, birim (poz ya da birleşik
 # birim), programın ağaç güncelleme işlevi (geri al dahil), bildirim; yalnız açılır (casement) serilerde.

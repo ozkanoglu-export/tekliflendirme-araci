@@ -13172,6 +13172,15 @@
         TP6246SN: { key: 'TP6246SN', name: '6+24+6 Isıcam Sinerji Temperli', price: 108.9, category: 'Isıcam Sinerji (Low-E)', ug: 1.2, thicknessMm: 36, weightKgPerM2: 30, solarFactor: 60, lightTransmittance: 78, lrExt: 12, shadingCoeff: 0.69, rwDb: 34, ozkRw: 2, sisecamSpec: '6T(#2) + 24 Ar + 6T · LT %78 · g %60 · Rw 34 dB', frosted: false, ozkStyle: 'lowe', ozkComp: '6+24+6', ozkIgu: true, ozkTriple: false, ozkHk: 1 },
       },
     },
+    {
+      // v13.194 (kullanıcı 16.12: "bağ profili sana attığım exceldeki gibi olsun … bütün doğramalarda kanat başına tutar atacak şekilde,
+      // exceldeki fiyatları baz alarak, slinova falan fark etmeksizin"): (1) birleşik pozun bağ profili 14,50 / 17,80 €/m yerine serinin liste
+      // H-bağ fiyatı (CPL / cpl()); (2) İthal Roto basit sürme kanat aksesuarı listedeki gibi kanat başına 123,48 € (v13.138'de 61,74'e
+      // inmişti; yerli 46,36 ve 4 kanat orta kanat seti 123,48 zaten kanat başına liste fiyatı). Bu tarihten önceki projelere eski fiyat çakılır.
+      v: 8, from: '2026-12-17',
+      hwSet: { ROTO_SURME_CIFT_KOL: [61.74, 123.48] },
+      cplOld: { white: 14.5, colored: 17.8 },
+    },
   ]
   var PB_VER = PB[PB.length - 1].v
   function pbSetSeries(sr, set, shape) {
@@ -13249,6 +13258,31 @@
     if (g2 && row[2] != null) return { p: row[2], t: 'colored2' }
     return { p: row[1], t: 'colored' }
   }
+  // v13.194 birleşik pozun bağ profili (H-bağ) seriye göre liste fiyatı [beyaz, renkli, 2. grup] (YURT DIŞI SATIŞ PDF'leri):
+  // ED70 (Euro 70 kasa 64) 3,01 / 3,01 / 3,51 · ARTEVO 5,59 / 3,89 / 3,89 · S 717 3,41 · ADOPEN (bağ profili ince) 1,47 / 1,47.
+  // Listede olmayan REHAU serileri katalogdaki REHAU bağ profili (70 mm: Nr.1 BT70, 80 mm+: SYNEGO/ARTEVO 3/80). Eski projelerde
+  // 'extra|COUPLER_PROFILE|…' eski fiyatla çakılıdır (fiyat defteri v8) → Mi() o değeri kullanır.
+  var CPL = { REHAU_ED70: [3.01, 3.01, 3.51], REHAU_ARTEVO: [5.59, 3.89, 3.89], REHAU_S717: [3.41, 3.41, 3.41] }
+  function cpl(cat, pos) {
+    try {
+      var base = cat && cat.extras && cat.extras.COUPLER_PROFILE
+      if (!base || !pos) return null
+      var sk = pos.series, sr = cat.series && cat.series[sk], row = CPL[sk]
+      if (!row && sr) {
+        var br = String(sr.brand || '').toUpperCase()
+        if (br.indexOf('ADOPEN') >= 0) row = [1.47, 1.47]
+        else if (br.indexOf('REHAU') >= 0) {
+          var x = cat.extras[(+sr.thickness || 0) <= 70 ? 'REHAU_CONNECT_70' : 'REHAU_CONNECT_SYNEGO']
+          if (x) row = [x.price, x.colored != null ? x.colored : x.price]
+        }
+      }
+      if (!row) return null
+      var C = cat.colors || {}, g2 = row[2] != null && isG2(C[pos.color], C[pos.colorOutside || pos.color])
+      return Object.assign({}, base, { price: row[0], colored: g2 ? row[2] : row[1] })
+    } catch (e) {
+      return null
+    }
+  }
   // S 717 basit sürme (REHAU): geometri / kesinti / sınırlar SLINOVA'dan (basit sürme, iki ray); fiyat listeden; orta kayıt + kenet kanada dahil (0)
   function s717(sl) {
     if (!sl || !sl.profiles) return null
@@ -13284,6 +13318,11 @@
             if (!defs.hardware[k]) defs.hardware[k] = Object.assign({}, b.add[k])
           })
         if (b.v === 4 && defs) pb4Apply(defs, true)
+        if (b.hwSet && defs && defs.hardware)
+          Object.keys(b.hwSet).forEach(function (k) {
+            var h = defs.hardware[k]
+            if (h) h.price = b.hwSet[k][1]
+          })
         if (b.addGl && defs && defs.glasses)
           Object.keys(b.addGl).forEach(function (k) {
             if (!defs.glasses[k]) defs.glasses[k] = Object.assign({}, b.addGl[k])
@@ -13303,6 +13342,12 @@
             // yeni birim fiyatındaysa (varsayılandan doğmuş) dokunma; değilse (eski 2 kanat fiyatı / elle yazılmış) aynı oranda
             if (h && h.price !== b.hw[k][0]) hwo[k] = Object.assign({}, h, { price: Math.round(h.price * b.unit * 100) / 100, name: b.hw[k][1] })
             else if (h) hwo[k] = Object.assign({}, h, { name: b.hw[k][1] })
+          })
+        // v13.194 liste fiyatı: kayıtlı katalogda eski fiyattaysa yeni fiyat (elle değiştirilmiş fiyata dokunulmaz)
+        if (b.hwSet && hwo)
+          Object.keys(b.hwSet).forEach(function (k) {
+            var h = hwo[k]
+            if (h && h.price === b.hwSet[k][0]) hwo[k] = Object.assign({}, h, { price: b.hwSet[k][1] })
           })
         // yeni kalem: kayıtlı katalogda yoksa eklenir (varsa — elle değiştirilmiş fiyat — dokunulmaz)
         if (b.add && hwo)
@@ -13437,6 +13482,23 @@
             pin = pin || Object.assign({}, pr.pbPin || {})
             if (!Object.prototype.hasOwnProperty.call(ov, 'g2x|' + k)) { ov['g2x|' + k] = 1; pin['g2x|' + k] = 1 }
           })
+          return
+        }
+        if (b.hwSet) {
+          if (d && d >= b.from) return
+          if (js === null) js = JSON.stringify(pr.positions)
+          ov = ov || Object.assign({}, pr.priceOverrides && typeof pr.priceOverrides === 'object' ? pr.priceOverrides : {})
+          pin = pin || Object.assign({}, pr.pbPin || {})
+          var put8 = function (k, v) {
+            if (Object.prototype.hasOwnProperty.call(ov, k)) return
+            ov[k] = v
+            pin[k] = v
+          }
+          Object.keys(b.hwSet).forEach(function (k) { put8('hw|' + k, b.hwSet[k][0]) })
+          if (/"coupledUnits":\[\{/.test(js)) {
+            put8('extra|COUPLER_PROFILE|white', b.cplOld.white)
+            put8('extra|COUPLER_PROFILE|colored', b.cplOld.colored)
+          }
           return
         }
         if (b.thr) {
@@ -14196,6 +14258,41 @@
       var op = hwOpening(h)
       if (f === 'door' || f === 'doorPair') op = op === 'tilt' ? null : op || (fill && fill !== cur ? 'turn' : null) // kapı vasistas olmaz
       if (op && leaf.opening !== op) out.opening = op
+    } catch (e) {}
+    return out
+  }
+  // v13.194 dışa açılır pencere (kullanıcı 16.12: "dış açılım pencere yaptığımda çift açılım olarak göstermesin, çift açılım aksesuarı ve
+  // fiyatı da atmasın … normal pencere aksesuarı atılıyor, rehau ise rehau ado ise ado ama keyfi adoya roto rehauya accado atabiliriz"):
+  // "Dışa Açılır"a basınca pencere kanadı (sash / pair) çift açılımdaysa tek açılım olur; kanada elle seçilmiş çift açılım aksesuarı varsa
+  // aynı markanın tek açılım karşılığı (HOK'ta HOK tek açılım) konur; aksesuar seçilmemişse program serinin markasına göre tek açılımı
+  // kendisi atar (REHAU → Roto, ADOPEN → yerli). Sonradan elle başka aksesuar / açılım seçilebilir; içe açılıra dönüş bir şey değiştirmez.
+  function outPatch(leaf, ser) {
+    var out = { openDirection: 'outward' }
+    try {
+      if (!leaf || (leaf.fill !== 'sash' && leaf.fill !== 'pair')) return out
+      var cat = APP && APP.getCatalog()
+      var hw = (cat && cat.hardware) || {}
+      var h = leaf.hardware ? hw[leaf.hardware] : null
+      if (leaf.fill === 'sash' && leaf.opening !== 'turn' && leaf.opening !== 'tilt') out.opening = 'turn'
+      var rehau = String((ser && ser.brand) || '').toUpperCase().indexOf('REHAU') >= 0
+      if (!h) {
+        // HOK'ta programın varsayılanı HOK çift açılım levyeli → serinin markasında HOK tek açılım
+        if (leaf.fill === 'pair' && hw[rehau ? 'AKS91001231' : 'AKS91001039']) out.hardware = rehau ? 'AKS91001231' : 'AKS91001039'
+        return out
+      }
+      var ithal = h.category === 'ithal_roto' || /^(i̇|İ)thal|roto|rehau/i.test(String(h.name || ''))
+      var main = String(h.name || '').split(' — ')[0]
+      if (leaf.fill === 'pair') {
+        if (/çift\s*(ac\.|aç\.|açılım)/i.test(main) && !/kilitli|barelli/i.test(main)) {
+          var k1 = ithal ? 'AKS91001231' : 'AKS91001039'
+          if (hw[k1]) out.hardware = k1
+        }
+        return out
+      }
+      if (hwOpening(h) === 'tiltturn' && h.category !== 'volkswagen') {
+        var k2 = ithal ? 'ROTO_TEK_ACILIM' : 'YERLI_TEK_ACILIM'
+        if (hw[k2]) out.hardware = k2
+      }
     } catch (e) {}
     return out
   }
@@ -16622,6 +16719,7 @@
     copyNames: copyNames,
     inchText: inchText,
     hwPatch: hwPatch,
+    outPatch: outPatch,
     isPsk: isPsk,
     psk3d: psk3d,
     muntinHex: muntinHex,
@@ -16646,6 +16744,7 @@
     pbVer: PB_VER,
     isG2: isG2,
     g2r: g2r,
+    cpl: cpl,
     colG2: colG2,
     shK: shK,
     shC: shC,
