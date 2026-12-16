@@ -851,6 +851,15 @@ sub(E('onClick:()=>we({openDirection:"outward"}),className:`rounded-lg border py
     lambda m: 'onClick:()=>we(window.OZKV&&OZKV.outPatch?OZKV.outPatch(Tt,Qe):{openDirection:"outward"}),className:`rounded-lg border py-1 text-[10.5px] font-semibold transition ${Tt.openDirection==="outward"?',
     'dışa açılır pencere: tek açılım + aksesuar')
 sub(E('const se=e.extras.COUPLER_PROFILE,'), lambda m: 'const se=(window.OZKV&&OZKV.cpl?OZKV.cpl(e,i):null)||e.extras.COUPLER_PROFILE,', 'birleşik: bağ profili seriye göre fiyat')
+# v13.196 birleşim türü: 90° köşe dönüş / açılı köşe (coupledUnits[k].joint; ozk-visual.js jnt) — seçimsiz pozda aynı
+sub(E('ne=re?"Yatay Birleştirme Profili":"Dikey Birleştirme Profili",G=l.tier==="colored"?se.colored??se.price:se.price,z=`extra|COUPLER_PROFILE|${l.tier}`'),
+    lambda m: '__j=(window.OZKV&&OZKV.jnt?OZKV.jnt(e,i,(i.coupledUnits||[])[q.unitIndex-1],o):null),ne=__j?__j.name:(re?"Yatay Birleştirme Profili":"Dikey Birleştirme Profili"),G=__j?(l.tier==="colored"?__j.colored:__j.price):(l.tier==="colored"?se.colored??se.price:se.price),z=__j?`extra|${__j.key}|${l.tier}`:`extra|COUPLER_PROFILE|${l.tier}`',
+    'birleşik: köşe dönüş fiyatı')
+sub(E('code:"COUPLER_PROFILE",quantity:Z'), lambda m: 'code:__j?__j.key:"COUPLER_PROFILE",quantity:Z', 'birleşik: köşe dönüş kodu')
+sub(E('code:`BIRL.${q.couplerBeforeMm}`,name:`${ne} (${q.couplerBeforeMm} mm)`'), lambda m: 'code:__j?__j.code:`BIRL.${q.couplerBeforeMm}`,name:`${ne} (${q.couplerBeforeMm} mm)`', 'birleşik: köşe dönüş kesim kodu')
+sub(E('n.jsxs("div",{className:"space-y-1 text-[10.5px]",children:[n.jsxs("div",{className:"flex items-center justify-between",children:[n.jsx("span",{className:"text-ink-300",children:Q?"Yatay Birleştirme Profili:":"Dikey Birleştirme Profili (BT70/80):"})'),
+    lambda m: 'n.jsxs("div",{className:"space-y-1 text-[10.5px]",children:[window.OZKV&&OZKV.jointUi?OZKV.jointUi(n,ft,__p=>qt(rt-1,__p)):null,n.jsxs("div",{className:"flex items-center justify-between",children:[n.jsx("span",{className:"text-ink-300",children:Q?"Yatay Birleştirme Profili:":"Dikey Birleştirme Profili (BT70/80):"})',
+    'birleşik: birleşim türü seçimi')
 # v13.194 (kullanıcı 16.12, kemerli B2 + sürme ekran görüntüsü: "bu yerlere elle tıklayıp giremiyorum"): birleşik pozda sağdaki birim
 # yükseklik zinciri (B2 260 · Ana 1070) ve alttaki birim genişlik zinciri tıklanınca o birimin ölçüsü yazılır (ozk-sema.js cuEdit).
 # data-ozk-cu = w/h : birim sırası (0 = ana birim) : gösterilen ölçü. "Ana" satırında birden çok yan yana birim varsa tıklanmaz.
@@ -966,6 +975,9 @@ sub(r'(([\w$]+)\.isAluPanelDoor\?"82 mm 4-Cam Alu Panel \(RC2\)":\(window\.OZKV\
 sub(rf'if\(({ID})\.fensterbank\.enabled&&({ID})\.push\(`Fensterbank Denizlik Profili \(\$\{{\1\.fensterbank\.profileWidthMm\}}mm / -\$\{{({ID})\.fensterbankH\}}mm\)`\)',
     lambda m: f'{OZ}&&OZKV.hingeFeat&&(_h=>_h&&{m.group(2)}.push(_h))(OZKV.hingeFeat({m.group(3)},{m.group(1)}));' + m.group(0),
     'Teklif özelliği: 3D ayarlı kapı menteşesi')
+sub(rf'if\(({ID})\.fensterbank\.enabled&&({ID})\.push\(`Fensterbank Denizlik Profili \(\$\{{\1\.fensterbank\.profileWidthMm\}}mm / -\$\{{({ID})\.fensterbankH\}}mm\)`\)',
+    lambda m: f'{OZ}&&OZKV.jntFeat&&(_h=>_h&&{m.group(2)}.push(_h))(OZKV.jntFeat({m.group(1)}));' + m.group(0),
+    'Teklif özelliği: köşe dönüş profili')
 
 # ---- Parçalı panjur (kullanıcı 07.12): shutter.split → her tam boy dikey bölmeye ayrı kutu. Fiyat m² aynı; split yoksa hiçbir şey değişmez ----
 sub(rf'(guideColor:({ID})\.guideColor\|\|{ID})(\}},frameExt:\{{enabled:!!{ID}\.frameExt\?\.enabled)',

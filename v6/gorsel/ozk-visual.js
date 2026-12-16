@@ -9809,6 +9809,8 @@
     ['Ara Profili', 'Intermediate Profile', 'Zwischenprofil', 'Profilé intermédiaire', 'Tussenprofiel', 'Profilo intermedio', 'Промежуточный профиль', 'بروفيل وسطي', 'Perfil intermedio', 'Perfil intermédio'],
     ['Ara Profil', 'Intermediate Profile', 'Zwischenprofil', 'Profilé intermédiaire', 'Tussenprofiel', 'Profilo intermedio', 'Промежуточный профиль', 'بروفيل وسطي', 'Perfil intermedio', 'Perfil intermédio'],
     ['Ara', 'Intermediate', 'Zwischen-', 'Intermédiaire', 'Tussen-', 'Intermedio', 'Промежуточный', 'وسطي', 'Intermedio', 'Intermédio'],
+    ['90° Köşe Dönüş Profili', '90° Corner Coupling Profile', '90°-Eckverbindungsprofil', 'Profil d’angle 90°', '90°-hoekkoppelprofiel', 'Profilo angolare 90°', 'Угловой соединительный профиль 90°', 'مقطع ربط زاوية 90°', 'Perfil de unión en esquina 90°', 'Perfil de união de canto 90°'],
+    ['Açılı Köşe (Erker) Profili', 'Angled Bay Corner Profile', 'Erker-Eckprofil (Winkel)', 'Profil d’angle oriel (angle variable)', 'Erker-hoekprofiel (schuine hoek)', 'Profilo angolare per bovindo', 'Угловой профиль эркера', 'مقطع زاوية مائلة (شرفة بارزة)', 'Perfil de esquina para mirador (ángulo)', 'Perfil de canto para bow-window (ângulo)'],
     ['3D Ayarlı Kapı Menteşesi', '3D-Adjustable Door Hinges', '3D-verstellbare Türbänder', 'Paumelles de porte réglables 3D', '3D-verstelbare deurscharnieren', 'Cerniere per porta regolabili 3D', 'Дверные петли с 3D-регулировкой', 'مفصلات باب قابلة للضبط ثلاثي الأبعاد', 'Bisagras de puerta regulables en 3D', 'Dobradiças de porta reguláveis 3D'],
     ['Termal Alüminyum Düşük Eşik', 'Thermally Broken Aluminum Low Threshold', 'Thermisch getrennte flache Aluminiumschwelle', 'Seuil bas en aluminium à rupture thermique', 'Thermisch onderbroken lage aluminium dorpel', 'Soglia ribassata in alluminio a taglio termico', 'Низкий алюминиевый порог с терморазрывом', 'عتبة ألومنيوم منخفضة بعازل حراري', 'Umbral bajo de aluminio con rotura de puente térmico', 'Soleira baixa em alumínio com corte térmico'],
     ['Alüminyum Düşük Eşik', 'Aluminum Low Threshold', 'Flache Aluminiumschwelle', 'Seuil bas en aluminium', 'Lage aluminium dorpel', 'Soglia ribassata in alluminio', 'Низкий алюминиевый порог', 'عتبة ألومنيوم منخفضة', 'Umbral bajo de aluminio', 'Soleira baixa em alumínio'],
@@ -13283,6 +13285,94 @@
       return null
     }
   }
+  // v13.196 birleşik pozda birleşim türü (kullanıcı 16.12: "90 derece köşe dönüşü … bağ profili gibi atıyoruz onu da"):
+  // coupledUnits[i].joint = 'c90' (90° köşe dönüş) | 'cang' (açılı köşe / erker); yoksa H-bağ (eskisi gibi, cpl).
+  // Fiyat [beyaz, renkli, 2. grup] €/m — YURT DIŞI SATIŞ PDF'leri: ADOPEN 90° 8,73 / 12,17 · açılı 12,12 / 19,56;
+  // ED70 (kasa 64) 26,39 / 32,75 / 45,70 · 31,24 / 39,50 / 55,82; ARTEVO 71,28 / 87,32 / 112,75 · 106,48 / 128,06 / 166,49;
+  // S 717 90° 2,20 (açılı köşe yok). Listede olmayan REHAU serisi katalogdaki REHAU köşe profili (70 mm: 90° BT70,
+  // 80 mm+: 90°/80; açılı: 135°/86), 2. grup ×1,27 (g2r). Seçim yapılmamış birleşik pozda hiçbir şey değişmez.
+  var JNT = {
+    REHAU_ED70: { c90: [26.39, 32.75, 45.7], cang: [31.24, 39.5, 55.82] },
+    REHAU_ARTEVO: { c90: [71.28, 87.32, 112.75], cang: [106.48, 128.06, 166.49] },
+    REHAU_S717: { c90: [2.2, 2.2, 2.2] }
+  }
+  var JNT_N = { c90: '90° Köşe Dönüş Profili', cang: 'Açılı Köşe (Erker) Profili' }
+  function jntRow(cat, sk, kind) {
+    var t = JNT[sk]
+    if (t) return t[kind] || null
+    var sr = cat && cat.series && cat.series[sk]
+    if (!sr) return null
+    var br = String(sr.brand || '').toUpperCase()
+    if (br.indexOf('ADOPEN') >= 0) return kind === 'c90' ? [8.73, 12.17] : [12.12, 19.56]
+    if (br.indexOf('REHAU') >= 0) {
+      var x = cat.extras && cat.extras[kind === 'cang' ? 'REHAU_CORNER135_86' : (+sr.thickness || 0) <= 70 ? 'REHAU_CORNER90_70' : 'REHAU_CORNER90_SYNEGO']
+      if (x) return [x.price, x.colored != null ? x.colored : x.price]
+    }
+    return null
+  }
+  function jntKinds(cat, pos) {
+    var sk = pos && pos.series
+    return ['c90', 'cang'].filter(function (k) {
+      return !!jntRow(cat, sk, k)
+    })
+  }
+  function jnt(cat, pos, u, ov) {
+    try {
+      var kind = u && u.joint
+      if (kind !== 'c90' && kind !== 'cang') return null
+      var row = jntRow(cat, pos && pos.series, kind)
+      if (!row) return null
+      var C = cat.colors || {}, g2 = isG2(C[pos.color], C[pos.colorOutside || pos.color]), col = row[1]
+      if (g2) {
+        if (row[2] != null) col = row[2]
+        else {
+          var f = g2r(pos.series, ov)
+          if (f) col = Math.round(row[1] * f * 100) / 100
+        }
+      }
+      var key = kind === 'c90' ? 'CORNER90' : 'CORNERANG'
+      return { kind: kind, key: key, code: kind === 'c90' ? 'KOSE90' : 'KOSEACI', name: JNT_N[kind], price: row[0], colored: col }
+    } catch (e) {
+      return null
+    }
+  }
+  // sağ panel › birleşik birim › birleştirme profili satırının üstünde: H-bağ / 90° köşe / Açılı köşe
+  function jointUi(n, u, patch) {
+    try {
+      var A = window.OZKV && window.OZKV.ae, pos = A && A.list && A.list[A.idx], cat = (APP && APP.getCatalog && APP.getCatalog()) || PJ.catalog || null
+      var ks = cat ? jntKinds(cat, pos) : ['c90', 'cang']
+      if (!ks.length) return null
+      var cur = u && (u.joint === 'c90' || u.joint === 'cang') ? u.joint : ''
+      var opts = [['', 'H-bağ'], ['c90', '90° köşe']].concat(ks.indexOf('cang') >= 0 ? [['cang', 'Açılı köşe']] : [])
+      if (ks.indexOf('c90') < 0) opts = opts.filter(function (o) { return o[0] !== 'c90' })
+      return n.jsxs('div', {
+        className: 'flex items-center justify-between gap-1 text-[10.5px]',
+        'data-ozk-joint': '1',
+        children: [
+          n.jsx('span', { className: 'text-ink-300', children: 'Birleşim:' }),
+          n.jsx('div', {
+            className: 'flex flex-wrap justify-end gap-1',
+            children: opts.map(function (o) {
+              var on = cur === o[0]
+              return n.jsx('button', {
+                type: 'button',
+                'data-ozk-jk': o[0] || 'h',
+                title: o[0] ? 'Birleşim profili: ' + JNT_N[o[0]] + ' (seriye göre liste fiyatı, metre)' : 'Düz H-bağ profili',
+                onClick: function () {
+                  patch({ joint: o[0] || undefined })
+                },
+                className: 'rounded px-1.5 py-0.5 text-[9.5px] font-bold ' + (on ? 'bg-amber-500 text-ink-950' : 'bg-ink-900 text-ink-300 hover:bg-ink-800'),
+                children: o[1]
+              }, o[0] || 'h')
+            })
+          })
+        ]
+      })
+    } catch (e) {
+      try { console.warn('jointUi', e && e.message) } catch (x) {}
+      return null
+    }
+  }
   // S 717 basit sürme (REHAU): geometri / kesinti / sınırlar SLINOVA'dan (basit sürme, iki ray); fiyat listeden; orta kayıt + kenet kanada dahil (0)
   function s717(sl) {
     if (!sl || !sl.profiles) return null
@@ -14554,6 +14644,22 @@
     var X = QD_SMT[lang] || QD_SMT.EN
     return [X[0], X[1].replace('{n}', k)]
   }
+  // v13.196 teklif: köşe dönüş / açılı köşe birleşimi (her dilde I18N_FIX; kompakt kartta JN_L etiketi)
+  function jntList(p) {
+    var o = []
+    ;((p && p.coupledUnits) || []).forEach(function (u) {
+      if (u && !u.detached && (u.joint === 'c90' || u.joint === 'cang')) o.push(JNT_N[u.joint])
+    })
+    return o
+  }
+  function jntFeat(p) {
+    var l = jntList(p)
+    if (!l.length) return null
+    var c = {}
+    l.forEach(function (x) { c[x] = (c[x] || 0) + 1 })
+    return Object.keys(c).map(function (k) { return c[k] > 1 ? c[k] + ' × ' + k : k }).join(' · ')
+  }
+  var JN_L = { TR: 'Birleşim', EN: 'Coupling', DE: 'Kopplung', FR: 'Jonction', NL: 'Koppeling', IT: 'Giunzione', RU: 'Соединение', AR: 'الوصلة', ES: 'Unión', PT: 'União' }
   function hingeFeat(geo, p) {
     return hingeN(p, geo) ? '3D Ayarlı Kapı Menteşesi' : null
   }
@@ -14570,7 +14676,8 @@
       // seçilen aksesuar (kullanıcı 09.12: aksesuarı değiştirince teklife de işlensin)
       var an = hwNames(E.geo.leaves, APP && APP.getCatalog()).replace(/^ · /, '')
       var a = an ? [(QD[lang] || QD.EN).acc, an] : null
-      var rs = [t, h, a].filter(Boolean)
+      var jf = jntFeat(E.pos), j = jf ? [JN_L[lang] || JN_L.EN, jf] : null
+      var rs = [t, h, j, a].filter(Boolean)
       if (!rs.length) return null
       return rs.length === 1 ? row(rs[0]) : n.jsxs('div', { children: rs.map(row) })
     } catch (e) {
@@ -14855,6 +14962,8 @@
       if (hng) rows.push(qdCell(n, hng[0], hng[1]))
       var smt = qdStatic(geo, lang)
       if (smt) rows.push(qdCell(n, smt[0], smt[1]))
+      var jf = jntFeat(p)
+      if (jf) rows.push(qdCell(n, JN_L[lang] || JN_L.EN, jf))
       if (ng) rows.push(qdCell(n, T.comp, ngRow(p, geo, lang)))
       var perf = [
         [T.uw, ng ? '–' : qdU(E.uw != null ? E.uw : ub.uwRounded, us, lang)],
@@ -16745,6 +16854,9 @@
     isG2: isG2,
     g2r: g2r,
     cpl: cpl,
+    jnt: jnt,
+    jntFeat: jntFeat,
+    jointUi: jointUi,
     colG2: colG2,
     shK: shK,
     shC: shC,
