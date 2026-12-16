@@ -13316,8 +13316,12 @@
       return !!jntRow(cat, sk, k)
     })
   }
+  function jntSide(u) {
+    return !!u && !u.detached && u.placement !== 'top' && u.placement !== 'bottom'
+  }
   function jnt(cat, pos, u, ov) {
     try {
+      if (!jntSide(u)) return null
       var kind = u && u.joint
       if (kind !== 'c90' && kind !== 'cang') return null
       var row = jntRow(cat, pos && pos.series, kind)
@@ -13340,6 +13344,7 @@
   function jointUi(n, u, patch) {
     try {
       var A = window.OZKV && window.OZKV.ae, pos = A && A.list && A.list[A.idx], cat = (APP && APP.getCatalog && APP.getCatalog()) || PJ.catalog || null
+      if (u && (u.placement === 'top' || u.placement === 'bottom')) return null
       var ks = cat ? jntKinds(cat, pos) : ['c90', 'cang']
       if (!ks.length) return null
       var cur = u && (u.joint === 'c90' || u.joint === 'cang') ? u.joint : ''
@@ -13404,7 +13409,7 @@
   }
   // 3D: köşe dönüşlü yan birim köşe profilinin ekseninde döner (90° = L, açılı = erker); birim içe (+z, iç taraf) kıvrılır
   function jntAng(u) {
-    if (!u || u.detached) return 0
+    if (!jntSide(u)) return 0
     if (u.joint === 'c90') return 90
     if (u.joint === 'cang') {
       var a = Number(u.jointAng) || 135
@@ -13412,6 +13417,42 @@
       return 180 - a
     }
     return 0
+  }
+  // 2D: köşe dönüşlü bağda katlama çizgisi (kesik) + açı rozeti (90° / 135°…); çizim açılımlı (düz) kalır
+  function jnt2D(n, pos, q, x, y, w, h, X, C, ct) {
+    try {
+      if (!q || q.couplerOrientation !== 'vertical') return null
+      var u = ((pos && pos.coupledUnits) || [])[q.unitIndex - 1], a = jntAng(u)
+      if (!a) return null
+      var lab = u.joint === 'c90' ? '90°' : (180 - a) + '°', inn = u.jointDir === 'in'
+      var col = C ? '#b91c1c' : '#f97316', cx = x + w / 2, sw = Math.max(1, X || 1)
+      var r = Math.max(70, Math.min(115, h * 0.075)), cy = y + h / 2
+      var fs = r * 0.5, tf = ct ? ct(cx, cy) : void 0
+      var k = r * 0.3
+      return n.jsxs('g', {
+        'data-ozk-j2d': u.joint,
+        children: [
+          n.jsx('line', { x1: cx, y1: y, x2: cx, y2: y + h, stroke: col, strokeWidth: sw * 1.3, strokeDasharray: sw * 10 + ' ' + sw * 4 + ' ' + sw * 2 + ' ' + sw * 4 }),
+          n.jsxs('g', {
+            transform: tf,
+            children: [
+              n.jsx('circle', { cx: cx, cy: cy, r: r, fill: C ? '#ffffff' : '#1c1917', stroke: col, strokeWidth: sw * 1.6 }),
+              // küçük L / açı simgesi (köşenin plandan görünüşü)
+              n.jsx('path', {
+                d: u.joint === 'c90'
+                  ? 'M ' + (cx - k) + ' ' + (cy - r * 0.62) + ' L ' + (cx - k) + ' ' + (cy - r * 0.62 + k) + ' L ' + (cx + k) + ' ' + (cy - r * 0.62 + k)
+                  : 'M ' + (cx - k) + ' ' + (cy - r * 0.62 + k) + ' L ' + cx + ' ' + (cy - r * 0.62) + ' L ' + (cx + k) + ' ' + (cy - r * 0.62 + k),
+                fill: 'none', stroke: col, strokeWidth: sw * 1.4, strokeLinecap: 'round', strokeLinejoin: 'round',
+                transform: inn ? 'rotate(180 ' + cx + ' ' + (cy - r * 0.62 + k / 2) + ')' : void 0
+              }),
+              n.jsx('text', { x: cx, y: cy + fs * 0.75, textAnchor: 'middle', fontSize: fs, fontWeight: 800, fill: col, fontFamily: 'ui-sans-serif,system-ui,sans-serif', children: lab })
+            ]
+          })
+        ]
+      }, 'j2d-' + q.unitIndex)
+    } catch (e) {
+      return null
+    }
   }
   function jnt3D(j, E, pos, se, U) {
     try {
@@ -14732,7 +14773,7 @@
   function jntList(p) {
     var o = []
     ;((p && p.coupledUnits) || []).forEach(function (u) {
-      if (u && !u.detached && (u.joint === 'c90' || u.joint === 'cang')) o.push(JNT_N[u.joint])
+      if (jntSide(u) && (u.joint === 'c90' || u.joint === 'cang')) o.push(JNT_N[u.joint])
     })
     return o
   }
@@ -16942,6 +16983,7 @@
     jntFeat: jntFeat,
     jointUi: jointUi,
     jnt3D: jnt3D,
+    jnt2D: jnt2D,
     colG2: colG2,
     shK: shK,
     shC: shC,

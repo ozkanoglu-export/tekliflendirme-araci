@@ -943,6 +943,10 @@ _subL0('E=je.useMemo(()=>ls(i,e),[i,e])', 'E=je.useMemo(()=>{const __l=ls(i,e);r
 # v13.203 köşe dönüş 3D: yan birim köşe profili ekseninde döner (OZKV.jnt3D)
 _subL0('gt.castShadow=!0,j.add(gt)', 'gt.castShadow=!0,gt.__ozc=q,j.add(gt)', 'köşe dönüş 3D: bağ işareti')
 _subL0('j.add(fe)}),f.current&&(f.current.target.set(0,J/2,0)', 'fe.__ozq=q,j.add(fe)}),window.OZKV&&OZKV.jnt3D&&OZKV.jnt3D(j,E,i,se,U),f.current&&(f.current.target.set(0,J/2,0)', 'köşe dönüş 3D: birimi döndür')
+# v13.204 köşe dönüş 2D: bağ kutusunda katlama çizgisi + açı rozeti (OZKV.jnt2D; çizim, teklif, ünite çizimi aynı bileşen)
+_subL0('L.map(Ae=>Kt(Ae))]}),w?n.jsx("g",{children:(()=>{',
+       'L.map(Ae=>Kt(Ae)),w&&window.OZKV&&OZKV.jnt2D?L.map(Ae=>OZKV.jnt2D(n,i,Ae,q+Ae.couplerOffsetX,Z+Ae.couplerOffsetY,Ae.couplerWidthRectMm,Ae.couplerHeightRectMm,X,C,ct)):null]}),w?n.jsx("g",{children:(()=>{',
+       'köşe dönüş 2D: açı rozeti')
 _subL0('Birimli Birleşik Poz (${E.totalW} × ${E.totalH} mm)`', 'Birimli Birleşik Poz (${E.realW??E.totalW} × ${E.realH??E.totalH} mm)`', 'bağsız birim: 3D ölçü yazısı gerçek')
 # v13.181 üst / alt / yan birim 100 mm'ye kadar (kullanıcı 14.12: "neden istediğim yükseklik olan 130'u giremiyorum" — kemer B2 430×130):
 # ölçü kutusu ve geometri her birimi en az 200 mm sayıyordu. Birleşik birim (E1 çıktısı __cu) için alt sınır 100; ana poz aynen 200.
