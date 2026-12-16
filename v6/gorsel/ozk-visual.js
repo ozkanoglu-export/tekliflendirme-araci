@@ -3524,6 +3524,18 @@
       })
       .filter(Boolean)
   }
+  var EORI_T = {
+    TR: 'Sorunsuz bir gümrükleme için alıcının geçerli bir EORI numarasına (AB dışındaki ülkelerde muadil ithalatçı kaydına) sahip olması gerekmektedir. Varış ülkesindeki gümrükleme ve teslim alma işlemleri alıcının sorumluluğundadır; bu aşamada oluşabilecek gecikme veya aksaklıklar Özkanoğlu’nun sorumluluğu dışındadır.',
+    EN: 'For smooth customs clearance, the buyer must hold a valid EORI number (or the equivalent importer registration outside the EU). Customs clearance and receipt of the goods in the destination country are the buyer’s responsibility; any delays or issues arising at this stage are outside Özkanoğlu’s responsibility.',
+    DE: 'Für eine reibungslose Verzollung benötigt der Käufer eine gültige EORI-Nummer (außerhalb der EU eine gleichwertige Importeursregistrierung). Verzollung und Warenannahme im Bestimmungsland liegen in der Verantwortung des Käufers; Verzögerungen oder Schwierigkeiten in dieser Phase liegen außerhalb der Verantwortung von Özkanoğlu.',
+    NL: 'Voor een vlotte douaneafhandeling moet de koper beschikken over een geldig EORI-nummer (buiten de EU een gelijkwaardige importeursregistratie). Douaneafhandeling en inontvangstname in het land van bestemming vallen onder de verantwoordelijkheid van de koper; eventuele vertragingen of problemen in deze fase vallen buiten de verantwoordelijkheid van Özkanoğlu.',
+    FR: 'Pour un dédouanement sans difficulté, l’acheteur doit disposer d’un numéro EORI valide (hors UE, d’un enregistrement d’importateur équivalent). Le dédouanement et la réception des marchandises dans le pays de destination relèvent de la responsabilité de l’acheteur ; les retards ou difficultés éventuels à ce stade ne relèvent pas de la responsabilité d’Özkanoğlu.',
+    IT: 'Per uno sdoganamento senza intoppi, l’acquirente deve disporre di un numero EORI valido (fuori dall’UE, di una registrazione equivalente come importatore). Lo sdoganamento e il ricevimento della merce nel paese di destinazione sono a carico dell’acquirente; eventuali ritardi o inconvenienti in questa fase esulano dalla responsabilità di Özkanoğlu.',
+    RU: 'Для беспрепятственного таможенного оформления покупатель должен иметь действующий номер EORI (за пределами ЕС — равноценную регистрацию импортёра). Таможенное оформление и приёмка товара в стране назначения находятся в зоне ответственности покупателя; возможные задержки или трудности на этом этапе не входят в зону ответственности Özkanoğlu.',
+    AR: 'لضمان تخليص جمركي سلس، يجب أن يمتلك المشتري رقم EORI ساري المفعول (أو تسجيل مستورد معادل خارج الاتحاد الأوروبي). يتحمل المشتري مسؤولية التخليص الجمركي واستلام البضائع في بلد الوصول، ولا تتحمل Özkanoğlu مسؤولية أي تأخير أو صعوبات قد تحدث في هذه المرحلة.',
+    ES: 'Para un despacho aduanero sin contratiempos, el comprador debe disponer de un número EORI válido (fuera de la UE, de un registro de importador equivalente). El despacho de aduanas y la recepción de la mercancía en el país de destino son responsabilidad del comprador; los posibles retrasos o incidencias en esta fase quedan fuera de la responsabilidad de Özkanoğlu.',
+    PT: 'Para um desembaraço aduaneiro sem contratempos, o comprador deve possuir um número EORI válido (fora da UE, um registo de importador equivalente). O desembaraço aduaneiro e a receção da mercadoria no país de destino são da responsabilidade do comprador; eventuais atrasos ou problemas nesta fase estão fora da responsabilidade da Özkanoğlu.',
+  }
   function terms(list, c, h) {
     try {
       var T = qt(c.language)
@@ -3565,6 +3577,8 @@
         if (dom && /gümrük|ithalat|varış ülkesi|customs|import duties/i.test(String(t))) return false
         return !(instIn && /montaj|installation|montage|التركيب/i.test(String(t)))
       })
+      // v13.192 (kullanıcı 16.12): ihracat teklifinde EORI + varış ülkesi gümrük / teslim alma maddesi (kurumsal, yumuşak dil)
+      if (!dom) out.push(EORI_T[String(c.language || 'TR').toUpperCase()] || EORI_T.EN)
       if (inc.length) out.push(T.incl + ': ' + inc.join(', ') + '.')
       if (exc.length) out.push(T.excl + ': ' + exc.join(', ') + '.')
       return out

@@ -1157,6 +1157,10 @@ sub(rf'(onClick:\(\)=>\{{({ID})\(({ID})\),({ID})\(`#\$\{{\3\.quoteNo\}} açıld�
 # cam yerine "None" (10 dil, OZKV.noGlassTxt), Uw "—". Cam kalınlığı çıta için yerinde kalır; panel / lambri / PVC panel dolgular aynen.
 # noGlass yoksa her şey birebir aynı (verify2).
 subL('prodNote:typeof i.prodNote=="string"&&i.prodNote?i.prodNote:void 0,', 'prodNote:typeof i.prodNote=="string"&&i.prodNote?i.prodNote:void 0,...(i.noGlass?{noGlass:!0}:{}),', 'camsız: kayıtta korunur')
+# v13.192 (16.12): proje açılırken (normalleştirme) elle sürme bölmesi (slideSashW), üst sabit yüksekliği (slideTopMm) ve
+# alternatif çizimler (alternatives) siliniyordu → açılan projede sürme ortadan bölünüyor, fiyat değişiyordu (EYYÜP ER 2300,21 → 2311,10).
+# Artık kayıtta ne varsa kalır; bu alanları olmayan pozlarda nesne birebir aynı.
+subL('...(i.noGlass?{noGlass:!0}:{}),techSpecs:', '...(i.noGlass?{noGlass:!0}:{}),...(Number(i.slideSashW)>0?{slideSashW:Number(i.slideSashW)}:{}),...(Number(i.slideTopMm)>0?{slideTopMm:Number(i.slideTopMm)}:{}),...(Array.isArray(i.alternatives)&&i.alternatives.length?{alternatives:i.alternatives}:{}),techSpecs:', 'açılışta sürme bölmesi / üst sabit / alternatifler korunur')
 subL('const tt=e.glasses[fe.glassKey]??e.glasses[i.glass]??Object.values(e.glasses)[0],Te=`${tt.key}|${fe.w}|${fe.h}`;Se+=',
      'const tt=e.glasses[fe.glassKey]??e.glasses[i.glass]??Object.values(e.glasses)[0],Te=`${tt.key}|${fe.w}|${fe.h}`;if(i.noGlass&&!tt.panel)continue;Se+=', 'camsız: cam fiyat / ağırlık / liste yok')
 subL('if(E){const W="ALU_FIXED_42MM"', 'if(E){if(i.noGlass)continue;const W="ALU_FIXED_42MM"', 'camsız: alu kapı yan sabit cam listesi yok')
