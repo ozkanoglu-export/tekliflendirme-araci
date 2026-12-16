@@ -2746,15 +2746,36 @@
             })[0]
           var nm = hit || arSafe(who.toLocaleUpperCase('tr-TR') + ' - ' + cd.name)
           return cd.getDirectoryHandle(nm, { create: true }).then(function (fd) {
-            return { dir: fd, path: [root.name, cd.name, nm] }
+            // v13.202 bayi düzeni (PAUL AGIUS › PAUL AGIUS - MARK A): müşteri klasöründe "MÜŞTERİ - …" alt klasörleri varsa
+            // teklif projenin adıyla (son müşteri) alt klasöre: varsa onu bulur, yoksa "MÜŞTERİ - PROJE" açar
+            var pn = arSafe(pr.projectName || '')
+            if (!pn || arNorm(pn) === w) return { dir: fd, path: [root.name, cd.name, nm] }
+            return arDirs(fd).then(function (sub) {
+              var pre = sub.filter(function (d) {
+                return arNorm(d).indexOf(w + ' ') === 0
+              })
+              if (!pre.length) return { dir: fd, path: [root.name, cd.name, nm] }
+              var p0 = arNorm(pn)
+              var sh =
+                pre.filter(function (d) {
+                  var r = arNorm(d).slice(w.length + 1).replace(/^- ?/, '').trim()
+                  return r === p0
+                })[0] || arSafe(who.toLocaleUpperCase('tr-TR') + ' - ' + pn)
+              return fd.getDirectoryHandle(sh, { create: true }).then(function (sd) {
+                return { dir: sd, path: [root.name, cd.name, nm, sh] }
+              })
+            })
           })
         })
       })
   }
   // aynı adda dosya varsa üzerine yazılmaz: başına "-" eklenir (klasördeki revize alışkanlığı)
-  function arWrite(dir, name, blob) {
+  var AR_MINE = {}
+  function arWrite(dir, name, blob, path) {
+    var pk = (path || []).join('/') + '/'
     function tryN(nm, k) {
-      return dir.getFileHandle(nm).then(
+      var mine = AR_MINE[pk + nm] && Date.now() - AR_MINE[pk + nm] < 15 * 60000
+      return (mine ? Promise.reject(0) : dir.getFileHandle(nm)).then(
         function () {
           if (k > 30) throw new Error('çok fazla aynı adlı dosya')
           return tryN('-' + nm, k + 1)
@@ -2768,6 +2789,7 @@
                   return w.close()
                 })
                 .then(function () {
+                  AR_MINE[pk + nm] = Date.now()
                   return nm
                 })
             })
@@ -3167,8 +3189,8 @@
           return { path: null, files: [fs.quote.name, fs.unit.name] }
         }
         return arFolders(root, pr).then(function (fd) {
-          return arWrite(fd.dir, fs.quote.name, fs.quote.blob).then(function (n1) {
-            return arWrite(fd.dir, fs.unit.name, fs.unit.blob).then(function (n2) {
+          return arWrite(fd.dir, fs.quote.name, fs.quote.blob, fd.path).then(function (n1) {
+            return arWrite(fd.dir, fs.unit.name, fs.unit.blob, fd.path).then(function (n2) {
               return { path: fd.path, files: [n1, n2] }
             })
           })
@@ -3253,12 +3275,17 @@
         }
     })
   }
+  var AR_PEND = 0
   function arAfterIssue() {
+    // v13.202: art arda iki "Teklif Verildi" olayı iki kez kaydediyordu (ikinci bekleyen, ilk kayıt bitince yeniden yazıyordu) → tek bekleyen kayıt
+    if (AR_PEND && Date.now() - AR_PEND < 30000) return
+    AR_PEND = Date.now()
     // revize akışındaki link güncellemesi (900 ms) ve açık pencereler bitsin
     setTimeout(function () {
       arWait(function () {
         return !document.getElementById('ozk-ai') && !AR_BUSY
       }, 20000).then(function () {
+        AR_PEND = 0
         arPrompt(true)
       })
     }, 2600)
