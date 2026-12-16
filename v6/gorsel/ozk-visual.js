@@ -13345,7 +13345,7 @@
       var cur = u && (u.joint === 'c90' || u.joint === 'cang') ? u.joint : ''
       var opts = [['', 'H-bağ'], ['c90', '90° köşe']].concat(ks.indexOf('cang') >= 0 ? [['cang', 'Açılı köşe']] : [])
       if (ks.indexOf('c90') < 0) opts = opts.filter(function (o) { return o[0] !== 'c90' })
-      return n.jsxs('div', {
+      var row = n.jsxs('div', {
         className: 'flex items-center justify-between gap-1 text-[10.5px]',
         'data-ozk-joint': '1',
         children: [
@@ -13368,10 +13368,94 @@
           })
         ]
       })
+      if (!cur) return row
+      var btn = function (key, val, label, on, title) {
+        return n.jsx('button', {
+          type: 'button',
+          'data-ozk-jx': key + ':' + val,
+          title: title || '',
+          onClick: function () {
+            var o = {}
+            o[key] = val
+            patch(o)
+          },
+          className: 'rounded px-1.5 py-0.5 text-[9.5px] font-bold ' + (on ? 'bg-amber-500 text-ink-950' : 'bg-ink-900 text-ink-300 hover:bg-ink-800'),
+          children: label
+        }, key + val)
+      }
+      var out = u.jointDir !== 'in'
+      var sub = [n.jsx('span', { className: 'text-ink-300', children: 'Köşe:' }),
+        btn('jointDir', undefined, 'Dış köşe', out, 'Bina köşesi: birimler dışa çıkıntı yapar (3D iç tarafa kıvrılır)'),
+        btn('jointDir', 'in', 'İç köşe', !out, 'İçe giren köşe')]
+      if (cur === 'cang') {
+        var a = Number(u.jointAng) || 135
+        sub.push(n.jsx('span', { className: 'ml-1 text-ink-300', children: 'Açı:' }))
+        ;[120, 135, 150].forEach(function (v) {
+          sub.push(btn('jointAng', v === 135 ? undefined : v, v + '°', a === v, 'İki doğrama arasındaki iç açı'))
+        })
+      }
+      return n.jsxs('div', {
+        className: 'space-y-1',
+        children: [row, n.jsx('div', { className: 'flex flex-wrap items-center justify-end gap-1 text-[10.5px]', 'data-ozk-joint2': '1', children: sub })]
+      })
     } catch (e) {
-      try { console.warn('jointUi', e && e.message) } catch (x) {}
       return null
     }
+  }
+  // 3D: köşe dönüşlü yan birim köşe profilinin ekseninde döner (90° = L, açılı = erker); birim içe (+z, iç taraf) kıvrılır
+  function jntAng(u) {
+    if (!u || u.detached) return 0
+    if (u.joint === 'c90') return 90
+    if (u.joint === 'cang') {
+      var a = Number(u.jointAng) || 135
+      if (a < 91 || a > 179) a = 135
+      return 180 - a
+    }
+    return 0
+  }
+  function jnt3D(j, E, pos, se, U) {
+    try {
+      var cu = (pos && pos.coupledUnits) || [], Grp = null, cplObj = {}
+      j.children.forEach(function (o) {
+        var q = o.__ozq || o.__ozc
+        if (!q) return
+        if (o.__ozq) { Grp = Grp || o.constructor; o.__ozx0 = q.offsetX; o.__ozx1 = q.offsetX + q.geo.W_total }
+        else { cplObj[q.unitIndex] = o; o.__ozx0 = q.couplerOffsetX; o.__ozx1 = q.couplerOffsetX + q.couplerWidthRectMm }
+      })
+      if (!Grp) return
+      var js = (E.units || []).filter(function (q) {
+        return q.unitIndex > 0 && q.couplerOrientation === 'vertical' && jntAng(cu[q.unitIndex - 1]) > 0
+      })
+      if (!js.length) return
+      js.sort(function (a, b) {
+        return Math.abs(b.couplerOffsetX - E.totalW / 2) - Math.abs(a.couplerOffsetX - E.totalW / 2)
+      })
+      js.forEach(function (q) {
+        var c0 = q.couplerOffsetX, c1 = c0 + q.couplerWidthRectMm, right = q.offsetX >= c0
+        var uu = cu[q.unitIndex - 1], ang = jntAng(uu) * Math.PI / 180 * (uu.jointDir === 'in' ? -1 : 1), th = right ? -ang : ang
+        var px = ((c0 + c1) / 2) * U - se / 2
+        var pv = new Grp()
+        pv.position.set(px, 0, 0)
+        pv.__ozx0 = right ? c0 : -1e9
+        pv.__ozx1 = right ? 1e9 : c1
+        var g = cplObj[q.unitIndex]
+        j.children.slice().forEach(function (o) {
+          if (o === pv || o === g || o.__ozx0 == null) return
+          if (!(right ? o.__ozx0 >= c1 - 1 : o.__ozx1 <= c0 + 1)) return
+          j.remove(o)
+          o.position.x -= px
+          pv.add(o)
+        })
+        if (g && g.parent === j) {
+          j.remove(g)
+          g.position.x -= px
+          g.rotation.y = -th / 2
+          pv.add(g)
+        }
+        pv.rotation.y = th
+        j.add(pv)
+      })
+    } catch (e) {}
   }
   // S 717 basit sürme (REHAU): geometri / kesinti / sınırlar SLINOVA'dan (basit sürme, iki ray); fiyat listeden; orta kayıt + kenet kanada dahil (0)
   function s717(sl) {
@@ -16857,6 +16941,7 @@
     jnt: jnt,
     jntFeat: jntFeat,
     jointUi: jointUi,
+    jnt3D: jnt3D,
     colG2: colG2,
     shK: shK,
     shC: shC,

@@ -940,6 +940,9 @@ print('  ✓ bağsız (ayrı) birim')
 # 3D'de de bağsız birim ayrı (kullanıcı 14.12): 3D bileşeni de aynı görsel boşluklu yerleşimi kullanır (müşteri 3D'si bu sahneden alınır);
 # alttaki "Birleşik Poz (W × H mm)" yazısı gerçek ölçü.
 _subL0('E=je.useMemo(()=>ls(i,e),[i,e])', 'E=je.useMemo(()=>{const __l=ls(i,e);return window.OZKV&&OZKV.detLay?OZKV.detLay(__l,i):__l},[i,e])', 'bağsız birim: 3D yerleşim')
+# v13.203 köşe dönüş 3D: yan birim köşe profili ekseninde döner (OZKV.jnt3D)
+_subL0('gt.castShadow=!0,j.add(gt)', 'gt.castShadow=!0,gt.__ozc=q,j.add(gt)', 'köşe dönüş 3D: bağ işareti')
+_subL0('j.add(fe)}),f.current&&(f.current.target.set(0,J/2,0)', 'fe.__ozq=q,j.add(fe)}),window.OZKV&&OZKV.jnt3D&&OZKV.jnt3D(j,E,i,se,U),f.current&&(f.current.target.set(0,J/2,0)', 'köşe dönüş 3D: birimi döndür')
 _subL0('Birimli Birleşik Poz (${E.totalW} × ${E.totalH} mm)`', 'Birimli Birleşik Poz (${E.realW??E.totalW} × ${E.realH??E.totalH} mm)`', 'bağsız birim: 3D ölçü yazısı gerçek')
 # v13.181 üst / alt / yan birim 100 mm'ye kadar (kullanıcı 14.12: "neden istediğim yükseklik olan 130'u giremiyorum" — kemer B2 430×130):
 # ölçü kutusu ve geometri her birimi en az 200 mm sayıyordu. Birleşik birim (E1 çıktısı __cu) için alt sınır 100; ana poz aynen 200.
