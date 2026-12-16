@@ -2587,6 +2587,682 @@
       return e.childElementCount === 0 && /^Kalem Kalem Maliyet & Teklife Özel Birim Fiyatlar/.test(e.textContent || '') && e.offsetParent !== null
     })
   }
+  /* ---- v13.193 Teklif klasörü (kullanıcı 16.12: "teklifi verdikten sonra birim fiyatların ve bütün teklif detaylarının olduğu pdf'i
+     teklifler klasöründe biriktiriyoruz … dosya konumunu sorsun, herkesin masaüstünde bir klasörü var … ülke ve teklif ismi ile klasör ve
+     dosya olarak biriktiriyoruz"): "✔ Teklif Verildi"den sonra teklif PDF'i (müşterinin aldığı sayfa) + BİRİM FİYATLAR PDF'i (Maliyet raporu:
+     kalem kalem birim fiyat × miktar) kişinin seçtiği klasöre <ÜLKE>/<MÜŞTERİ - ÜLKE>/ altına yazılır. Klasör bir kez seçilir (tarayıcı
+     hatırlar; kişiye ayrı). PDF sayfaları tarayıcının kendi çizimiyle (baskı görünümü) A4'e dizilir; fiyat / proje / kayıt değişmez.
+     Klasör erişimi olmayan tarayıcıda (telefon, Firefox) iki PDF indirilir. */
+  var AR_MM = 96 / 25.4,
+    AR_W = Math.round(194 * AR_MM),
+    AR_H = Math.floor(281 * AR_MM),
+    AR_BUSY = false
+  function arOk() {
+    return !!(window.showDirectoryPicker && window.indexedDB)
+  }
+  function arDb(fn) {
+    return new Promise(function (res, rej) {
+      var rq = indexedDB.open('ozk-arsiv', 1)
+      rq.onupgradeneeded = function () {
+        rq.result.createObjectStore('h')
+      }
+      rq.onerror = function () {
+        rej(rq.error)
+      }
+      rq.onsuccess = function () {
+        var db = rq.result,
+          tx = db.transaction('h', 'readwrite'),
+          r = fn(tx.objectStore('h'))
+        tx.oncomplete = function () {
+          db.close()
+          res(r && 'result' in r ? r.result : undefined)
+        }
+        tx.onerror = function () {
+          db.close()
+          rej(tx.error)
+        }
+      }
+    })
+  }
+  function arKey() {
+    var u = ERP_USER || {}
+    return 'root:' + (u.email || u.id || activeUser().name || 'yerel')
+  }
+  function arGetRoot() {
+    return arDb(function (s) {
+      return s.get(arKey())
+    }).catch(function () {
+      return null
+    })
+  }
+  function arSetRoot(h) {
+    return arDb(function (s) {
+      s.put(h, arKey())
+    })
+  }
+  // izin: tıklamayla (gesture) istenir; izin yoksa ya da klasör seçilmemişse klasör seçici açılır
+  function arRoot(ask, pick) {
+    return arGetRoot().then(function (h) {
+      var o = { mode: 'readwrite' }
+      if (h && !pick)
+        return h.queryPermission(o).then(function (p) {
+          if (p === 'granted') return h
+          if (!ask) return null
+          return h.requestPermission(o).then(function (p2) {
+            return p2 === 'granted' ? h : null
+          })
+        })
+      if (!ask) return null
+      return window.showDirectoryPicker({ id: 'ozk-teklifler', mode: 'readwrite', startIn: h || 'desktop' }).then(function (d) {
+        return arSetRoot(d).then(function () {
+          return d
+        })
+      })
+    })
+  }
+  function arNorm(v) {
+    return String(v || '').toLocaleLowerCase('tr-TR').replace(/ı/g, 'i').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^0-9a-z]+/g, ' ').trim()
+  }
+  var AR_CX = {
+    amerika: ['abd', 'usa', 'us', 'amerika birlesik devletleri', 'united states', 'united states of america', 'america'],
+    ingiltere: ['uk', 'birlesik krallik', 'great britain', 'england'],
+    hollanda: ['holland'],
+  }
+  var AR_CTR = { amerika: 'ABD' }
+  function arCountry(raw) {
+    var n = arNorm(raw),
+      row = null
+    if (n)
+      for (var i = 0; i < I18N_TERMS.length && !row; i++) {
+        var r = I18N_TERMS[i]
+        if (!Array.isArray(r)) continue
+        for (var j = 0; j < r.length; j++)
+          if (arNorm(r[j]) === n) {
+            row = r
+            break
+          }
+      }
+    if (!row)
+      Object.keys(AR_CX).forEach(function (k) {
+        if (!row && AR_CX[k].indexOf(n) >= 0)
+          row = I18N_TERMS.filter(function (r) {
+            return Array.isArray(r) && arNorm(r[0]) === k
+          })[0] || null
+      })
+    var al = {}
+    ;(row || [raw]).concat(row ? AR_CX[arNorm(row[0])] || [] : []).forEach(function (x) {
+      if (arNorm(x)) al[arNorm(x)] = 1
+    })
+    var tr = row ? AR_CTR[arNorm(row[0])] || row[0] : String(raw || '').trim()
+    return { name: (tr || 'ÜLKESİZ').toLocaleUpperCase('tr-TR'), alias: al }
+  }
+  function arSafe(s) {
+    return String(s || '')
+      .replace(/[\\/:*?"<>|]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .replace(/[. ]+$/, '')
+      .slice(0, 120)
+  }
+  function arDirs(dir) {
+    var out = []
+    var it = dir.values()
+    return (function next() {
+      return it.next().then(function (r) {
+        if (r.done) return out
+        if (r.value.kind === 'directory') out.push(r.value.name)
+        return next()
+      })
+    })()
+  }
+  // mevcut klasör (ALMANYA / Almanya / GERMANY …) bulunursa ona, yoksa yeni klasör
+  function arFolders(root, pr) {
+    var cu = pr.customer || {}
+    var cn = arCountry(cu.country)
+    var who = arSafe(cu.company || cu.name || pr.projectName || 'MÜŞTERİ')
+    return arDirs(root)
+      .then(function (ds) {
+        var hit = ds.filter(function (d) {
+          var n = arNorm(d)
+          if (cn.alias[n]) return true
+          return Object.keys(cn.alias).some(function (a) {
+            return a.length > 2 && n.indexOf(a + ' ') === 0
+          })
+        })[0]
+        return root.getDirectoryHandle(hit || arSafe(cn.name), { create: true })
+      })
+      .then(function (cd) {
+        return arDirs(cd).then(function (ds) {
+          var w = arNorm(who)
+          var hit =
+            ds.filter(function (d) {
+              return arNorm(d) === w
+            })[0] ||
+            ds.filter(function (d) {
+              var n = arNorm(d)
+              if (n.indexOf(w + ' ') !== 0) return false
+              var rest = n.slice(w.length + 1)
+              return !!cn.alias[rest] || arNorm(cd.name) === rest
+            })[0]
+          var nm = hit || arSafe(who.toLocaleUpperCase('tr-TR') + ' - ' + cd.name)
+          return cd.getDirectoryHandle(nm, { create: true }).then(function (fd) {
+            return { dir: fd, path: [root.name, cd.name, nm] }
+          })
+        })
+      })
+  }
+  // aynı adda dosya varsa üzerine yazılmaz: başına "-" eklenir (klasördeki revize alışkanlığı)
+  function arWrite(dir, name, blob) {
+    function tryN(nm, k) {
+      return dir.getFileHandle(nm).then(
+        function () {
+          if (k > 30) throw new Error('çok fazla aynı adlı dosya')
+          return tryN('-' + nm, k + 1)
+        },
+        function () {
+          return dir.getFileHandle(nm, { create: true }).then(function (fh) {
+            return fh.createWritable().then(function (w) {
+              return w
+                .write(blob)
+                .then(function () {
+                  return w.close()
+                })
+                .then(function () {
+                  return nm
+                })
+            })
+          })
+        },
+      )
+    }
+    return tryN(name, 0)
+  }
+  /* ---- PDF: baskı görünümü (print CSS) A4 genişliğinde çerçevede kurulur, sayfa sınırları kırılmaz bloklardan seçilir,
+     her sayfa tarayıcının kendi çizimiyle (SVG foreignObject → canvas) JPEG'e alınır, sayfalar PDF'e dizilir. */
+  function arCss() {
+    var out = []
+    function walk(rs) {
+      for (var j = 0; j < rs.length; j++) {
+        var r = rs[j]
+        if (r.type === 4) {
+          var m = String(r.media.mediaText || '').toLowerCase()
+          if (/\bprint\b/.test(m) && !/not\s+print/.test(m)) walk(r.cssRules)
+          else if (/\bscreen\b/.test(m) || /not\s+print/.test(m)) continue
+          else out.push(r.cssText)
+        } else if (r.type !== 6) out.push(r.cssText)
+      }
+    }
+    for (var i = 0; i < document.styleSheets.length; i++) {
+      try {
+        walk(document.styleSheets[i].cssRules)
+      } catch (e) {}
+    }
+    return out.join('\n')
+  }
+  function arClone(sh) {
+    var cl = sh.cloneNode(true)
+    var src = sh.querySelectorAll('input,select,textarea'),
+      dst = cl.querySelectorAll('input,select,textarea')
+    for (var k = 0; k < dst.length && k < src.length; k++) {
+      var s0 = src[k],
+        v
+      if (s0.type === 'checkbox' || s0.type === 'radio') v = s0.checked ? '☑' : '☐'
+      else if (s0.tagName === 'SELECT') v = (s0.options[s0.selectedIndex] || {}).text || ''
+      else v = s0.value || ''
+      var sp = document.createElement('span')
+      sp.textContent = v
+      dst[k].parentNode.replaceChild(sp, dst[k])
+    }
+    var cs = sh.querySelectorAll('canvas'),
+      cd = cl.querySelectorAll('canvas')
+    for (var c = 0; c < cd.length && c < cs.length; c++) {
+      try {
+        var im = document.createElement('img')
+        im.src = cs[c].toDataURL('image/png')
+        im.className = cd[c].className
+        im.style.cssText = cd[c].style.cssText
+        im.style.width = (cs[c].clientWidth || cs[c].width) + 'px'
+        cd[c].parentNode.replaceChild(im, cd[c])
+      } catch (e) {
+        cd[c].remove()
+      }
+    }
+    Array.prototype.forEach.call(cl.querySelectorAll('script,iframe,object,embed'), function (x) {
+      x.remove()
+    })
+    return cl
+  }
+  function arAttrs() {
+    return Array.prototype.map
+      .call(document.documentElement.attributes, function (a) {
+        if (a.name === 'data-ozk-theme') return 'data-ozk-theme="day"'
+        if (a.name === 'style' || a.name === 'class') return ''
+        return a.name + '="' + esc(a.value) + '"'
+      })
+      .join(' ')
+  }
+  function arCuts(doc) {
+    var total = Math.ceil(doc.body.scrollHeight),
+      atoms = [],
+      forced = []
+    Array.prototype.forEach.call(doc.body.querySelectorAll('*'), function (e) {
+      var r = e.getBoundingClientRect()
+      if (!r.height) return
+      var cs = doc.defaultView.getComputedStyle(e)
+      if (cs.breakBefore === 'page' || cs.pageBreakBefore === 'always') forced.push(r.top)
+      if (cs.breakAfter === 'page' || cs.pageBreakAfter === 'always') forced.push(r.bottom)
+      if (cs.breakInside === 'avoid' || /^(TR|IMG|svg|H1|H2|H3|H4|P|LI)$/.test(e.tagName) || e.childElementCount === 0) atoms.push([r.top, r.bottom])
+    })
+    forced.sort(function (a, b) {
+      return a - b
+    })
+    var out = [],
+      T = 0,
+      g = 0
+    while (T < total - 2 && g++ < 500) {
+      var L = T + AR_H
+      var fb = forced.filter(function (y) {
+        return y > T + 4 && y < L
+      })
+      if (fb.length) L = fb[0]
+      if (L < total) {
+        for (var it = 0; it < 40; it++) {
+          var c = L
+          atoms.forEach(function (a) {
+            if (a[0] < c - 0.5 && a[1] > c + 0.5 && a[1] - a[0] <= AR_H && a[0] > T + 40) c = Math.min(c, a[0])
+          })
+          if (c === L) break
+          L = c
+        }
+      } else L = total
+      out.push([T, L])
+      T = L
+    }
+    return out
+  }
+  var AR_BLANK = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=='
+  function arPage(doc, head, T, H, sc) {
+    // sayfanın dışında kalan görseller bu sayfanın kopyasına konmaz (boyutları aynı kalır, yalnız veri boşalır)
+    var ims = doc.__arIms,
+      saved = []
+    ims.forEach(function (o) {
+      if (o.b > T - 2 && o.t < T + H + 2) return
+      var v = o.el.getAttribute(o.a)
+      if (!v || v.indexOf('data:') !== 0) return
+      saved.push([o, v])
+      o.el.setAttribute(o.a, AR_BLANK)
+    })
+    var body = new XMLSerializer().serializeToString(doc.body)
+    saved.forEach(function (s) {
+      s[0].el.setAttribute(s[0].a, s[1])
+    })
+    body = body.replace(/^<body([^>]*)>/, '<body$1><div style="margin-top:' + -T + 'px">').replace(/<\/body>$/, '</div></body>')
+    var svg =
+      '<svg xmlns="http://www.w3.org/2000/svg" width="' + AR_W * sc + '" height="' + H * sc + '" viewBox="0 0 ' + AR_W + ' ' + H + '"><foreignObject x="0" y="0" width="' + AR_W + '" height="' + H + '">' +
+      head + body + '</html></foreignObject></svg>'
+    return new Promise(function (res, rej) {
+      var im = new Image()
+      im.onload = function () {
+        try {
+          var cv = document.createElement('canvas')
+          cv.width = Math.round(AR_W * sc)
+          cv.height = Math.round(H * sc)
+          var g = cv.getContext('2d')
+          g.fillStyle = '#fff'
+          g.fillRect(0, 0, cv.width, cv.height)
+          g.drawImage(im, 0, 0, cv.width, cv.height)
+          cv.toBlob(
+            function (b) {
+              if (!b) return rej(new Error('sayfa çizilemedi'))
+              b.arrayBuffer().then(function (ab) {
+                res({ jpg: new Uint8Array(ab), w: cv.width, h: cv.height, H: H })
+              })
+            },
+            'image/jpeg',
+            0.86,
+          )
+        } catch (e) {
+          rej(e)
+        }
+      }
+      im.onerror = function () {
+        rej(new Error('sayfa çizilemedi'))
+      }
+      im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg)
+    })
+  }
+  function arPdfBytes(pages, title) {
+    var enc = new TextEncoder(),
+      parts = [],
+      off = 0,
+      xr = []
+    function put(x) {
+      var b = typeof x === 'string' ? enc.encode(x) : x
+      parts.push(b)
+      off += b.length
+    }
+    function obj(id, body) {
+      xr[id] = off
+      put(id + ' 0 obj\n')
+      ;(Array.isArray(body) ? body : [body]).forEach(put)
+      put('\nendobj\n')
+    }
+    var n = pages.length,
+      kids = []
+    for (var i = 0; i < n; i++) kids.push(4 + i * 3 + ' 0 R')
+    put('%PDF-1.4\n')
+    put(new Uint8Array([37, 226, 227, 207, 211, 10]))
+    var th = ''
+    String(title || '').split('').forEach(function (ch) {
+      th += ('000' + ch.charCodeAt(0).toString(16)).slice(-4)
+    })
+    obj(1, '<< /Type /Catalog /Pages 2 0 R >>')
+    obj(2, '<< /Type /Pages /Kids [' + kids.join(' ') + '] /Count ' + n + ' >>')
+    obj(3, '<< /Title <FEFF' + th + '> /Producer (Vinesso CAD) >>')
+    var A4W = 595.28,
+      A4H = 841.89,
+      M = (8 * 72) / 25.4,
+      IW = A4W - 2 * M
+    pages.forEach(function (p, i) {
+      var id = 4 + i * 3,
+        ih = (IW * p.H) / AR_W
+      var cs = 'q ' + IW.toFixed(2) + ' 0 0 ' + ih.toFixed(2) + ' ' + M.toFixed(2) + ' ' + (A4H - M - ih).toFixed(2) + ' cm /Im0 Do Q'
+      obj(id, '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + A4W + ' ' + A4H + '] /Resources << /XObject << /Im0 ' + (id + 2) + ' 0 R >> >> /Contents ' + (id + 1) + ' 0 R >>')
+      obj(id + 1, ['<< /Length ' + cs.length + ' >>\nstream\n', cs, '\nendstream'])
+      obj(id + 2, ['<< /Type /XObject /Subtype /Image /Width ' + p.w + ' /Height ' + p.h + ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' + p.jpg.length + ' >>\nstream\n', p.jpg, '\nendstream'])
+    })
+    var xo = off,
+      cnt = 4 + n * 3
+    var x = 'xref\n0 ' + cnt + '\n0000000000 65535 f \n'
+    for (var k = 1; k < cnt; k++) x += ('000000000' + xr[k]).slice(-10) + ' 00000 n \n'
+    put(x + 'trailer\n<< /Size ' + cnt + ' /Root 1 0 R /Info 3 0 R >>\nstartxref\n' + xo + '\n%%EOF')
+    return new Blob(parts, { type: 'application/pdf' })
+  }
+  function arPdf(sh, title) {
+    var css = arCss(),
+      at = arAttrs(),
+      st = '<style>html,body{margin:0;padding:0;background:#fff!important}</style>'
+    var html = '<!doctype html><html ' + at + '><head><meta charset="utf-8"><style>' + css + '</style>' + st + '</head><body>' + arClone(sh).outerHTML + '</body></html>'
+    return new Promise(function (res) {
+      var f = document.createElement('iframe')
+      f.setAttribute('aria-hidden', 'true')
+      f.style.cssText = 'position:fixed;left:-30000px;top:0;width:' + AR_W + 'px;height:' + AR_H + 'px;border:0;visibility:hidden;pointer-events:none'
+      f.onload = function () {
+        res(f)
+      }
+      f.srcdoc = html
+      document.body.appendChild(f)
+    }).then(function (f) {
+      var d = f.contentDocument
+      return Promise.all(
+        Array.prototype.map.call(d.images, function (im) {
+          return im.decode ? im.decode().catch(function () {}) : 0
+        }),
+      )
+        .then(function () {
+          return new Promise(function (r) {
+            setTimeout(r, 120)
+          })
+        })
+        .then(function () {
+          var cuts = arCuts(d)
+          d.__arIms = []
+          Array.prototype.forEach.call(d.querySelectorAll('img,image'), function (el) {
+            var a = el.tagName.toLowerCase() === 'img' ? 'src' : el.hasAttribute('href') ? 'href' : 'xlink:href'
+            var box = el
+            if (el.ownerSVGElement) while (box.ownerSVGElement) box = box.ownerSVGElement
+            var r = box.getBoundingClientRect()
+            d.__arIms.push({ el: el, a: a, t: r.top, b: r.bottom })
+          })
+          var head = '<html xmlns="http://www.w3.org/1999/xhtml" ' + at + '><head><style>' + css.replace(/<\/style/gi, '<\\/style') + '</style>' + st + '</head>'
+          var pages = [],
+            i = 0
+          function next() {
+            if (i >= cuts.length) return Promise.resolve()
+            var c = cuts[i++]
+            return arPage(d, head, c[0], c[1] - c[0], 1.75).then(function (p) {
+              pages.push(p)
+              return next()
+            })
+          }
+          return next().then(
+            function () {
+              f.remove()
+              return arPdfBytes(pages, title)
+            },
+            function (e) {
+              f.remove()
+              throw e
+            },
+          )
+        })
+    })
+  }
+  function arTab(re) {
+    var b = Array.prototype.filter.call(document.querySelectorAll('#root header nav button'), function (x) {
+      return re.test((x.textContent || '').trim())
+    })[0]
+    if (b) b.click()
+    return !!b
+  }
+  function arWait(fn, ms) {
+    var t0 = Date.now()
+    return new Promise(function (res) {
+      ;(function w() {
+        var v = null
+        try {
+          v = fn()
+        } catch (e) {}
+        if (v || Date.now() - t0 > (ms || 6000)) return res(v)
+        setTimeout(w, 80)
+      })()
+    })
+  }
+  // iki PDF: teklif (müşterinin gördüğü) + birim fiyatlar (Maliyet raporu). Sekme gerekirse geçilir, sonra Müşteri Teklifi'ne dönülür.
+  function arBuild() {
+    var out = {}
+    var wasQ = quoteVisible()
+    var qName = pdfName('quote') || 'TEKLIF'
+    var uName = pdfName('unit') || 'BIRIM-FIYAT'
+    return Promise.resolve()
+      .then(function () {
+        if (!wasQ) arTab(/^Müşteri Teklifi/)
+        return arWait(quoteVisible)
+      })
+      .then(function (ok) {
+        if (!ok) throw new Error('Müşteri Teklifi sayfası açılamadı')
+        try {
+          applyAntet(true)
+          placeQCover()
+          qFitPages()
+          i18nApply()
+        } catch (e) {}
+        return new Promise(function (r) {
+          requestAnimationFrame(function () {
+            setTimeout(r, 60)
+          })
+        })
+      })
+      .then(function () {
+        return arPdf(document.querySelector('.print-sheet:not(.print-only)'), qName.replace(/-/g, ' '))
+      })
+      .then(
+        function (b) {
+          out.quote = { name: qName + '.pdf', blob: b }
+          try {
+            qFitUndo()
+            applyAntet()
+          } catch (e) {}
+          arTab(/^Maliyet/)
+          return arWait(function () {
+            var s = document.querySelector('.print-sheet.print-only')
+            return s && /MALİYET/.test(s.textContent || '') ? s : null
+          })
+        },
+        function (e) {
+          try {
+            qFitUndo()
+            applyAntet()
+          } catch (x) {}
+          throw e
+        },
+      )
+      .then(function (s) {
+        if (!s) throw new Error('Maliyet raporu açılamadı')
+        return new Promise(function (r) {
+          setTimeout(r, 250)
+        }).then(function () {
+          return arPdf(document.querySelector('.print-sheet.print-only'), uName.replace(/-/g, ' '))
+        })
+      })
+      .then(
+        function (b) {
+          out.unit = { name: uName + '.pdf', blob: b }
+          arTab(/^Müşteri Teklifi/)
+          return out
+        },
+        function (e) {
+          arTab(/^Müşteri Teklifi/)
+          throw e
+        },
+      )
+  }
+  function arDownload(f) {
+    var a = document.createElement('a')
+    a.href = URL.createObjectURL(f.blob)
+    a.download = f.name
+    document.body.appendChild(a)
+    a.click()
+    setTimeout(function () {
+      URL.revokeObjectURL(a.href)
+      a.remove()
+    }, 1500)
+  }
+  function arBusy(on, msg) {
+    var b = document.getElementById('ozk-arbusy')
+    if (!on) return b && b.remove()
+    if (!b) {
+      b = document.createElement('div')
+      b.id = 'ozk-arbusy'
+      b.className = 'ozk-arbusy'
+      b.style.cssText = 'position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;background:rgba(8,12,18,.55);color:#fff;font:600 14px system-ui'
+      document.body.appendChild(b)
+    }
+    b.innerHTML = '<div><b>📁 ' + esc(msg || 'Teklif klasörüne kaydediliyor…') + '</b><br><small style="opacity:.8;font-weight:500">Teklif PDF\'i ve birim fiyatlar hazırlanıyor</small></div>'
+  }
+  // root: izinli klasör (null → indirme). Dönüş: { path, files }
+  function arSave(root) {
+    if (AR_BUSY) return Promise.reject(new Error('kayıt sürüyor'))
+    var pr = APP && APP.getProject ? APP.getProject() : PJ.project
+    if (!pr) return Promise.reject(new Error('açık proje yok'))
+    AR_BUSY = true
+    arBusy(true)
+    return arBuild()
+      .then(function (fs) {
+        if (!root) {
+          arDownload(fs.quote)
+          setTimeout(function () {
+            arDownload(fs.unit)
+          }, 600)
+          return { path: null, files: [fs.quote.name, fs.unit.name] }
+        }
+        return arFolders(root, pr).then(function (fd) {
+          return arWrite(fd.dir, fs.quote.name, fs.quote.blob).then(function (n1) {
+            return arWrite(fd.dir, fs.unit.name, fs.unit.blob).then(function (n2) {
+              return { path: fd.path, files: [n1, n2] }
+            })
+          })
+        })
+      })
+      .then(
+        function (r) {
+          AR_BUSY = false
+          arBusy(false)
+          setPref('ozk.arsiv.last', r.path ? r.path.join(' › ') : '')
+          return r
+        },
+        function (e) {
+          AR_BUSY = false
+          arBusy(false)
+          throw e
+        },
+      )
+  }
+  function arDone(r) {
+    if (!r) return
+    toast(r.path ? '📁 Kaydedildi: ' + r.path.join(' › ') + ' — ' + r.files.join(' + ') : '⬇ İndirildi: ' + r.files.join(' + '))
+  }
+  // Teklif Verildi'den sonra: klasör izinliyse kendiliğinden kaydedilir; değilse küçük pencere (tıklama = tarayıcı izni)
+  function arPrompt(auto) {
+    if (document.documentElement.hasAttribute('data-ozk-saha')) return
+    if (getPref('ozk.arsiv.off', '') === '1' && auto) return
+    var api = arOk()
+    ;(api ? arRoot(false) : Promise.resolve(null)).then(function (h) {
+      if (h && auto)
+        return arSave(h).then(arDone, function (e) {
+          toast('⚠ Teklif klasörüne kaydedilemedi: ' + e.message)
+        })
+      arAsk(api, h)
+    })
+  }
+  function arAsk(api, granted) {
+    arGetRoot().then(function (h) {
+      var nm = h ? h.name : ''
+      var m = aiModal(
+        '<div class="ozk-ai-h"><b>📁 Teklif klasörüne kaydet</b><button data-x>✕</button></div>' +
+          '<p class="ozk-ai-p">Teklif PDF\'i ve <b>BİRİM FİYATLAR</b> PDF\'i (kalem kalem birim fiyat × miktar) ' +
+          (api ? 'klasörüne <b>Ülke › Müşteri - Ülke</b> altına kaydedilir. Aynı adlı dosya varsa üzerine yazılmaz, başına “-” eklenir.' : 'indirilir (bu tarayıcı klasöre doğrudan kaydedemiyor — Chrome / Edge\'de klasöre kaydedilir).') +
+          '</p>' +
+          (api
+            ? '<p class="ozk-ai-p" style="opacity:.85">' +
+              (nm ? 'Klasör: <b>' + esc(nm) + '</b>' : 'İlk sefer: masaüstündeki teklifler klasörünü seç (ör. <b>TEKLİFLERİM</b>). Bir kez seçilir, sonra hep oraya kaydedilir.') +
+              '</p>'
+            : '') +
+          '<label class="ozk-ai-chk" style="display:flex;gap:8px;align-items:center;margin:4px 0"><input type="checkbox" data-off style="width:auto"' + (getPref('ozk.arsiv.off', '') === '1' ? ' checked' : '') + '> <span>Teklif Verildi\'den sonra sorma</span></label>' +
+          '<div class="ozk-ai-f" style="flex-wrap:wrap;gap:8px"><span></span>' +
+          (api && nm ? '<button class="ozk-ai-go ghost" data-pick>Klasörü değiştir</button>' : '') +
+          '<button class="ozk-ai-go" data-go>' + (api ? (nm ? '📁 Kaydet' : '📁 Klasör seç ve kaydet') : '⬇ PDF\'leri indir') + '</button></div>',
+      )
+      m.querySelector('[data-x]').onclick = aiClose
+      m.querySelector('[data-off]').onchange = function (ev) {
+        setPref('ozk.arsiv.off', ev.target.checked ? '1' : '')
+      }
+      function go(pick) {
+        var p = api ? arRoot(true, pick) : Promise.resolve(null)
+        p.then(
+          function (root) {
+            if (api && !root) return toast('Klasör izni verilmedi — kaydedilmedi')
+            aiClose()
+            return arSave(root).then(arDone)
+          },
+          function (e) {
+            if (e && e.name === 'AbortError') return
+            throw e
+          },
+        ).catch(function (e) {
+          toast('⚠ Teklif klasörüne kaydedilemedi: ' + ((e && e.message) || e))
+        })
+      }
+      m.querySelector('[data-go]').onclick = function () {
+        go(false)
+      }
+      var pk = m.querySelector('[data-pick]')
+      if (pk)
+        pk.onclick = function () {
+          go(true)
+        }
+    })
+  }
+  function arAfterIssue() {
+    // revize akışındaki link güncellemesi (900 ms) ve açık pencereler bitsin
+    setTimeout(function () {
+      arWait(function () {
+        return !document.getElementById('ozk-ai') && !AR_BUSY
+      }, 20000).then(function () {
+        arPrompt(true)
+      })
+    }, 2600)
+  }
   /* ---- v13.109 Online teklif linki (kullanıcı 07–08.12: "teklife online link — müşteri tarayıcıda açsın") ----
      Müşteri Teklifi sayfasının o anki hâli (dil, görünüm, fiyatlar ekranda ne ise) donmuş bir HTML kopyası olarak alınır,
      gzip'lenip ERP'ye gönderilir; ERP teklifi Teklifler'e işler (PDF'teki gibi) ve oie.ozkanoglu.com.tr/teklif/<anahtar>
@@ -3457,6 +4133,18 @@
                 children: '🔗 Online teklif linki — müşteri tarayıcıda açar',
               })
             : null,
+          // v13.193 teklif klasörü: teklif PDF'i + birim fiyatlar PDF'i seçilen klasöre (Ülke › Müşteri - Ülke)
+          ctx
+            ? n.jsx('button', {
+                type: 'button',
+                'data-arsiv': '',
+                onClick: function () {
+                  arAsk(arOk())
+                },
+                className: 'mt-1 w-full rounded-lg border border-amber-500/50 bg-ink-900 px-3 py-1.5 text-[11px] font-bold text-amber-200 hover:bg-ink-800',
+                children: '📁 Teklif klasörüne kaydet — teklif + birim fiyatlar PDF',
+              })
+            : null,
           ctx && ERP.on && !isDom()
             ? n.jsxs('label', {
                 className: 'mt-1 flex cursor-pointer items-center gap-1.5 text-[11px] font-semibold text-emerald-200/90',
@@ -4093,6 +4781,7 @@
       try {
         window.dispatchEvent(new Event('ozk-issued'))
       } catch (e) {}
+      arAfterIssue()
     }
   }
   function downloadJSON(name, data) {
@@ -16094,6 +16783,9 @@
     camPatch: camPatch,
     lambriBtn: lambriBtn,
     pdfName: pdfName,
+    arCountry: arCountry,
+    arPdf: arPdf,
+    arSave: arSave,
     _reg: REG,
     exportCustomer3D: exportCustomer3D,
     bindApp: bindApp,
