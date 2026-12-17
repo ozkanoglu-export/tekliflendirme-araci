@@ -20407,6 +20407,11 @@ new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
         x.children.forEach(function (c) { walk(c && c.field ? c.field : c) })
       else if (x.sashBars && ((+x.sashBars.v || 0) > 0 || (+x.sashBars.h || 0) > 0)) {
         ids[x.id] = { v: Math.max(0, Math.min(3, +x.sashBars.v || 0)), h: Math.max(0, Math.min(3, +x.sashBars.h || 0)) }
+        // v13.210 isteğe bağlı yer: hy = yatay kayıt eksenleri, poz dış üst kenarından mm (ABT'den aktarılan kapılar: 1300).
+        // Yoksa ya da adet tutmuyorsa eskisi gibi eşit aralık.
+        var hy = x.sashBars.hy
+        if (Array.isArray(hy) && hy.length === ids[x.id].h && hy.every(function (q) { return isFinite(+q) && +q > 0 }))
+          ids[x.id].hy = hy.map(Number).sort(function (a, b) { return a - b })
         n++
       }
     })(pos && pos.root)
@@ -20426,7 +20431,8 @@ new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
         if (!S || p.panelModel || p.panelKind || !p.rect) return out.push(p)
         var R = p.rect, xs = [], ys = [], i
         for (i = 1; i <= b.v; i++) xs.push(R.x + (R.w * i) / (b.v + 1))
-        for (i = 1; i <= b.h; i++) ys.push(R.y + (R.h * i) / (b.h + 1))
+        if (b.hy) ys = b.hy.filter(function (q) { return q > R.y + 100 && q < R.y + R.h - 100 })
+        if (!b.hy || ys.length !== b.h) { ys = []; for (i = 1; i <= b.h; i++) ys.push(R.y + (R.h * i) / (b.h + 1)) }
         var cx = [R.x].concat(xs, [R.x + R.w]), cy = [R.y].concat(ys, [R.y + R.h])
         var sub = []
         for (var r = 0; r < cy.length - 1; r++)
