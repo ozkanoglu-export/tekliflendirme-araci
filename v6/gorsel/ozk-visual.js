@@ -13216,6 +13216,12 @@
       v: 9, from: '2026-12-17',
       fsDoorOld: 50,
     },
+    {
+      // v13.212 cam menfez deliği (kullanıcı 19.12: "menfez fiyatı delik başı 10 € yap"): katalog kalemi (EUR taban → diğer para
+      // birimleri otomatik), fiyat hw|MENFEZ_DELIK = pozdaki menfez sayısı. Yalnız ekleme: menfezsiz projeler değişmez.
+      v: 10,
+      add: { MENFEZ_DELIK: { key: 'MENFEZ_DELIK', code: 'MENFEZ', name: 'Cam Menfez Deliği', price: 10, category: 'menfez' } },
+    },
   ]
   var PB_VER = PB[PB.length - 1].v
   function pbSetSeries(sr, set, shape) {
@@ -14335,7 +14341,7 @@
   // ---- Cam menfez deliği (kullanıcı 19.12: "camlar için menfez deliği açma özelliği koy, konumunu biz girebilelim, menfezin camın
   // sağından solundan üstünden kaç cm düşüleceğini … cam seçme yerinin altına koy"): pos.vents[camKey] = { d: çap mm, xr: 'L'|'R'|'C',
   // x: mm, yr: 'T'|'B'|'C', y: mm } (x / y = cam kenarından delik MERKEZİNE). camKey karolajla aynı (muAttach p.pk); geometride
-  // p.vent. Fiyata girmez (fiyat kullanıcıdan gelecek). vents yoksa her şey birebir aynı.
+  // p.vent. Fiyat: delik başı 10 € (v13.212, katalog MENFEZ_DELIK, hw|MENFEZ_DELIK). vents yoksa her şey birebir aynı.
   var VT_T = { TR: 'Cam menfez deliği', EN: 'Vent hole in glass', DE: 'Lüfterbohrung im Glas', NL: 'Ventilatiegat in glas', FR: "Trou d'aérateur dans le vitrage", IT: 'Foro per aeratore nel vetro', RU: 'Отверстие под вентилятор в стекле', AR: 'فتحة تهوية في الزجاج', ES: 'Orificio para aireador en el vidrio', PT: 'Furo para arejador no vidro' }
   var VT_GL = { TR: 'menfez', EN: 'vent hole', DE: 'Lüfterbohrung', NL: 'ventilatiegat', FR: 'trou d’aérateur', IT: 'foro aeratore', RU: 'отверстие вент.', AR: 'فتحة تهوية', ES: 'orificio aireador', PT: 'furo arejador' }
   function vtOk(v) { return !!(v && typeof v === 'object' && +v.d > 0) }
@@ -14477,7 +14483,7 @@
       })
       var head = n.jsxs('div', { className: 'flex items-center justify-between pt-1', children: [
         n.jsx('span', { className: 'text-[11px] font-bold text-ink-300', children: 'Menfez deliği (cam)' }),
-        Object.keys(ov).length ? n.jsx('span', { className: 'text-[10px] text-ink-500', children: Object.keys(ov).length + ' menfez · fiyata girmez' }) : null,
+        Object.keys(ov).length ? n.jsx('span', { className: 'text-[10px] text-ink-500', children: Object.keys(ov).length + ' menfez · delik başı 10 €' }) : null,
       ] }, 'h')
       var kids = [head].concat(rows)
       kids.push(n.jsx('div', { className: 'text-[10px] text-ink-500', children: 'Soldan / üstten: camın kenarından delik MERKEZİNE (' + unit + '). Çapı elle de yazabilirsin. Cam numaraları soldan sağa, üstten alta. Temperli camda delik temperden önce açılır (cam siparişine yazılır).' }, 'i'))

@@ -1224,7 +1224,7 @@ subL('(()=>{const P=x.glasses[ke.glass],Q=Qe.isAluPanelDoor?null:ca(P?.thickness
 # camın sağından solundan üstünden kaç cm düşüleceğini … cam seçme yerinin altına koy"): pos.vents[camKey] kayıtta korunur
 # (bitişik birimler zaten {...v} ile korunur), geometride p.vent (OZKV.muAttach), panelde cam başına (OZKV.vtUi, cam seçiminin
 # altında), 2D çizimde camın üstünde menfez, cam siparişinde not (+ temperliyse "temperden önce delinir"), teklif cam satırı
-# ve detaylı cam listesi. Fiyata GİRMEZ. vents yoksa her şey birebir aynı.
+# ve detaylı cam listesi. Fiyat v13.212: delik başı 10 €. vents yoksa her şey birebir aynı.
 subL('...(i.muntinPanes&&typeof i.muntinPanes=="object"&&Object.keys(i.muntinPanes).length?{muntinPanes:i.muntinPanes}:{}),note:',
      '...(i.muntinPanes&&typeof i.muntinPanes=="object"&&Object.keys(i.muntinPanes).length?{muntinPanes:i.muntinPanes}:{}),...(i.vents&&typeof i.vents=="object"&&Object.keys(i.vents).length?{vents:i.vents}:{}),note:', 'menfez: kayıtta korunur')
 subL('window.OZKV&&OZKV.ngUi?OZKV.ngUi(n,w,v=>r(e,Q=>{const z={...Q};v?z.noGlass=!0:delete z.noGlass;return z})):null,',
@@ -1237,6 +1237,10 @@ subL('muntinNote:window.OZKV&&OZKV.muNote?OZKV.muNote(T,L,e,w):w,',
      'muntinNote:(window.OZKV&&OZKV.vtNote?(z=>OZKV.vtNote(T,L,e,z)):(z=>z))(window.OZKV&&OZKV.muNote?OZKV.muNote(T,L,e,w):w),', 'menfez: cam siparişi notu')
 subL('((window.OZKV&&OZKV.muText?OZKV.muText(_,A):null)??(_.muntin.enabled&&` · Karolaj (${_.muntin.cols}D×${_.muntin.rows}Y, ${_.muntin.widthMm}mm${window.OZKV&&OZKV.colorName?OZKV.colorName(_.muntin.color):""})`))]',
      '((window.OZKV&&OZKV.muText?OZKV.muText(_,A):null)??(_.muntin.enabled&&` · Karolaj (${_.muntin.cols}D×${_.muntin.rows}Y, ${_.muntin.widthMm}mm${window.OZKV&&OZKV.colorName?OZKV.colorName(_.muntin.color):""})`)),window.OZKV&&OZKV.vtText?OZKV.vtText(_,A,c.language):null]', 'menfez: teklif cam satırı')
+# v13.212 (kullanıcı 19.12: "menfez fiyatı delik başı 10 € yap"): hw|MENFEZ_DELIK = pozdaki menfez sayısı (camsız pozda yok); katalog
+# kalemi fiyat defteri v10 ile eklenir (EUR taban). Menfezsiz pozda hiçbir şey eklenmez.
+subL('for(const Te of l.leaves){const __b=window.OZKV&&OZKV.brN?OZKV.brN(Te,e):0;__b&&e.hardware.BAREL_EK&&tt.set("BAREL_EK",(tt.get("BAREL_EK")??0)+__b)}',
+     'for(const Te of l.leaves){const __b=window.OZKV&&OZKV.brN?OZKV.brN(Te,e):0;__b&&e.hardware.BAREL_EK&&tt.set("BAREL_EK",(tt.get("BAREL_EK")??0)+__b)}if(!i.noGlass&&e.hardware.MENFEZ_DELIK){const __v=l.panes.filter(__p=>__p.vent&&+__p.vent.d>0&&!__p.panelKind&&!e.glasses[__p.glassKey]?.panel).length;__v&&tt.set("MENFEZ_DELIK",(tt.get("MENFEZ_DELIK")??0)+__v)}', 'menfez: fiyat delik başı (hw|MENFEZ_DELIK)')
 
 # ------------------------------------------------------------ dokular + kartela
 rehau = json.loads((GOR / 'rehau_kartela.json').read_text(encoding='utf-8'))
