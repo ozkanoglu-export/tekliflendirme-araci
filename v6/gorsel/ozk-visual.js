@@ -149,6 +149,44 @@
     if (str === '' || str == null) return null
     return Math.max(0, (parseFloat(str) || 0) / ovRate(c))
   }
+  // v13.218: yazılan tutar kendi para biriminde saklanır (freightOverrideAmt / Cur, ambalajda packagingOverrideAmt / Cur) → kur
+  // güncellenince kutu ve teklif yazılan tutarda kalır (eskiden 1000 USD ertesi gün 1004,12 oluyordu). EUR karşılığı (…Override) eskisi
+  // gibi yazılır; başka bir yol EUR tutarı değiştirirse (…Eur farklı) yazılan tutar sayılmaz. EUR projede yalnız …Override (eskisi gibi).
+  function ovKey(kind) { return kind === 'pack' ? 'packagingOverride' : 'freightOverride' }
+  function ovMine(c, kind) {
+    var k = ovKey(kind), cur = (c && c.currency) || 'EUR'
+    if (!c || cur === 'EUR' || c[k] == null || c[k + 'Cur'] !== cur) return null
+    var a = Number(c[k + 'Amt'])
+    return isFinite(a) && a >= 0 && Number(c[k + 'Eur']) === Number(c[k]) ? a : null
+  }
+  function ovSet(kind, str, c) {
+    var k = ovKey(kind), o = {}, cur = (c && c.currency) || 'EUR'
+    var eur = ovIn(str, c)
+    o[k] = eur
+    var a = str === '' || str == null ? null : Math.max(0, parseFloat(str) || 0)
+    if (eur != null && cur !== 'EUR') {
+      o[k + 'Amt'] = a
+      o[k + 'Cur'] = cur
+      o[k + 'Eur'] = eur
+    } else {
+      o[k + 'Amt'] = void 0
+      o[k + 'Cur'] = void 0
+      o[k + 'Eur'] = void 0
+    }
+    return o
+  }
+  function ovShowK(kind, v, c) {
+    var a = ovMine(c, kind)
+    return a != null ? a : ovShow(v, c)
+  }
+  // hesapta (EUR): yazılan tutar varsa hesabın kuruyla çevrilir
+  function ovEur(t, kind, cat) {
+    var k = ovKey(kind), a = ovMine(t, kind)
+    if (a == null) return t[k]
+    var er = (cat && cat.exchangeRates) || (function () { try { var c2 = APP && APP.getCatalog && APP.getCatalog(); return c2 && c2.exchangeRates } catch (e) { return null } })() || {}
+    var r = Number(er[t.currency]) || 0
+    return r > 0 ? a / r : t[k]
+  }
   function ovPh(c, auto) {
     var cur = (c && c.currency) || 'EUR'
     return cur === 'EUR' ? auto : 'Tutar ' + cur + ' · boş = ' + auto
@@ -8397,18 +8435,14 @@
     var whoV = whoOk ? who : 'mine'
     var PL = plState(ls, sel)
     var selV = PL.sel
-    function tog(l, x, ev) {
+    function tog(l, x, ev, want) {
       if (ev) ev.stopPropagation()
-      var on = !PL.has(x, l)
+      var on = typeof want === 'boolean' ? want : !PL.has(x, l)
       setLs(function (pv) {
-        return {
-          lists: pv.lists,
-          items: on
-            ? (pv.items || []).concat([[l.id, x.id]])
-            : (pv.items || []).filter(function (it) {
-                return !(it[0] === l.id && it[1] === x.id)
-              }),
-        }
+        var rest = (pv.items || []).filter(function (it) {
+          return !(it[0] === l.id && it[1] === x.id)
+        })
+        return { lists: pv.lists, items: on ? rest.concat([[l.id, x.id]]) : rest }
       })
       erpCall('pcd:listtoggle', { list: l.id, id: x.id, on: on }).catch(function (e) {
         toast('Liste: ' + e.message)
@@ -8812,7 +8846,7 @@
     m.querySelectorAll('[data-l]').forEach(function (cb) {
       cb.onchange = function () {
         var l = PL.byId[cb.getAttribute('data-l')]
-        if (l && cb.checked !== PL.has(x, l)) tog(l, x)
+        if (l) tog(l, x, null, !!cb.checked)
       }
     })
   }
@@ -14553,6 +14587,8 @@
             onChange: function (e) {
               var nb = { v: +b.v || 0, h: +b.h || 0 }
               nb[k] = +e.target.value || 0
+              // elle verilmiş yatay kayıt yeri (hy) yalnız yatay adet değişince düşer
+              if (b.hy != null && k !== 'h') nb.hy = b.hy
               set({ sashBars: nb.v || nb.h ? nb : void 0 })
             },
             children: [0, 1, 2, 3].map(function (v) { return n.jsx('option', { value: String(v), children: v ? String(v) : '—' }, v) }),
@@ -14819,13 +14855,21 @@
     }
   }
   function vtCm(mm) { return String(Math.round((+mm || 0) / 10 * 10) / 10).replace('.', ',') }
-  function vtLen(mm) { return qdUS() ? qdIn(mm) : vtCm(mm) + ' cm' }
-  function vtPos(v) {
-    var a = v.xr === 'C' ? 'yatayda ortada' : (v.xr === 'R' ? 'sağdan ' : 'soldan ') + vtLen(v.x)
-    var b = v.yr === 'C' ? 'dikeyde ortada' : (v.yr === 'B' ? 'alttan ' : 'üstten ') + vtLen(v.y)
+  // cam siparişi (mm) her zaman metrik; teklif yazısı inç / feet modunda ABD birimi
+  function vtLen(mm, metric) { return !metric && qdUS() ? qdIn(mm) : vtCm(mm) + ' cm' }
+  function vtPos(v, metric) {
+    var a = v.xr === 'C' ? 'yatayda ortada' : (v.xr === 'R' ? 'sağdan ' : 'soldan ') + vtLen(v.x, metric)
+    var b = v.yr === 'C' ? 'dikeyde ortada' : (v.yr === 'B' ? 'alttan ' : 'üstten ') + vtLen(v.y, metric)
     return a + ', ' + b
   }
-  function vtD(v) { return 'Ø' + (qdUS() ? qdIn(v.d) : Math.round(+v.d) + ' mm') }
+  function vtD(v, metric) { return 'Ø' + (!metric && qdUS() ? qdIn(v.d) : Math.round(+v.d) + ' mm') }
+  // panel dolgu (sandviç / lambri / alu) camı değil → menfez sayılmaz (fiyattaki koşulla aynı)
+  function vtPanel(p, cat) {
+    try {
+      cat = cat || (APP && APP.getCatalog && APP.getCatalog())
+      return !!(p && (p.panelKind || p.panelModel || (cat && cat.glasses && cat.glasses[p.glassKey] && cat.glasses[p.glassKey].panel)))
+    } catch (e) { return !!(p && p.panelKind) }
+  }
   // cam siparişi satırında grup anahtarı: cam cam karolaj / menfez varsa aynı ölçülü camlar ayrı satır
   function paneTag(pos, L) {
     var t = ''
@@ -14837,8 +14881,9 @@
   function vtNote(pos, L, cat, old) {
     if (!L || !vtOk(L.vent)) return old
     var v = L.vent, g = cat && cat.glasses && cat.glasses[L.key]
+    if ((g && g.panel) || L.isPanel) return old
     var tmp = /temp/i.test(String((g && g.name) || L.name || '') + ' ' + String((g && g.key) || L.key || ''))
-    var t = 'Menfez deliği ' + vtD(v) + ' (delik merkezi: ' + vtPos(v) + ')' + (tmp ? ' — temperden ÖNCE delinir' : '')
+    var t = 'Menfez deliği ' + vtD(v, 1) + ' (delik merkezi: ' + vtPos(v, 1) + ')' + (tmp ? ' — temperden ÖNCE delinir' : '')
     return old ? old + ' · ' + t : t
   }
   // teklif cam satırı
@@ -14846,8 +14891,9 @@
     try {
       if (!vtHas(pos) || !geo || !geo.panes) return null
       var m = {}, k = []
+      var cat = APP && APP.getCatalog && APP.getCatalog()
       geo.panes.forEach(function (p) {
-        if (!vtOk(p.vent)) return
+        if (!vtOk(p.vent) || vtPanel(p, cat)) return
         var t = vtD(p.vent)
         if (!m[t]) { m[t] = 0; k.push(t) }
         m[t]++
@@ -14859,7 +14905,7 @@
   }
   // detaylı teklif cam listesi: camın adının yanına
   function vtGl(pn, lang) {
-    if (!pn || !vtOk(pn.vent)) return ''
+    if (!pn || !vtOk(pn.vent) || vtPanel(pn)) return ''
     var L = String(lang || 'TR').toUpperCase()
     return ' · ' + (VT_GL[L] || VT_GL.EN) + ' ' + vtD(pn.vent)
   }
@@ -14883,7 +14929,8 @@
   function vtUi(n, pos, geo, set) {
     try {
       if (!pos || pos.noGlass) return null
-      var L = muList(geo).filter(function (x) { return !x.p.panelKind })
+      var cat0 = APP && APP.getCatalog && APP.getCatalog()
+      var L = muList(geo, cat0).filter(function (x) { return !vtPanel(x.p, cat0) })
       if (!L.length) return null
       var ov = Object.assign({}, (pos && pos.vents) || {})
       Object.keys(ov).forEach(function (k) { if (!vtOk(ov[k])) delete ov[k] })
@@ -17483,6 +17530,7 @@
   // mm giriş kutusu mu: yer tutucuda / etiketinde / yanında "mm" yazanlar ve orta kayıt bölme kutuları ("Oto")
   function siIsMm(el) {
     if (el.type !== 'number' && el.type !== 'text') return false
+    if (el.hasAttribute('data-ozk-vent-in')) return false // menfez: çap mm, konum kendi inç kutusu
     if (el.closest(SI_SKIP.replace('input,', '')) || el.classList.contains('ozk-si-px')) return false
     var ph = el.getAttribute('placeholder') || ''
     if (/^Örn:/.test(ph)) return false // Genişlik / Yükseklik kutusu programın kendi inç kutusu
@@ -17674,6 +17722,9 @@
   window.OZKV = {
     ovShow: ovShow,
     ovIn: ovIn,
+    ovSet: ovSet,
+    ovShowK: ovShowK,
+    ovEur: ovEur,
     ovPh: ovPh,
     isInch: qdUS,
     inchBox: inchBox,

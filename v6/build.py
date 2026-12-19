@@ -1200,6 +1200,18 @@ subL(f'placeholder:"Otomatik (m² + palet)",value:{_c}.packagingOverride===null&
      f'placeholder:OZKV.ovPh({_c},"Otomatik (m² + palet)"),value:{_c}.packagingOverride===null&&({_c}.palletOverride??null)===null?"":OZKV.ovShow({_tt}.packaging,{_c}),onChange:{_e}=>{_b}({_e}.target.value===""?{{packagingOverride:null,palletOverride:null}}:{{includePackaging:!0,includePallet:!0,packagingOverride:OZKV.ovIn({_e}.target.value,{_c}),palletOverride:0}}),',
      'panel: ambalaj tutarı teklif para biriminde')
 
+# ---- v13.218 (genel kontrol 19.12): navlun / ambalaj yazılan tutar kendi para biriminde kalır (kur güncellenince 1000 USD → 1004,12 olmasın);
+# hesap yazılan tutarı hesabın kuruyla EUR'ya çevirir (OZKV.ovEur). EUR projede ve elle tutar yazılmamışsa her şey birebir aynı.
+subL(f'value:OZKV.ovShow({_c}.freightOverride,{_c}),onChange:{_e}=>{_b}({{freightOverride:OZKV.ovIn({_e}.target.value,{_c})}})',
+     f'value:OZKV.ovShowK("freight",{_c}.freightOverride,{_c}),onChange:{_e}=>{_b}(OZKV.ovSet("freight",{_e}.target.value,{_c}))', 'navlun: yazılan tutar para biriminde sabit')
+subL(f'OZKV.ovShow({_tt}.packaging,{_c}),onChange:{_e}=>{_b}({_e}.target.value===""?{{packagingOverride:null,palletOverride:null}}:{{includePackaging:!0,includePallet:!0,packagingOverride:OZKV.ovIn({_e}.target.value,{_c}),palletOverride:0}}),',
+     f'OZKV.ovShowK("pack",{_tt}.packaging,{_c}),onChange:{_e}=>{_b}({_e}.target.value===""?{{packagingOverride:null,palletOverride:null}}:{{includePackaging:!0,includePallet:!0,...OZKV.ovSet("pack",{_e}.target.value,{_c}),palletOverride:0}}),', 'ambalaj: yazılan tutar para biriminde sabit')
+subL('t.freightOverride!==null?k=Math.max(0,t.freightOverride)', 't.freightOverride!==null?k=Math.max(0,window.OZKV&&OZKV.ovEur?OZKV.ovEur(t,"freight",e):t.freightOverride)', 'hesap: navlun yazılan tutardan')
+subL('b=t.packagingOverride!==null?Math.max(0,t.packagingOverride)', 'b=t.packagingOverride!==null?Math.max(0,window.OZKV&&OZKV.ovEur?OZKV.ovEur(t,"pack",e):t.packagingOverride)', 'hesap: ambalaj yazılan tutardan')
+# ---- v13.218 (genel kontrol 19.12): birleşik birimin menfezi kendi birimininki (E1 ana birimin vents'ini kopyalıyordu: B2'de ana
+# birimin menfezi görünüyor, Çoğalt'ta iki kez fiyatlanıyor, B2'ye konan menfez görünmüyordu).
+subL('muntin:e.muntin?{...e.muntin}:i.muntin,thresholdExt:', 'muntin:e.muntin?{...e.muntin}:i.muntin,vents:e.vents,thresholdExt:', 'menfez: birleşik birimde kendi menfezi')
+
 # ---- v13.149 Projeler (yerel kayıtlı) "Aç" → doğrudan Çizim sekmesi (kullanıcı 11.12: "üstte tekrar çizime gir diyor, gerek yok")
 sub(rf'(onClick:\(\)=>\{{({ID})\(({ID})\),({ID})\(`#\$\{{\3\.quoteNo\}} açıldı`,"ok"\))\}}', lambda m: m.group(1) + ',window.OZKV&&OZKV.goDraw&&OZKV.goDraw()}', 'Projeler: Aç → çizim')
 
