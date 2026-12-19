@@ -1220,6 +1220,23 @@ subL('j.isAluPanelDoor?"82 mm 4-Cam Alu Panel (RC2)":(window.OZKV?OZKV.gName(se,
 subL('n.jsxs("strong",{className:"font-mono",children:["Uw = ",pt(E.uw,2)," W/m²K"]})', 'n.jsxs("strong",{className:"font-mono",children:_.noGlass?["Uw = —"]:["Uw = ",pt(E.uw,2)," W/m²K"]})', 'camsız: kompakt kart Uw —')
 subL('(()=>{const P=x.glasses[ke.glass],Q=Qe.isAluPanelDoor?null:ca(P?.thicknessMm??24,Qe)',
      'window.OZKV&&OZKV.ngUi?OZKV.ngUi(n,w,v=>r(e,Q=>{const z={...Q};v?z.noGlass=!0:delete z.noGlass;return z})):null,(()=>{const P=x.glasses[ke.glass],Q=Qe.isAluPanelDoor?null:ca(P?.thicknessMm??24,Qe)', 'camsız: panelde tik')
+# ---- v13.211 cam menfez deliği (kullanıcı 19.12: "camlar için menfez deliği açma özelliği koy, konumunu biz girebilelim, menfezin
+# camın sağından solundan üstünden kaç cm düşüleceğini … cam seçme yerinin altına koy"): pos.vents[camKey] kayıtta korunur
+# (bitişik birimler zaten {...v} ile korunur), geometride p.vent (OZKV.muAttach), panelde cam başına (OZKV.vtUi, cam seçiminin
+# altında), 2D çizimde camın üstünde menfez, cam siparişinde not (+ temperliyse "temperden önce delinir"), teklif cam satırı
+# ve detaylı cam listesi. Fiyata GİRMEZ. vents yoksa her şey birebir aynı.
+subL('...(i.muntinPanes&&typeof i.muntinPanes=="object"&&Object.keys(i.muntinPanes).length?{muntinPanes:i.muntinPanes}:{}),note:',
+     '...(i.muntinPanes&&typeof i.muntinPanes=="object"&&Object.keys(i.muntinPanes).length?{muntinPanes:i.muntinPanes}:{}),...(i.vents&&typeof i.vents=="object"&&Object.keys(i.vents).length?{vents:i.vents}:{}),note:', 'menfez: kayıtta korunur')
+subL('window.OZKV&&OZKV.ngUi?OZKV.ngUi(n,w,v=>r(e,Q=>{const z={...Q};v?z.noGlass=!0:delete z.noGlass;return z})):null,',
+     'window.OZKV&&OZKV.ngUi?OZKV.ngUi(n,w,v=>r(e,Q=>{const z={...Q};v?z.noGlass=!0:delete z.noGlass;return z})):null,window.OZKV&&OZKV.vtUi?OZKV.vtUi(n,ke,qe,It):null,', 'menfez: panelde cam seçiminin altında')
+subL('`mr-${rn}`)})]})]},Qe)},rt=(ge,Qe)=>{if(!T)return null',
+     '`mr-${rn}`)})]}),!Pt?.panel&&window.OZKV&&OZKV.vtSvg?OZKV.vtSvg(n,ge,X,C):null]},Qe)},rt=(ge,Qe)=>{if(!T)return null', 'menfez: 2D çizim')
+subL('I=`${_.key}|${L.w}|${L.h}`,U=E.get(I);U?U.qty+=1:E.set(I,{key:_.key,name:_.name,w:L.w,h:L.h,qty:1,thk:A,wtM2:_.weightKgPerM2??20,isPanel:!!_.panel,bead:O})',
+     'I=`${_.key}|${L.w}|${L.h}`+(window.OZKV&&OZKV.paneTag?OZKV.paneTag(T,L):""),U=E.get(I);U?U.qty+=1:E.set(I,{key:_.key,name:_.name,w:L.w,h:L.h,qty:1,thk:A,wtM2:_.weightKgPerM2??20,isPanel:!!_.panel,bead:O,...(L.mu?{mu:L.mu}:{}),...(L.vent?{vent:L.vent}:{})})', 'menfez: cam siparişi satırı cam başına')
+subL('muntinNote:window.OZKV&&OZKV.muNote?OZKV.muNote(T,L,e,w):w,',
+     'muntinNote:(window.OZKV&&OZKV.vtNote?(z=>OZKV.vtNote(T,L,e,z)):(z=>z))(window.OZKV&&OZKV.muNote?OZKV.muNote(T,L,e,w):w),', 'menfez: cam siparişi notu')
+subL('((window.OZKV&&OZKV.muText?OZKV.muText(_,A):null)??(_.muntin.enabled&&` · Karolaj (${_.muntin.cols}D×${_.muntin.rows}Y, ${_.muntin.widthMm}mm${window.OZKV&&OZKV.colorName?OZKV.colorName(_.muntin.color):""})`))]',
+     '((window.OZKV&&OZKV.muText?OZKV.muText(_,A):null)??(_.muntin.enabled&&` · Karolaj (${_.muntin.cols}D×${_.muntin.rows}Y, ${_.muntin.widthMm}mm${window.OZKV&&OZKV.colorName?OZKV.colorName(_.muntin.color):""})`)),window.OZKV&&OZKV.vtText?OZKV.vtText(_,A,c.language):null]', 'menfez: teklif cam satırı')
 
 # ------------------------------------------------------------ dokular + kartela
 rehau = json.loads((GOR / 'rehau_kartela.json').read_text(encoding='utf-8'))

@@ -14245,6 +14245,8 @@
         p.mu = o && typeof o === 'object'
           ? { enabled: !!o.enabled, cols: Math.max(0, Math.min(6, o.cols != null ? +o.cols || 0 : bc)), rows: Math.max(0, Math.min(6, o.rows != null ? +o.rows || 0 : br)), own: 1 }
           : { enabled: !!base.enabled, cols: bc, rows: br }
+        var vv = pos && pos.vents && pos.vents[p.pk]
+        if (vtOk(vv)) p.vent = vv
       })
     } catch (e) {}
     return g
@@ -14328,6 +14330,158 @@
       }
       kids.push(n.jsx('div', { className: 'text-[10px] text-ink-500', children: 'Cam numaraları çizimde soldan sağa, üstten alta. Kalınlık ve renk pozun karolaj ayarından.' }, 'i'))
       return n.jsx('div', { className: 'space-y-1 border-t border-ink-800 pt-2', 'data-ozk-mu-list': '1', children: kids })
+    } catch (e) { return null }
+  }
+  // ---- Cam menfez deliği (kullanıcı 19.12: "camlar için menfez deliği açma özelliği koy, konumunu biz girebilelim, menfezin camın
+  // sağından solundan üstünden kaç cm düşüleceğini … cam seçme yerinin altına koy"): pos.vents[camKey] = { d: çap mm, xr: 'L'|'R'|'C',
+  // x: mm, yr: 'T'|'B'|'C', y: mm } (x / y = cam kenarından delik MERKEZİNE). camKey karolajla aynı (muAttach p.pk); geometride
+  // p.vent. Fiyata girmez (fiyat kullanıcıdan gelecek). vents yoksa her şey birebir aynı.
+  var VT_T = { TR: 'Cam menfez deliği', EN: 'Vent hole in glass', DE: 'Lüfterbohrung im Glas', NL: 'Ventilatiegat in glas', FR: "Trou d'aérateur dans le vitrage", IT: 'Foro per aeratore nel vetro', RU: 'Отверстие под вентилятор в стекле', AR: 'فتحة تهوية في الزجاج', ES: 'Orificio para aireador en el vidrio', PT: 'Furo para arejador no vidro' }
+  var VT_GL = { TR: 'menfez', EN: 'vent hole', DE: 'Lüfterbohrung', NL: 'ventilatiegat', FR: 'trou d’aérateur', IT: 'foro aeratore', RU: 'отверстие вент.', AR: 'فتحة تهوية', ES: 'orificio aireador', PT: 'furo arejador' }
+  function vtOk(v) { return !!(v && typeof v === 'object' && +v.d > 0) }
+  function vtHas(pos) { var o = pos && pos.vents; return !!(o && typeof o === 'object' && Object.keys(o).some(function (k) { return vtOk(o[k]) })) }
+  // cam kenarından delik merkezine (mm) → cam ortasına göre kayma
+  function vtOff(v, w, h) {
+    var x = +v.x || 0, y = +v.y || 0
+    return {
+      dx: v.xr === 'R' ? w / 2 - x : v.xr === 'C' ? 0 : x - w / 2,
+      dy: v.yr === 'B' ? h / 2 - y : v.yr === 'C' ? 0 : y - h / 2,
+    }
+  }
+  function vtCm(mm) { return String(Math.round((+mm || 0) / 10 * 10) / 10).replace('.', ',') }
+  function vtLen(mm) { return qdUS() ? qdIn(mm) : vtCm(mm) + ' cm' }
+  function vtPos(v) {
+    var a = v.xr === 'C' ? 'yatayda ortada' : (v.xr === 'R' ? 'sağdan ' : 'soldan ') + vtLen(v.x)
+    var b = v.yr === 'C' ? 'dikeyde ortada' : (v.yr === 'B' ? 'alttan ' : 'üstten ') + vtLen(v.y)
+    return a + ', ' + b
+  }
+  function vtD(v) { return 'Ø' + (qdUS() ? qdIn(v.d) : Math.round(+v.d) + ' mm') }
+  // cam siparişi satırında grup anahtarı: cam cam karolaj / menfez varsa aynı ölçülü camlar ayrı satır
+  function paneTag(pos, L) {
+    var t = ''
+    if (muHas(pos) && L && L.mu) t += '|mu' + (L.mu.enabled ? L.mu.cols + 'x' + L.mu.rows : '0')
+    if (L && vtOk(L.vent)) t += '|vt' + [L.vent.d, L.vent.xr, L.vent.x, L.vent.yr, L.vent.y].join(',')
+    return t
+  }
+  // cam siparişi notu (karolaj notunun sonuna)
+  function vtNote(pos, L, cat, old) {
+    if (!L || !vtOk(L.vent)) return old
+    var v = L.vent, g = cat && cat.glasses && cat.glasses[L.key]
+    var tmp = /temp/i.test(String((g && g.name) || L.name || '') + ' ' + String((g && g.key) || L.key || ''))
+    var t = 'Menfez deliği ' + vtD(v) + ' (delik merkezi: ' + vtPos(v) + ')' + (tmp ? ' — temperden ÖNCE delinir' : '')
+    return old ? old + ' · ' + t : t
+  }
+  // teklif cam satırı
+  function vtText(pos, geo, lang) {
+    try {
+      if (!vtHas(pos) || !geo || !geo.panes) return null
+      var m = {}, k = []
+      geo.panes.forEach(function (p) {
+        if (!vtOk(p.vent)) return
+        var t = vtD(p.vent)
+        if (!m[t]) { m[t] = 0; k.push(t) }
+        m[t]++
+      })
+      if (!k.length) return null
+      var L = String(lang || 'TR').toUpperCase()
+      return ' · ' + (VT_T[L] || VT_T.EN) + ' ' + k.map(function (t) { return (m[t] > 1 ? m[t] + ' × ' : '') + t }).join(', ')
+    } catch (e) { return null }
+  }
+  // detaylı teklif cam listesi: camın adının yanına
+  function vtGl(pn, lang) {
+    if (!pn || !vtOk(pn.vent)) return ''
+    var L = String(lang || 'TR').toUpperCase()
+    return ' · ' + (VT_GL[L] || VT_GL.EN) + ' ' + vtD(pn.vent)
+  }
+  // 2D: camın üstünde menfez (cam ölçüsü ile çizim alanı arasındaki fark iki yana eşit sayılır)
+  function vtSvg(n, ge, X, paper) {
+    try {
+      if (!ge || !vtOk(ge.vent) || !ge.rect) return null
+      var v = ge.vent, w = +ge.w || ge.rect.w, h = +ge.h || ge.rect.h, o = vtOff(v, w, h)
+      var cx = ge.rect.x + ge.rect.w / 2 + o.dx, cy = ge.rect.y + ge.rect.h / 2 + o.dy, r = Math.max(8, +v.d / 2)
+      var st = paper ? '#334155' : '#cbd5e1', sw = Math.max(0.6, X * 0.8)
+      var kids = [
+        n.jsx('circle', { cx: cx, cy: cy, r: r, fill: paper ? '#f8fafc' : '#e2e8f0', fillOpacity: 0.85, stroke: st, strokeWidth: sw }, 'a'),
+        n.jsx('circle', { cx: cx, cy: cy, r: r * 0.7, fill: 'none', stroke: st, strokeWidth: sw * 0.7 }, 'b'),
+        n.jsx('circle', { cx: cx, cy: cy, r: r * 0.4, fill: 'none', stroke: st, strokeWidth: sw * 0.7 }, 'c'),
+        n.jsx('circle', { cx: cx, cy: cy, r: Math.max(2, r * 0.1), fill: st }, 'd'),
+      ]
+      return n.jsx('g', { className: 'pointer-events-none', 'data-ozk-vent': ge.pk || '1', children: kids }, 'ozk-vent')
+    } catch (e) { return null }
+  }
+  // panel: cam seçiminin altında, cam başına menfez
+  function vtUi(n, pos, geo, set) {
+    try {
+      if (!pos || pos.noGlass) return null
+      var L = muList(geo).filter(function (x) { return !x.p.panelKind })
+      if (!L.length) return null
+      var ov = Object.assign({}, (pos && pos.vents) || {})
+      Object.keys(ov).forEach(function (k) { if (!vtOk(ov[k])) delete ov[k] })
+      var us = qdUS(), unit = us ? 'in' : 'cm', f = us ? 25.4 : 10
+      var put = function (k, v) {
+        var o = Object.assign({}, ov)
+        if (v == null) delete o[k]; else o[k] = v
+        set({ vents: Object.keys(o).length ? o : undefined })
+      }
+      var cls = 'h-7 rounded border border-ink-700 bg-ink-950 px-1 text-[11px] text-white'
+      var show = function (mm) { var s = Math.round((+mm || 0) / f * 100) / 100; return String(s).replace('.', ',') }
+      var read = function (t) { var s = parseFloat(String(t || '').replace(',', '.')); return isFinite(s) && s >= 0 ? Math.round(s * f * 10) / 10 : null }
+      var numIn = function (k, v, key, label, title) {
+        var cur = v[key]
+        return n.jsx('input', {
+          type: 'text', inputMode: 'decimal', defaultValue: key === 'd' ? String(Math.round(+cur)) : show(cur), title: title, 'aria-label': label,
+          className: cls + ' w-14 text-center font-mono', 'data-ozk-vent-in': key,
+          onBlur: function (e) {
+            var mm = key === 'd' ? (function () { var s = parseFloat(String(e.target.value).replace(',', '.')); return isFinite(s) && s > 0 ? Math.round(s) : null })() : read(e.target.value)
+            if (mm == null || mm === +cur) { e.target.value = key === 'd' ? String(Math.round(+cur)) : show(cur); return }
+            var z = Object.assign({}, v); z[key] = mm; put(k, z)
+          },
+          onKeyDown: function (e) { if (e.key === 'Enter') e.target.blur() },
+        }, k + key + cur)
+      }
+      var warn = function (p, v) {
+        var w = +p.w, h = +p.h, r = +v.d / 2, o = vtOff(v, w, h)
+        var ex = w / 2 - Math.abs(o.dx) - r, ey = h / 2 - Math.abs(o.dy) - r
+        if (ex < 0 || ey < 0) return 'Delik camın dışına taşıyor'
+        if (Math.min(ex, ey) < 50) return 'Delik kenarı cam kenarına ' + Math.round(Math.min(ex, ey)) + ' mm — çıta altında kalabilir, kontrol et'
+        return ''
+      }
+      var rows = L.map(function (x) {
+        var p = x.p, v = ov[p.pk]
+        var nm = n.jsxs('span', { className: 'min-w-[96px] text-[11px] text-ink-200', children: [n.jsx('b', { children: 'Cam ' + x.n }), ' ', n.jsx('span', { className: 'text-ink-400', children: (muWhere(geo, p) ? muWhere(geo, p) + ' · ' : '') + Math.round(p.w) + '×' + Math.round(p.h) })] })
+        if (!v) {
+          return n.jsxs('div', { className: 'flex flex-wrap items-center gap-1.5 border-t border-ink-800/70 pt-1.5', 'data-ozk-vent-row': p.pk, children: [nm,
+            n.jsx('button', { type: 'button', className: 'rounded bg-ink-800 px-2 py-0.5 text-[10.5px] text-ink-100 hover:bg-ink-700', 'data-ozk-vent-add': p.pk,
+              onClick: function () { put(p.pk, { d: 120, xr: 'L', x: Math.round(p.w / 2), yr: 'T', y: Math.min(250, Math.round(p.h / 2)) }) }, children: '＋ Menfez deliği' })] }, p.pk)
+        }
+        var wtx = warn(p, v), oo = vtOff(v, +p.w, +p.h)
+        var vx = Object.assign({}, v, { xr: 'L', yr: 'T', x: Math.round((+p.w / 2 + oo.dx) * 10) / 10, y: Math.round((+p.h / 2 + oo.dy) * 10) / 10 })
+        return n.jsxs('div', { className: 'space-y-1 border-t border-ink-800/70 pt-1.5', 'data-ozk-vent-row': p.pk, children: [
+          n.jsxs('div', { className: 'flex flex-wrap items-center gap-1.5', children: [nm,
+            n.jsxs('span', { className: 'flex items-center gap-1 text-[10.5px] text-ink-300', children: ['Ø', numIn(p.pk, vx, 'd', 'Menfez çapı (mm)', 'Delik çapı (mm)'), 'mm'] }),
+            [120, 160].map(function (d) {
+              return n.jsx('button', { type: 'button', className: 'rounded px-1.5 py-0.5 text-[10px] ' + (+v.d === d ? 'bg-brand-500/30 text-white' : 'bg-ink-800 text-ink-300 hover:bg-ink-700'),
+                onClick: function () { put(p.pk, Object.assign({}, vx, { d: d })) }, children: d }, 'd' + d)
+            }),
+            n.jsx('button', { type: 'button', className: 'ms-auto rounded bg-rose-500/15 px-1.5 py-0.5 text-[10px] text-rose-200 hover:bg-rose-500/30', title: 'Menfezi kaldır', 'data-ozk-vent-del': p.pk,
+              onClick: function () { put(p.pk, null) }, children: '✕' }),
+          ] }),
+          n.jsxs('div', { className: 'flex flex-wrap items-center gap-1.5 text-[10.5px] text-ink-300', children: [
+            'Soldan', n.jsxs('span', { className: 'flex items-center gap-1', children: [numIn(p.pk, vx, 'x', 'Soldan (' + unit + ')', 'Camın sol kenarından delik merkezine'), unit] }),
+            'Üstten', n.jsxs('span', { className: 'flex items-center gap-1', children: [numIn(p.pk, vx, 'y', 'Üstten (' + unit + ')', 'Camın üst kenarından delik merkezine'), unit] }),
+            n.jsx('button', { type: 'button', className: 'rounded px-1.5 py-0.5 text-[10px] ' + (Math.abs(+vx.x - p.w / 2) < 0.6 ? 'bg-brand-500/30 text-white' : 'bg-ink-800 text-ink-200 hover:bg-ink-700'), title: 'Deliği camın dikey ekseninde ortala (soldan = cam genişliğinin yarısı)', 'data-ozk-vent-mid': p.pk,
+              onClick: function () { put(p.pk, Object.assign({}, vx, { x: Math.round(p.w / 2 * 10) / 10 })) }, children: '⇔ Ortala' }),
+          ] }),
+          wtx ? n.jsx('div', { className: 'text-[10px] text-amber-300', children: '⚠ ' + wtx }) : null,
+        ] }, p.pk)
+      })
+      var head = n.jsxs('div', { className: 'flex items-center justify-between pt-1', children: [
+        n.jsx('span', { className: 'text-[11px] font-bold text-ink-300', children: 'Menfez deliği (cam)' }),
+        Object.keys(ov).length ? n.jsx('span', { className: 'text-[10px] text-ink-500', children: Object.keys(ov).length + ' menfez · fiyata girmez' }) : null,
+      ] }, 'h')
+      var kids = [head].concat(rows)
+      kids.push(n.jsx('div', { className: 'text-[10px] text-ink-500', children: 'Soldan / üstten: camın kenarından delik MERKEZİNE (' + unit + '). Çapı elle de yazabilirsin. Cam numaraları soldan sağa, üstten alta. Temperli camda delik temperden önce açılır (cam siparişine yazılır).' }, 'i'))
+      return n.jsx('div', { className: 'mt-1.5 space-y-1 rounded-lg border border-ink-800 bg-ink-950/60 px-2 py-1.5', 'data-ozk-vent-list': '1', children: kids }, 'ozk-vent-ui')
     } catch (e) { return null }
   }
   function fsGroup(sp, key) {
@@ -15228,7 +15382,7 @@
         var gg = (cat.glasses && cat.glasses[pn.glassKey]) || g0
         var a = Math.max(0, (pn.w * pn.h) / 1e6)
         if (a > 3 && !pn.panelKind) big = true
-        var nm = pn.panelKind ? (pn.panelKind === 'alu' ? 'Alu panel' : 'PVC panel') + (pn.panelModel ? ' ' + pn.panelModel : '') : gName(gg, lang)
+        var nm = pn.panelKind ? (pn.panelKind === 'alu' ? 'Alu panel' : 'PVC panel') + (pn.panelModel ? ' ' + pn.panelModel : '') : gName(gg, lang) + vtGl(pn, lang)
         gRows.push(
           n.jsxs(
             'tr',
@@ -17121,6 +17275,11 @@
     brUi: brUi,
     hwRebrand: hwRebrand,
     muAttach: muAttach,
+    vtUi: vtUi,
+    vtSvg: vtSvg,
+    vtNote: vtNote,
+    vtText: vtText,
+    paneTag: paneTag,
     muLabel: muLabel,
     muText: muText,
     muNote: muNote,
