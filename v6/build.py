@@ -1190,6 +1190,15 @@ subL(f'{_c}.includePackaging&&n.jsxs("div",{{className:"flex items-center gap-1"
 subL(f'{_c}.packagingOverride!==null&&n.jsx("button",{{onClick:()=>{_b}({{packagingOverride:null}})',
      f'({_c}.packagingOverride!==null||({_c}.palletOverride??null)!==null)&&n.jsx("button",{{onClick:()=>{_b}({{packagingOverride:null,palletOverride:null}})',
      'panel: ambalaj otomatiğe dön (palet de)')
+# ---- v13.213 navlun / ambalaj tutarı projenin para biriminde (kullanıcı 19.12: "navlunu ve paletleri girerken hep euro olarak giriyorum,
+# projenin para birimi ne ise o olsun öyle gireyim"): kutu teklifin para biriminde gösterir/alır (OZKV.ovShow / ovIn, günün kuru);
+# kayıt eskisi gibi EUR tabanlı → hesap ve eski projelerin tutarı AYNI.
+subL(f'placeholder:"Otomatik (1000€/30m²)",value:{_c}.freightOverride??"",onChange:{_e}=>{_b}({{freightOverride:{_e}.target.value===""?null:Math.max(0,parseFloat({_e}.target.value)||0)}})',
+     f'placeholder:OZKV.ovPh({_c},"Otomatik (1000€/30m²)"),value:OZKV.ovShow({_c}.freightOverride,{_c}),onChange:{_e}=>{_b}({{freightOverride:OZKV.ovIn({_e}.target.value,{_c})}})',
+     'panel: navlun tutarı teklif para biriminde')
+subL(f'placeholder:"Otomatik (m² + palet)",value:{_c}.packagingOverride===null&&({_c}.palletOverride??null)===null?"":{_tt}.packaging,onChange:{_e}=>{_b}({_e}.target.value===""?{{packagingOverride:null,palletOverride:null}}:{{includePackaging:!0,includePallet:!0,packagingOverride:Math.max(0,parseFloat({_e}.target.value)||0),palletOverride:0}}),',
+     f'placeholder:OZKV.ovPh({_c},"Otomatik (m² + palet)"),value:{_c}.packagingOverride===null&&({_c}.palletOverride??null)===null?"":OZKV.ovShow({_tt}.packaging,{_c}),onChange:{_e}=>{_b}({_e}.target.value===""?{{packagingOverride:null,palletOverride:null}}:{{includePackaging:!0,includePallet:!0,packagingOverride:OZKV.ovIn({_e}.target.value,{_c}),palletOverride:0}}),',
+     'panel: ambalaj tutarı teklif para biriminde')
 
 # ---- v13.149 Projeler (yerel kayıtlı) "Aç" → doğrudan Çizim sekmesi (kullanıcı 11.12: "üstte tekrar çizime gir diyor, gerek yok")
 sub(rf'(onClick:\(\)=>\{{({ID})\(({ID})\),({ID})\(`#\$\{{\3\.quoteNo\}} açıldı`,"ok"\))\}}', lambda m: m.group(1) + ',window.OZKV&&OZKV.goDraw&&OZKV.goDraw()}', 'Projeler: Aç → çizim')

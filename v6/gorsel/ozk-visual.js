@@ -131,8 +131,35 @@
       'ozk-lambri',
     )]
   }
+  // Navlun / ambalaj tutarı (kullanıcı 19.12: "navlunu ve paletleri girerken hep euro giriyorum, projenin para birimi ne ise o olsun"):
+  // kutu projenin para biriminde gösterir ve alır; kayıt eskisi gibi EUR tabanlı (hesap aynı) → eski projelerin tutarı değişmez.
+  function ovRate(c) {
+    try {
+      var cat = APP && APP.getCatalog && APP.getCatalog()
+      return Number(((cat && cat.exchangeRates) || {})[(c && c.currency) || 'EUR']) || 1
+    } catch (e) {
+      return 1
+    }
+  }
+  function ovShow(v, c) {
+    if (v == null || v === '' || !isFinite(v)) return ''
+    return Math.round(Number(v) * ovRate(c) * 100) / 100
+  }
+  function ovIn(str, c) {
+    if (str === '' || str == null) return null
+    return Math.max(0, (parseFloat(str) || 0) / ovRate(c))
+  }
+  function ovPh(c, auto) {
+    var cur = (c && c.currency) || 'EUR'
+    return cur === 'EUR' ? auto : 'Tutar ' + cur + ' · boş = ' + auto
+  }
+  // RAL 1019 Gri Bej (kullanıcı 19.12: LEVEL GROUP RUSSIA projesinin rengi). Fiyat sınıfı: 2. grup (OZKV.isG2 listesinde değil).
+  var FIXED_COLORS = {
+    RAL_1019: { key: 'RAL_1019', code: 'RAL 1019', name: 'Gri Bej (RAL 1019)', tier: 'colored', fill: '#a4917b', stroke: '#5e5245', category: 'other' },
+  }
   function extraColors() {
     var o = {}
+    for (var k0 in FIXED_COLORS) o[k0] = FIXED_COLORS[k0]
     for (var k in rehauColors) o[k] = rehauColors[k]
     var c = customColors()
     for (var k2 in c) o[k2] = c[k2]
@@ -9332,6 +9359,7 @@
     ['Antrasit', 'Anthracite', 'Anthrazit', 'Anthracite', 'Antraciet', 'Antracite', 'Антрацит', 'أنثراسايت'],
     ['Altın Meşe', 'Golden Oak', 'Goldeiche', 'Chêne doré', 'Goudeiken', 'Rovere dorato', 'Золотой дуб', 'بلوط ذهبي'],
     ['Koyu Kahve', 'Dark Brown', 'Dunkelbraun', 'Brun foncé', 'Donkerbruin', 'Marrone scuro', 'Тёмно-коричневый', 'بني غامق'],
+    ['Gri Bej', 'Grey Beige', 'Graubeige', 'Beige gris', 'Grijsbeige', 'Grigio beige', 'Серо-бежевый', 'بيج رمادي'],
     ['Gümüş Gri', 'Silver Grey', 'Silbergrau', 'Gris argent', 'Zilvergrijs', 'Grigio argento', 'Серебристо-серый', 'رمادي فضي'],
     ['Beyaz', 'White', 'Weiß', 'Blanc', 'Wit', 'Bianco', 'Белый', 'أبيض'],
     ['Siyah', 'Black', 'Schwarz', 'Noir', 'Zwart', 'Nero', 'Чёрный', 'أسود'],
@@ -9610,6 +9638,7 @@
     'Hareli': ['Texturizado', 'Texturado'],
     'Antrasit': ['Antracita', 'Antracite'],
     'Altın Meşe': ['Roble dorado', 'Carvalho dourado'],
+    'Gri Bej': ['Beige grisáceo', 'Bege acinzentado'],
     'Koyu Kahve': ['Marrón oscuro', 'Castanho escuro'],
     'Gümüş Gri': ['Gris plata', 'Cinza prata'],
     'Beyaz': ['Blanco', 'Branco'],
@@ -17208,6 +17237,9 @@
   if (document.body) siStart()
   else document.addEventListener('DOMContentLoaded', siStart)
   window.OZKV = {
+    ovShow: ovShow,
+    ovIn: ovIn,
+    ovPh: ovPh,
     isInch: qdUS,
     inchBox: inchBox,
     inchParse: siParse,
