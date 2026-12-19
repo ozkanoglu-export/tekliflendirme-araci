@@ -4217,6 +4217,22 @@
                 ],
               })
             : null,
+          ctx && !isDom()
+            ? n.jsx('button', {
+                type: 'button',
+                'data-terms-ed': '',
+                title: 'Teklifin altındaki notlar / şartlar: hazır maddeleri çıkar ya da geri koy, kendi maddeni ekle',
+                onClick: function () {
+                  termsEdit(c, b)
+                },
+                className: 'mt-1 w-full rounded-lg border border-sky-500/50 bg-ink-900 px-3 py-1.5 text-[11px] font-bold text-sky-200 hover:bg-ink-800',
+                children:
+                  '📋 Teklif notları / şartları — ekle · çıkar' +
+                  ((Array.isArray(c.termsHide) && c.termsHide.length) || termsAddLines(c).length
+                    ? ' (' + [Array.isArray(c.termsHide) && c.termsHide.length ? c.termsHide.length + ' gizli' : '', termsAddLines(c).length ? '+' + termsAddLines(c).length + ' ek' : ''].filter(Boolean).join(', ') + ')'
+                    : ''),
+              })
+            : null,
           ctx ? soldButton(n) : null,
         ],
       })
@@ -4278,6 +4294,56 @@
     ES: 'Para un despacho aduanero sin contratiempos, el comprador debe disponer de un número EORI válido (fuera de la UE, de un registro de importador equivalente). El despacho de aduanas y la recepción de la mercancía en el país de destino son responsabilidad del comprador; los posibles retrasos o incidencias en esta fase quedan fuera de la responsabilidad de Özkanoğlu.',
     PT: 'Para um desembaraço aduaneiro sem contratempos, o comprador deve possuir um número EORI válido (fora da UE, um registo de importador equivalente). O desembaraço aduaneiro e a receção da mercadoria no país de destino são da responsabilidade do comprador; eventuais atrasos ou problemas nesta fase estão fora da responsabilidade da Özkanoğlu.',
   }
+  var TERMS_LAST = null
+  function termsAddLines(c) {
+    return String((c && typeof c.termsAdd === 'string' && c.termsAdd) || '')
+      .split(/\r?\n/)
+      .map(function (t) {
+        return t.replace(/^\s*(?:[-•*]|\d+[.)])\s*/, '').trim()
+      })
+      .filter(Boolean)
+  }
+  // Müşteri Teklifi paneli: "📋 Teklif notları / şartları" — hazır maddeleri tikle (teklifte olsun / olmasın) + kendi maddelerini yaz
+  function termsEdit(c, b) {
+    if (TERMS_LAST && c) terms(TERMS_LAST.list, c, TERMS_LAST.h)
+    var L = TERMS_LAST
+    if (!L) return toast('Teklif sayfası açılınca maddeler gelir — Müşteri Teklifi sekmesinde tekrar dene')
+    var hide = Array.isArray(c.termsHide) ? c.termsHide.slice() : []
+    var m = aiModal(
+      '<div class="ozk-ai-h"><b>📋 Teklif notları / şartları — bu teklif</b><button data-x>✕</button></div>' +
+        '<p class="ozk-ai-p">Tiki kaldırdığın madde bu teklifte yazılmaz (sonra geri tikleyebilirsin). Alttaki kutuya yazdığın her satır teklife ayrı madde olarak eklenir. Fiyat değişmez.</p>' +
+        '<div class="ozk-pl-pick ozk-tm-list">' +
+        L.items
+          .map(function (x) {
+            return '<label class="ozk-pl-row ozk-tm-row"><input type="checkbox" data-k="' + esc(x.k) + '"' + (hide.indexOf(x.k) < 0 ? ' checked' : '') + '> <span>' + esc(x.t) + '</span></label>'
+          })
+          .join('') +
+        '</div>' +
+        '<b style="font-size:12px">＋ Kendi maddelerin (her satır bir madde)</b>' +
+        '<textarea data-add rows="4" style="width:100%;margin-top:4px;border-radius:8px;border:1px solid rgba(148,163,184,.45);background:transparent;color:inherit;padding:6px 8px;font:inherit;font-size:12px" placeholder="Örn: Delivery to site is not included.\nPrices are valid for 30 days.">' +
+        esc(typeof c.termsAdd === 'string' ? c.termsAdd : '') +
+        '</textarea>' +
+        '<div class="ozk-ai-f"><button class="ozk-ai-go ghost" data-reset>Hepsini varsayılana döndür</button><span></span><button class="ozk-ai-go ghost" data-no>Vazgeç</button><button class="ozk-ai-go" data-ok>Kaydet</button></div>',
+    )
+    m.querySelector('[data-x]').onclick = aiClose
+    m.querySelector('[data-no]').onclick = aiClose
+    m.querySelector('[data-reset]').onclick = function () {
+      m.querySelectorAll('[data-k]').forEach(function (cb) {
+        cb.checked = true
+      })
+      m.querySelector('[data-add]').value = ''
+    }
+    m.querySelector('[data-ok]').onclick = function () {
+      var h2 = []
+      m.querySelectorAll('[data-k]').forEach(function (cb) {
+        if (!cb.checked) h2.push(cb.getAttribute('data-k'))
+      })
+      var add = m.querySelector('[data-add]').value.replace(/\s+$/, '')
+      b({ termsHide: h2.length ? h2 : undefined, termsAdd: add ? add : undefined })
+      aiClose()
+      toast('Teklif notları güncellendi' + (h2.length ? ' · ' + h2.length + ' madde gizli' : '') + (termsAddLines({ termsAdd: add }).length ? ' · ' + termsAddLines({ termsAdd: add }).length + ' madde eklendi' : ''))
+    }
+  }
   function terms(list, c, h) {
     try {
       var T = qt(c.language)
@@ -4315,15 +4381,27 @@
         })
       // Montaj dahilse Furkan'ın "montaj hariçtir" maddesi çelişmesin diye çıkarılır;
       // yurt içi teklifte ithalat gümrüğü / varış ülkesi maddesi yazılmaz
-      var out = list.filter(function (t) {
-        if (dom && /gümrük|ithalat|varış ülkesi|customs|import duties/i.test(String(t))) return false
-        return !(instIn && /montaj|installation|montage|التركيب/i.test(String(t)))
+      var items = []
+      list.forEach(function (t, i) {
+        if (dom && /gümrük|ithalat|varış ülkesi|customs|import duties/i.test(String(t))) return
+        if (instIn && /montaj|installation|montage|التركيب/i.test(String(t))) return
+        items.push({ k: 'b' + i, t: t })
       })
       // v13.192 (kullanıcı 16.12): ihracat teklifinde EORI + varış ülkesi gümrük / teslim alma maddesi (kurumsal, yumuşak dil)
-      if (!dom) out.push(EORI_T[String(c.language || 'TR').toUpperCase()] || EORI_T.EN)
-      if (inc.length) out.push(T.incl + ': ' + inc.join(', ') + '.')
-      if (exc.length) out.push(T.excl + ': ' + exc.join(', ') + '.')
-      return out
+      if (!dom) items.push({ k: 'eori', t: EORI_T[String(c.language || 'TR').toUpperCase()] || EORI_T.EN })
+      if (inc.length) items.push({ k: 'inc', t: T.incl + ': ' + inc.join(', ') + '.' })
+      if (exc.length) items.push({ k: 'exc', t: T.excl + ': ' + exc.join(', ') + '.' })
+      // v13.214 (kullanıcı 19.12: "proje notları kısmına ekle çıkar yapabilelim"): hazır maddeler gizlenir / geri gelir, kendi maddelerin eklenir
+      TERMS_LAST = { list: list, h: h, items: items, lang: c.language }
+      var hide = Array.isArray(c.termsHide) ? c.termsHide : []
+      return items
+        .filter(function (x) {
+          return hide.indexOf(x.k) < 0
+        })
+        .map(function (x) {
+          return x.t
+        })
+        .concat(termsAddLines(c))
     } catch (e) {
       return list
     }
@@ -8234,7 +8312,34 @@
     var ws = R.useState('mine'),
       who = ws[0],
       setWho = ws[1]
+    // v13.214 proje listeleri (kullanıcı 19.12: "wp listeleri gibi … yıldız → favoriler, ünlem → sıcak takip, istersek eklemeye devam")
+    var lsS = R.useState({ lists: [], items: [] }),
+      ls = lsS[0],
+      setLs = lsS[1]
+    var selS = R.useState(function () {
+        try {
+          return localStorage.getItem('ozk.plist') || 'all'
+        } catch (e) {
+          return 'all'
+        }
+      }),
+      sel = selS[0],
+      setSel0 = selS[1]
+    function setSel(v) {
+      setSel0(v)
+      try {
+        localStorage.setItem('ozk.plist', v)
+      } catch (e) {}
+    }
+    function loadLists() {
+      erpCall('pcd:lists', {})
+        .then(function (r) {
+          setLs(r && r.lists ? r : { lists: [], items: [] })
+        })
+        .catch(function () {})
+    }
     function load() {
+      loadLists()
       erpCall('pcd:list', {})
         .then(function (r) {
           setRows(r || [])
@@ -8290,8 +8395,30 @@
     })
     var whoOk = who === 'mine' || who === 'all' || people.some(function (p) { return p[0] === who })
     var whoV = whoOk ? who : 'mine'
+    var PL = plState(ls, sel)
+    var selV = PL.sel
+    function tog(l, x, ev) {
+      if (ev) ev.stopPropagation()
+      var on = !PL.has(x, l)
+      setLs(function (pv) {
+        return {
+          lists: pv.lists,
+          items: on
+            ? (pv.items || []).concat([[l.id, x.id]])
+            : (pv.items || []).filter(function (it) {
+                return !(it[0] === l.id && it[1] === x.id)
+              }),
+        }
+      })
+      erpCall('pcd:listtoggle', { list: l.id, id: x.id, on: on }).catch(function (e) {
+        toast('Liste: ' + e.message)
+        loadLists()
+      })
+    }
     var list = (rows || []).filter(function (x) {
-      if (whoV === 'mine' ? !x.mine : whoV !== 'all' && x.owner !== whoV) return false
+      if (selV !== 'all') {
+        if (!PL.has(x, PL.byId[selV])) return false
+      } else if (whoV === 'mine' ? !x.mine : whoV !== 'all' && x.owner !== whoV) return false
       return !ql || [x.title, x.quote_no, x.customer, x.owner_name, x.country].join(' ').toLocaleLowerCase('tr').indexOf(ql) >= 0
     })
     return n.jsxs('div', {
@@ -8342,6 +8469,60 @@
               ],
             }),
           ],
+        }),
+        n.jsx('div', {
+          className: 'ozk-plists flex flex-wrap items-center gap-1.5',
+          children: [
+            n.jsx(
+              'button',
+              {
+                type: 'button',
+                'data-plist': 'all',
+                onClick: function () {
+                  setSel('all')
+                },
+                className: 'ozk-pl-chip' + (selV === 'all' ? ' on' : ''),
+                children: 'Tümü',
+              },
+              'all',
+            ),
+          ]
+            .concat(
+              PL.lists.map(function (l) {
+                var on = String(selV) === String(l.id)
+                return n.jsxs(
+                  'button',
+                  {
+                    type: 'button',
+                    'data-plist': l.kind === 'custom' ? l.id : l.kind,
+                    title: on ? 'Tümüne dön' : l.name + ' listesini göster',
+                    onClick: function () {
+                      setSel(on ? 'all' : String(l.id))
+                    },
+                    className: 'ozk-pl-chip' + (on ? ' on' : ''),
+                    style: { '--plc': l.color },
+                    children: [plIcon(n, l), ' ' + l.name, n.jsx('b', { children: PL.count[l.id] || 0 })],
+                  },
+                  'l' + l.id,
+                )
+              }),
+            )
+            .concat([
+              n.jsx(
+                'button',
+                {
+                  type: 'button',
+                  'data-plist-new': '',
+                  title: 'Yeni liste aç, listelerin adını / rengini değiştir',
+                  onClick: function () {
+                    plManage(PL.lists, loadLists)
+                  },
+                  className: 'ozk-pl-chip ozk-pl-add',
+                  children: '＋ Liste',
+                },
+                'add',
+              ),
+            ]),
         }),
         err ? n.jsx('div', { className: 'text-[11px] text-red-300', children: err }) : null,
         reqs.length
@@ -8397,22 +8578,67 @@
         rows && !list.length
           ? n.jsx('div', {
               className: 'ozk-who-empty text-[11px] text-ink-400',
-              children: whoV === 'mine' && people.length ? 'Senin projen yok — başkasının projelerini görmek için üstten kişi seç.' : 'Proje yok.',
+              children: selV !== 'all' ? 'Bu listede proje yok — projenin satırındaki ⭐ / ❗ / 🏷 ile ekle.' : whoV === 'mine' && people.length ? 'Senin projen yok — başkasının projelerini görmek için üstten kişi seç.' : 'Proje yok.',
             })
           : null,
         n.jsx('div', {
           className: 'space-y-2',
           children: list.map(function (x) {
             var d = new Date(x.updated_at)
+            var tags = PL.of(x)
+            var mark = tags.filter(function (l) {
+              return l.kind !== 'fav'
+            })[0]
             return n.jsxs(
               'div',
               {
-                className: 'flex items-center justify-between gap-2 rounded-xl border border-ink-800 bg-ink-950 p-3',
+                'data-prow': x.id,
+                className: 'ozk-prow flex items-center justify-between gap-2 rounded-xl border border-ink-800 bg-ink-950 p-3',
+                style: mark ? { borderLeft: '4px solid ' + mark.color } : null,
                 children: [
+                  PL.fav || PL.hot
+                    ? n.jsxs('div', {
+                        className: 'ozk-pl-marks flex shrink-0 flex-col gap-0.5',
+                        children: [
+                          PL.fav
+                            ? n.jsx('button', {
+                                type: 'button',
+                                'data-fav': x.id,
+                                title: PL.has(x, PL.fav) ? 'Favorilerden çıkar' : 'Favorilere ekle',
+                                onClick: function (ev) {
+                                  tog(PL.fav, x, ev)
+                                },
+                                className: 'ozk-pl-mk' + (PL.has(x, PL.fav) ? ' on' : ''),
+                                children: '⭐',
+                              })
+                            : null,
+                          PL.hot
+                            ? n.jsx('button', {
+                                type: 'button',
+                                'data-hot': x.id,
+                                title: PL.has(x, PL.hot) ? 'Sıcak takipten çıkar' : 'Sıcak takibe ekle',
+                                onClick: function (ev) {
+                                  tog(PL.hot, x, ev)
+                                },
+                                className: 'ozk-pl-mk' + (PL.has(x, PL.hot) ? ' on' : ''),
+                                children: '❗',
+                              })
+                            : null,
+                        ],
+                      })
+                    : null,
                   n.jsxs('div', {
-                    className: 'min-w-0',
+                    className: 'min-w-0 flex-1',
                     children: [
                       n.jsx('div', { className: 'truncate font-bold text-white', children: (x.quote_no ? '#' + x.quote_no + ' — ' : '') + (x.title || 'Adsız proje') }),
+                      tags.length
+                        ? n.jsx('div', {
+                            className: 'ozk-pl-tags flex flex-wrap gap-1',
+                            children: tags.map(function (l) {
+                              return n.jsxs('span', { className: 'ozk-pl-tag', style: { '--plc': l.color }, children: [plIcon(n, l), ' ' + l.name] }, 't' + l.id)
+                            }),
+                          })
+                        : null,
                       n.jsx('div', {
                         className: 'truncate text-[10px] text-ink-400',
                         children: [
@@ -8433,6 +8659,18 @@
                     children: [
                       n.jsx('span', { className: 'ozk-erp-st st-' + x.status, children: SL[x.status] || x.status }),
                       x.total ? n.jsx('span', { className: 'font-mono text-[12px] font-bold text-gold-400', children: money(x.total, x.currency) }) : null,
+                      PL.lists.length
+                        ? n.jsx('button', {
+                            type: 'button',
+                            'data-ptag': x.id,
+                            title: 'Listelere ekle / çıkar (Favoriler, Sıcak takip, kendi listelerin)',
+                            onClick: function () {
+                              plPick(x, PL, tog, loadLists)
+                            },
+                            className: 'rounded-lg border border-ink-700 bg-ink-900 px-2 py-1 font-semibold text-ink-200 hover:bg-ink-800',
+                            children: '🏷',
+                          })
+                        : null,
                       n.jsx('button', {
                         type: 'button',
                         onClick: function () {
@@ -8495,6 +8733,203 @@
         }),
       ],
     })
+  }
+  /* ---- v13.214 proje listeleri (WhatsApp listeleri gibi): kişiye özel, DB v13_99 (pcd_lists / pcd_list_items, yalnız RPC).
+     ⭐ Favoriler + ❗ Sıcak takip hazır gelir; "＋ Liste" ile renkli kendi listeleri (Yakın takip, Olumsuz…). Liste seçilince yalnız o listedekiler
+     (kişi seçiciden bağımsız). Bir liste kaldırılınca arşive gider (veri silinmez). */
+  var PL_COLORS = ['#22c55e', '#3b82f6', '#a855f7', '#f97316', '#ef4444', '#eab308', '#14b8a6', '#ec4899', '#6b7280', '#0f172a']
+  var PL_SUGG = ['Yakın takip', 'Olumsuz', 'Beklemede', 'Fiyat bekleniyor', 'Ölçü bekleniyor', 'Kazanıldı']
+  function plState(ls, sel) {
+    var lists = (ls && ls.lists) || []
+    var byId = {}
+    lists.forEach(function (l) {
+      byId[l.id] = l
+    })
+    var memb = {},
+      count = {}
+    ;((ls && ls.items) || []).forEach(function (it) {
+      if (!byId[it[0]]) return
+      ;(memb[it[1]] = memb[it[1]] || []).push(it[0])
+      count[it[0]] = (count[it[0]] || 0) + 1
+    })
+    var s = sel !== 'all' && byId[sel] ? String(sel) : 'all'
+    return {
+      lists: lists,
+      byId: byId,
+      count: count,
+      sel: s,
+      fav: lists.filter(function (l) {
+        return l.kind === 'fav'
+      })[0],
+      hot: lists.filter(function (l) {
+        return l.kind === 'hot'
+      })[0],
+      has: function (x, l) {
+        return !!l && (memb[x.id] || []).indexOf(l.id) >= 0
+      },
+      of: function (x) {
+        return (memb[x.id] || [])
+          .map(function (i) {
+            return byId[i]
+          })
+          .filter(Boolean)
+          .sort(function (a, b) {
+            return lists.indexOf(a) - lists.indexOf(b)
+          })
+      },
+    }
+  }
+  function plIcon(n, l) {
+    if (l.kind === 'fav') return '⭐'
+    if (l.kind === 'hot') return '❗'
+    return n.jsx('i', { className: 'ozk-pl-dot', style: { background: l.color } })
+  }
+  function plIconH(l) {
+    return l.kind === 'fav' ? '⭐' : l.kind === 'hot' ? '❗' : '<i class="ozk-pl-dot" style="background:' + esc(l.color) + '"></i>'
+  }
+  // Satırdaki 🏷: projeyi listelere ekle / çıkar (anında kaydedilir)
+  function plPick(x, PL, tog, reload) {
+    var m = aiModal(
+      '<div class="ozk-ai-h"><b>🏷 Listeler — ' + esc(projName(x)) + '</b><button data-x>✕</button></div>' +
+        '<div class="ozk-pl-pick">' +
+        PL.lists
+          .map(function (l) {
+            return (
+              '<label class="ozk-pl-row" style="--plc:' + esc(l.color) + '"><input type="checkbox" data-l="' + l.id + '"' + (PL.has(x, l) ? ' checked' : '') + '> ' +
+              plIconH(l) + ' <span>' + esc(l.name) + '</span></label>'
+            )
+          })
+          .join('') +
+        '</div>' +
+        '<div class="ozk-ai-f"><button class="ozk-ai-go ghost" data-new>＋ Yeni liste</button><span></span><button class="ozk-ai-go" data-ok>Tamam</button></div>',
+    )
+    m.querySelector('[data-x]').onclick = aiClose
+    m.querySelector('[data-ok]').onclick = aiClose
+    m.querySelector('[data-new]').onclick = function () {
+      aiClose()
+      plManage(PL.lists, reload, x)
+    }
+    m.querySelectorAll('[data-l]').forEach(function (cb) {
+      cb.onchange = function () {
+        var l = PL.byId[cb.getAttribute('data-l')]
+        if (l && cb.checked !== PL.has(x, l)) tog(l, x)
+      }
+    })
+  }
+  // "＋ Liste": yeni liste + mevcut listelerin adı / rengi + kaldır (arşiv). Yeni liste açılınca x verildiyse o proje de eklenir.
+  function plManage(lists, reload, x) {
+    var pick = PL_COLORS[(lists.length + 1) % PL_COLORS.length]
+    function sw(name, cur) {
+      return PL_COLORS.map(function (c) {
+        return '<button type="button" class="ozk-pl-sw' + (c === cur ? ' on' : '') + '" data-sw="' + name + '" data-c="' + c + '" style="background:' + c + '" title="' + c + '"></button>'
+      }).join('')
+    }
+    var m = aiModal(
+      '<div class="ozk-ai-h"><b>🏷 Proje listeleri</b><button data-x>✕</button></div>' +
+        '<p class="ozk-ai-p">Listeler yalnız sana özel. ⭐ Favoriler ve ❗ Sıcak takip hazır; istediğin kadar renkli liste ekleyebilirsin.</p>' +
+        '<div class="ozk-pl-new"><b>Yeni liste</b><div class="ozk-pl-sugg">' +
+        PL_SUGG.map(function (s) {
+          return '<button type="button" class="ozk-pl-chip" data-sugg="' + esc(s) + '">' + esc(s) + '</button>'
+        }).join('') +
+        '</div><div class="ozk-pl-line"><input data-nn maxlength="40" placeholder="Liste adı (örn. Olumsuz)"><span class="ozk-pl-sws">' + sw('new', pick) +
+        '</span><button class="ozk-ai-go" data-add>Ekle</button></div></div>' +
+        '<div class="ozk-pl-old">' +
+        lists
+          .map(function (l) {
+            return (
+              '<div class="ozk-pl-line" data-row="' + l.id + '">' + plIconH(l) + '<input data-nm="' + l.id + '" maxlength="40" value="' + esc(l.name) + '">' +
+              '<span class="ozk-pl-sws">' + sw(String(l.id), l.color) + '</span>' +
+              '<button class="ozk-ai-go ghost" data-save="' + l.id + '">Kaydet</button>' +
+              (l.kind === 'custom' ? '<button class="ozk-ai-go ghost" data-arch="' + l.id + '" style="color:#dc2626">Kaldır</button>' : '') +
+              '</div>'
+            )
+          })
+          .join('') +
+        '</div>' +
+        '<div class="ozk-ai-f"><span></span><button class="ozk-ai-go" data-ok>Kapat</button></div>',
+    )
+    var col = { new: pick }
+    lists.forEach(function (l) {
+      col[l.id] = l.color
+    })
+    m.querySelector('[data-x]').onclick = aiClose
+    m.querySelector('[data-ok]').onclick = aiClose
+    m.querySelectorAll('[data-sw]').forEach(function (b) {
+      b.onclick = function () {
+        var k = b.getAttribute('data-sw')
+        col[k] = b.getAttribute('data-c')
+        m.querySelectorAll('[data-sw="' + k + '"]').forEach(function (o) {
+          o.classList.toggle('on', o === b)
+        })
+      }
+    })
+    var nn = m.querySelector('[data-nn]')
+    m.querySelectorAll('[data-sugg]').forEach(function (b) {
+      b.onclick = function () {
+        nn.value = b.getAttribute('data-sugg')
+        nn.focus()
+      }
+    })
+    function add() {
+      var v = nn.value.trim()
+      if (!v) return nn.focus()
+      var b = m.querySelector('[data-add]')
+      b.disabled = true
+      erpCall('pcd:listsave', { id: null, name: v, color: col.new })
+        .then(function (id) {
+          toast('“' + v + '” listesi açıldı')
+          var after = x && id ? erpCall('pcd:listtoggle', { list: id, id: x.id, on: true }).catch(function () {}) : Promise.resolve()
+          return after.then(function () {
+            aiClose()
+            reload && reload()
+          })
+        })
+        .catch(function (e) {
+          b.disabled = false
+          toast('Liste açılamadı: ' + e.message)
+        })
+    }
+    m.querySelector('[data-add]').onclick = add
+    nn.onkeydown = function (ev) {
+      if (ev.key === 'Enter') add()
+    }
+    m.querySelectorAll('[data-save]').forEach(function (b) {
+      b.onclick = function () {
+        var id = b.getAttribute('data-save')
+        var v = (m.querySelector('[data-nm="' + id + '"]').value || '').trim()
+        if (!v) return
+        b.disabled = true
+        erpCall('pcd:listsave', { id: id, name: v, color: col[id] })
+          .then(function () {
+            b.disabled = false
+            b.textContent = '✓ Kaydedildi'
+            reload && reload()
+          })
+          .catch(function (e) {
+            b.disabled = false
+            toast('Kaydedilemedi: ' + e.message)
+          })
+      }
+    })
+    m.querySelectorAll('[data-arch]').forEach(function (b) {
+      b.onclick = function () {
+        if (!confirm('Liste kaldırılsın mı? Projeler silinmez, yalnız bu etiket kalkar.')) return
+        b.disabled = true
+        erpCall('pcd:listarchive', { id: b.getAttribute('data-arch') })
+          .then(function () {
+            var r = m.querySelector('[data-row="' + b.getAttribute('data-arch') + '"]')
+            if (r) r.remove()
+            reload && reload()
+          })
+          .catch(function (e) {
+            b.disabled = false
+            toast('Kaldırılamadı: ' + e.message)
+          })
+      }
+    })
+    setTimeout(function () {
+      nn.focus()
+    }, 30)
   }
   /* ---- Proje silme (OIE v13.68 / v13_48): herkes YALNIZ kendi çizdiğini siler; satılmış proje silinmez
      (v13.178 / v13_93: ERP'deki satışı silinmiş 'Satış' projesi silinir — x.saleGone, sunucuda pcd_sale_gone).
